@@ -241,5 +241,25 @@ button:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px s
   </div>
 </div>
 <script src="app.js"></script>
+<script>
+/* Back and Forward walk the drill path: every axis or path change becomes a history entry. */
+(function(){
+  var base=render, pop=false, lastK=keyOf();
+  function keyOf(){return axis+'|'+(path.v||'')+'|'+(path.cn||'')+'|'+(path.co||'')+'|'+(path.rf||'')}
+  window.render=function(){
+    base();
+    var k=keyOf();
+    if(pop){lastK=k;pop=false;return}
+    if(k!==lastK){history.pushState({p:{v:path.v,cn:path.cn,co:path.co,rf:path.rf},a:axis},'');lastK=k;}
+  };
+  history.replaceState({p:{v:path.v,cn:path.cn,co:path.co,rf:path.rf},a:axis},'');
+  window.addEventListener('popstate',function(e){
+    if(!e.state||!e.state.p)return;
+    path={v:e.state.p.v,cn:e.state.p.cn,co:e.state.p.co,rf:e.state.p.rf};
+    axis=e.state.a||'v';
+    pop=true; window.render();
+  });
+})();
+</script>
 </body>
 </html>
