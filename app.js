@@ -1,0 +1,514 @@
+/* ================= state & data ================= */
+let COS=[], view='tiles', play='', axis='v';
+let path={v:null,cn:null,co:null};   /* current drill */
+let mapCountry='';
+const TARGET=['Netherlands','Germany','France','Spain','Italy','United Kingdom','Switzerland','Belgium','Austria','Sweden','Denmark','Finland','Norway','Poland','Czech Republic','Ireland','Portugal','Romania','United States'];
+const CENT={'Netherlands':[52.2,5.3],'Germany':[51.1,10.4],'France':[46.6,2.4],'Spain':[40.3,-3.7],'United Kingdom':[54.0,-2.5],'Switzerland':[46.8,8.2],'Belgium':[50.6,4.6],'Denmark':[56.0,10.0],'Sweden':[62.0,15.0],'Finland':[62.9,26.0],'Norway':[61.0,8.5],'Italy':[42.8,12.6],'Austria':[47.6,14.1],'Czech Republic':[49.8,15.5],'Poland':[52.0,19.1],'Ireland':[53.3,-8.0],'Romania':[45.9,24.9],'Portugal':[39.5,-8.0],'United States':[39.8,-98.6],'Canada':[56.1,-106.3],'Japan':[36.2,138.3],'China':[35.9,104.2],'Iceland':[64.9,-19.0]};
+const RKEY={'Service / Ops':'S','EHS':'E','Aftermarket':'A','CI / Lean':'C'};
+const DOT_ROLES=['Service / Ops','EHS','Aftermarket','CI / Lean'];
+const HQK='HQ / International';
+const INTL=/\b(global|international|worldwide|group|corporate|headquarters|emea)\b/i;
+function bucketKey(p){return p.scope==='intl'?HQK:(p.cn||'Unknown')}
+function recompute(c){
+  c.byc={}; c.n=c.ppl.length;
+  c.ppl.forEach(p=>{const k=bucketKey(p);(c.byc[k]=c.byc[k]||{});c.byc[k][p.rf]=(c.byc[k][p.rf]||0)+1});
+}
+const SEQ_OPTS=['\u2014','ordering','van5s','handover','survey','alerting','siteinspection','aftersales','DM (canon)'];
+const DEF_SEQ={'EHS':'ordering','CI / Lean':'van5s','Service / Ops':'van5s','Aftermarket':'aftersales','Operations':'siteinspection'};
+const ICONS={
+ 'Elevators':'M7 2h10v20H7zM12 6l-2 2h4zM12 18l-2-2h4z',
+ 'Automatic Doors & Entrances':'M5 3h14v18H5zM9 3v18M15 12h1',
+ 'HVAC Units & Heat Pumps':'M12 3v18M5 7l14 10M19 7L5 17M8 4l4 3 4-3M8 20l4-3 4 3',
+ 'Commercial Foodservice Equipment':'M6 4h9v7a4 4 0 01-9 0zM15 6h3a2 2 0 010 4h-3M8 18h7M10 15v3',
+ 'Food & Beverage Processing':'M9 3h6l-1 5c2 1 3 3 3 5v8H7v-8c0-2 1-4 3-5zM10 3v3M14 3v3',
+ 'Robotics':'M4 20h7M7 20v-5l5-4 2-6 4 2-2 5h-5M16 5a2 2 0 102 2',
+ 'Power Transformers':'M13 2L6 13h5l-2 9 8-12h-5z',
+ 'Diagnosis & Research Instruments (IVD & Lab Systems)':'M9 3v6l-5 9a3 3 0 003 4h10a3 3 0 003-4l-5-9V3M7 3h10M8 15h8',
+ 'Material Handling & Forklifts':'M4 21h10M6 21V8h4v13M10 10h8l2 4v7h-4M14 21a2 2 0 100-1M4 8l6-5v5',
+ 'Construction Equipment':'M3 17h13l3 4H5zM6 17v-5h6l2 5M12 12V8h5l3 6M16 21a2 2 0 102 2',
+ 'Turbomachinery & Compressors':'M12 4a8 8 0 108 8M12 4v8h8M12 2v2M22 12h-2',
+ 'Industrial Pumps':'M12 3c3 4 6 7 6 11a6 6 0 01-12 0c0-4 3-7 6-11zM9 14a3 3 0 003 3',
+ 'Money, Retail & Print Tech':'M3 7h18v10H3zM7 7v10M17 7v10M12 10a2 2 0 100 4',
+ 'High-Precision Metrology':'M12 20a8 8 0 110-16 8 8 0 010 16zM12 12l4-4M12 6v2M6 12h2M16 12h2',
+ 'Power Generators':'M5 8h10v8H5zM15 10h3l1 2v4h-4M7 8V6h6v2M8 16v2M12 16v2',
+ 'Large Motors & Generators':'M8 8h8v8H8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2',
+ 'Sorting, Recycling & Intralogistics':'M7 5l5-3 5 3-5 3zM4 12l5 3v6l-5-3zM20 12l-5 3v6l5-3z',
+ 'Telecom & Network Field Ops':'M12 21v-8M12 13a5 5 0 015-5M12 13a5 5 0 00-5-5M12 13a9 9 0 019-9M12 13a9 9 0 00-9-9',
+ 'EV Charging':'M5 7h9v14H5zM9 10l-2 4h3l-2 4M14 10h3v8a2 2 0 01-4 0M17 10V6l2-2',
+ 'Mechanical Contractors':'M14 7a4 4 0 00-5 5L3 18l3 3 6-6a4 4 0 005-5l-2 2-2-2z',
+ 'Pulp, Paper & Process':'M4 8a4 4 0 110 8M8 8h12v8H8z',
+ 'Agri & Airfield Equipment':'M12 21c0-6 2-10 7-13-1 6-3 10-7 13zM12 21c0-6-2-10-7-13 1 6 3 10 7 13z'
+};
+const DEF_ICON='M4 4h16v16H4zM4 10h16M10 4v16';
+const MAJORS={
+ 'Material Handling & Forklifts':['Mitsubishi Logisnext','STILL','Clark','Combilift','Konecranes'],
+ 'Elevators':['Schindler','Orona','Wittur'],
+ 'Automatic Doors & Entrances':['Hormann','Novoferm','Record','Stanley Access'],
+ 'HVAC Units & Heat Pumps':['Viessmann','Vaillant','Bosch Home Comfort','Mitsubishi Electric LES'],
+ 'Diagnosis & Research Instruments (IVD & Lab Systems)':['Canon Medical','Fujifilm Healthcare','Mindray Europe','Getinge'],
+ 'EV Charging':['Kempower','ABB E-mobility','EVBox'],
+ 'Construction Equipment':['Wacker Neuson','Takeuchi','JCB','Kubota'],
+ 'Robotics':['Mitsubishi Electric FA','Denso Robotics','Epson Robots'],
+ 'Commercial Foodservice Equipment':['Rational','Hobart','Winterhalter','Middleby'],
+ 'Telecom & Network Field Ops':['KPN','Telenet','VodafoneZiggo','Open Fiber','Deutsche Telekom FS']
+};
+function majorsMissing(v){
+  const have=new Set(fcos().filter(c=>c.v===v).map(c=>c.co.toLowerCase().replace(/[^a-z0-9]/g,'')));
+  return (MAJORS[v]||[]).filter(m=>{const k=m.toLowerCase().replace(/[^a-z0-9]/g,'');return ![...have].some(h=>h.includes(k)||k.includes(h))});
+}
+function brandsSilentIn(v,cn){
+  return fcos().filter(c=>c.v===v && !c.byc[cn] && Object.keys(c.byc).some(k=>k!=='Unknown'&&k!==HQK));
+}
+
+const SEQS=[];
+
+function esc(s){return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function icon(v){return '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="'+(ICONS[v]||DEF_ICON)+'"/></svg>'}
+function fcos(){return COS.filter(c=>!play||c.play===play)}
+function coMotion(co,cn){ return co.ppl.some(p=>(!cn||p.cn===cn)&&['staged','live','contacted'].includes(p.st)) }
+
+/* ================= navigation ================= */
+function go(p){ path={...path,...p}; render() }
+function home(){ path={v:null,cn:null,co:null,rf:null}; render() }
+
+function renderCrumbs(){
+  const c=document.getElementById('crumbs');
+  let h='<button class="crumb" onclick="home()">Home</button>';
+  const add=(label,fn,last)=>{h+='<span class="sep">\u203a</span><button class="crumb" '+(last?'disabled':'onclick="'+fn+'"')+'>'+esc(label)+'</button>'};
+  const parts=[];
+  if(axis==='v'&&path.v!==null) parts.push(['v',path.v]);
+  if(axis==='cn'&&path.cn!==null) parts.push(['cn',path.cn]);
+  if(axis==='rf'&&path.rf) parts.push(['rf',path.rf]);
+  if(axis==='v'&&path.cn!==null) parts.push(['cn2',path.cn]);
+  if(axis==='cn'&&path.v!==null) parts.push(['v2',path.v]);
+  if(path.co!==null) parts.push(['co',path.co]);
+  parts.forEach((p,i)=>{
+    const last=i===parts.length-1;
+    if(p[0]==='v') add(p[1],"go({cn:null,co:null})",last);
+    else if(p[0]==='cn') add(p[1],"go({v:null,co:null})",last);
+    else if(p[0]==='rf') add(p[1],"go({v:null,cn:null,co:null})",last);
+    else if(p[0]==='cn2') add(p[1],"go({co:null})",last);
+    else if(p[0]==='v2') add(p[1],"go({co:null})",last);
+    else add(p[1],'',true);
+  });
+  h+='<div class="axisseg" role="group" aria-label="Start axis">'+
+    '<button class="'+(axis==='v'?'on':'')+'" onclick="setAxis(\'v\')">Verticals</button>'+
+    '<button class="'+(axis==='cn'?'on':'')+'" onclick="setAxis(\'cn\')">Countries</button>'+
+    '<button class="'+(axis==='rf'?'on':'')+'" onclick="setAxis(\'rf\')">Roles</button></div>';
+  c.innerHTML=h;
+}
+function setAxis(a){
+  axis=a; const atHome=(path.v===null&&path.cn===null&&path.co===null&&!path.rf);
+  if(!atHome){path={v:null,cn:null,co:null,rf:null};}
+  render();
+  const sec=document.getElementById('sec-'+a);
+  if(sec) sec.scrollIntoView({block:'start'});
+}
+
+/* ================= tile renderers ================= */
+
+/* ---- right-column people block: roles filter + checkbox list + send bar ---- */
+let roleF='', SEL=new Set(), CTX='', LISTED=[];
+function peopleBlock(ps, ctx, showCompany, ri){
+  ri=ri||{};
+  if(ctx!==CTX){CTX=ctx;SEL=new Set();roleF=''}
+  const rc={}; ps.forEach(p=>{rc[p.rf]=(rc[p.rf]||0)+1});
+  let h='<div class="secttl" style="max-width:none">Roles <span class="n">click to filter the list</span></div><div class="rt">';
+  h+='<button class="rtile'+(roleF?'':' on')+'" onclick="roleF=\'\';render()">All<span class="n">'+ps.length+'</span></button>';
+  Object.entries(rc).sort((a,b)=>b[1]-a[1]).forEach(([rf,n])=>{
+    h+='<button class="rtile'+(roleF===rf?' on':'')+'" onclick="roleF=\''+rf.replace(/'/g,"\\'")+'\';render()" ondragover="event.preventDefault()" ondrop="dropRole(event,\''+rf.replace(/'/g,"\\'")+'\')">'+esc(rf)+'<span class="n">'+n+'</span></button>';
+  });
+  DOT_ROLES.filter(rf=>!rc[rf]).forEach(rf=>{
+    h+='<button class="rtile ghostr" ondragover="event.preventDefault()" ondrop="dropRole(event,\''+rf.replace(/'/g,"\\'")+'\')" onclick="openResearch(\''+(ri.v||'').replace(/'/g,"\\'")+'\',\''+(ri.cn||'').replace(/'/g,"\\'")+'\',\''+(ri.co||'').replace(/'/g,"\\'")+'\',\''+rf.replace(/'/g,"\\'")+'\')">'+esc(rf)+'<span class="n">0</span> \u26a1</button>';
+  });
+  h+='</div>';
+  LISTED=ps.filter(p=>!roleF||p.rf===roleF);
+  h+='<div class="plist">'+LISTED.map((p,i)=>{
+    const owned=(p.st==='contacted'||p.st==='suppressed');
+    const def=p.uc||DEF_SEQ[p.rf]||'\u2014';
+    const ctrl=owned
+      ?'<span class="pill" style="border-color:var(--wc-red);color:var(--wc-red)">Notion owns</span>'
+      :'<select class="seqsel" aria-label="Sequence" onclick="event.stopPropagation()">'+SEQ_OPTS.map(o=>'<option'+(o===def?' selected':'')+'>'+o+'</option>').join('')+'</select>';
+    const drag=' draggable="true" ondragstart="window.DRAGI='+i+'"';
+    return '<div class="plr"'+drag+'><input type="checkbox" '+(owned?'disabled':'')+(SEL.has(i)?' checked':'')+' onchange="SEL.has('+i+')?SEL.delete('+i+'):SEL.add('+i+');updSel()">'+
+      '<span class="pn">'+esc(p.n)+'</span><span class="pt">'+esc(p.t)+'</span>'+
+      (showCompany?'<span class="co2">'+esc(p.co||'')+'</span>':'')+
+      (p.scope==='intl'?'<span class="pill" style="border-color:var(--wc-dark);color:var(--wc-dark)">HQ \u00b7 intl</span>':'')+
+      '<span class="pill '+(RKEY[p.rf]||'')+'">'+esc(p.rf)+'</span>'+ctrl+
+      '<span class="pill">'+esc(p.st)+'</span></div>';
+  }).join('')+(LISTED.length?'':'<div class="plr">Nothing matches this role here yet.</div>')+'</div>';
+  h+='<div class="selbar" ondragover="event.preventDefault()" ondrop="dropSel(event)"><span class="cnt" id="selcount">'+SEL.size+' selected</span>'+
+    '<span style="font-size:.74rem;color:var(--wc-text-2)">send selection to</span>'+
+    '<select id="bulkplay">'+SEQ_OPTS.filter(o=>o!=='\u2014').map(o=>'<option>'+o+'</option>').join('')+'</select>'+
+    '<button class="pushbtn" style="padding:8px 18px;font-size:.8rem" onclick="stageSelection()">Stage in Instantly</button></div>';
+  return h;
+}
+function updSel(){const e=document.getElementById('selcount');if(e)e.textContent=SEL.size+' selected'}
+async function saveStep(){
+  const st=curSeq.steps[curStep]; if(!st||!st.row){flash('this step has no database row');return}
+  const subj=document.querySelector('#ovbox .msub'); const body=document.querySelector('#ovbox .mbody, #ovbox .btxt');
+  const {error}=await sb.from('sequence_steps').update({subject:subj?subj.innerText.trim():st.subject,body:body?body.innerText:st.row.body}).eq('id',st.row.id);
+  flash(error?'save failed: '+error.message:'step saved');
+}
+function render(){
+  renderCrumbs();
+  const st=document.getElementById('stage');
+  const splitLvl=(path.co!==null)||(path.v!==null&&path.cn!==null)||(axis==='v'&&path.v!==null&&path.cn===null);
+  st.style.overflow=(view==='tiles'&&splitLvl)?'hidden':'';
+  if(path.co!==null){ st.innerHTML=companyPage(path.co); return }
+  const atHome=(path.v===null&&path.cn===null&&!path.rf);
+  if(atHome){
+    st.innerHTML='<div id="sec-v">'+tilesVertical()+'</div><div id="sec-cn">'+tilesCountryAll()+'</div><div id="sec-rf">'+tilesRoles()+'</div>';
+    return;
+  }
+  if(axis==='v'){
+    if(path.cn===null){ st.innerHTML=tilesCountry(path.v); return }
+    st.innerHTML=companyList(path.v,path.cn); return;
+  }
+  if(axis==='cn'){
+    if(path.v===null){ st.innerHTML=tilesVerticalIn(path.cn); return }
+    st.innerHTML=companyList(path.v,path.cn); return;
+  }
+  st.innerHTML=tilesVerticalRole(path.rf);
+}
+
+function vertStats(v){
+  const cos=fcos().filter(c=>c.v===v);
+  const ctr=new Set(); let ppl=0;
+  cos.forEach(c=>{Object.entries(c.byc).forEach(([cn,m])=>{if(cn!=='Unknown'&&cn!==HQK)ctr.add(cn);ppl+=Object.values(m).reduce((a,b)=>a+b,0)})});
+  const covered=TARGET.filter(t=>ctr.has(t)).length;
+  return {cos:cos.length,ppl,covered,empty:TARGET.length-covered};
+}
+function tilesVertical(){
+  const verts=[...new Set(fcos().map(c=>c.v))].sort((a,b)=>vertStats(b).ppl-vertStats(a).ppl);
+  let h='<div class="secttl">Verticals <span class="n">tile = one vertical \u00b7 summary against the '+TARGET.length+'-country target list</span></div><div class="grid">';
+  for(const v of verts){
+    const s=vertStats(v); const thin=s.ppl<25;
+    h+='<div class="tile'+(thin?' thin':'')+'" role="button" tabindex="0" onclick="axis=\'v\';go({v:\''+v.replace(/'/g,"\\'")+'\'})">'+
+      '<div class="tt">'+icon(v)+esc(v)+'</div>'+
+      '<div class="nums"><b>'+s.cos+'</b> companies \u00b7 <b>'+s.ppl+'</b> people</div>'+
+      '<div class="covbar"><i style="width:'+Math.round(100*s.covered/TARGET.length)+'%"></i></div>'+
+      '<div class="cov">'+s.covered+' of '+TARGET.length+' target countries \u00b7 <span class="gap">'+s.empty+' empty</span></div>'+
+      (thin?'<button class="rsrch" onclick="event.stopPropagation();openResearch(\''+v.replace(/'/g,"\\'")+'\')">\u26a1 Research this vertical</button>':'')+
+      '</div>';
+  }
+  return h+'</div>';
+}
+function tilesCountry(v){
+  const cos=fcos().filter(c=>c.v===v);
+  const byC={};
+  cos.forEach(c=>{Object.entries(c.byc).forEach(([cn,m])=>{if(cn==='Unknown'||cn===HQK)return;byC[cn]=byC[cn]||{ppl:0,cos:new Set(),mot:0};byC[cn].ppl+=Object.values(m).reduce((a,b)=>a+b,0);byC[cn].cos.add(c.co);if(coMotion(c,cn))byC[cn].mot++})});
+  let L='<div class="secttl">'+esc(v)+' \u2014 coverage <span class="n">companies \u00b7 people per country</span></div><div class="grid">';
+  Object.entries(byC).sort((a,b)=>b[1].ppl-a[1].ppl).forEach(([cn,s])=>{
+    L+='<div class="tile" role="button" tabindex="0" onclick="go({cn:\''+cn.replace(/'/g,"\\'")+'\'})"><div class="tt">'+esc(cn)+'</div>'+
+       '<div class="nums"><b>'+s.cos.size+'</b> companies \u00b7 <b>'+s.ppl+'</b> people</div>'+
+       (s.mot?'<div class="mot">'+s.mot+' in motion</div>':'<div class="nums" style="color:var(--wc-text-3)">zero contact</div>')+'</div>';
+  });
+  L+='</div>';
+  const empty=TARGET.filter(t=>!byC[t]);
+  if(empty.length){
+    L+='<div class="secttl warn">No coverage <span class="n">'+empty.length+' target countries</span></div><div class="grid">';
+    empty.forEach(cn=>{L+='<div class="tile ghost"><div class="tt">'+esc(cn)+'</div><button class="rsrch" onclick="openResearch(\''+v.replace(/'/g,"\\'")+'\',\''+cn.replace(/'/g,"\\'")+'\')">\u26a1 Research</button></div>'});
+    L+='</div>';
+  }
+  let R='<div class="secttl">Brands <span class="n">names \u00b7 footprint, every brand we hold</span></div><div class="colist">';
+  cos.sort((a,b)=>b.n-a.n).forEach(c=>{
+    const ctr=Object.keys(c.byc).filter(k=>k!=='Unknown'&&k!==HQK);
+    R+='<div class="cocard" role="button" tabindex="0" onclick="go({co:\''+c.co.replace(/'/g,"\\'")+'\'})">'+
+      '<div class="nm">'+esc(c.co)+'<span class="playtag '+(c.play==='SENTINEL'?'S':'A')+'">'+c.play+'</span></div>'+
+      '<div class="meta"><b>'+c.n+'</b> names \u00b7 <b>'+ctr.length+'</b> '+(ctr.length===1?'country':'countries')+(c.byc['Unknown']?' \u00b7 '+Object.values(c.byc['Unknown']).reduce((a,b)=>a+b,0)+' no country yet':'')+'</div>'+
+      '<div class="meta">'+(ctr.slice(0,5).join(' \u00b7 ')||'country backfill needed')+(ctr.length>5?' \u00b7 +'+(ctr.length-5):'')+'</div></div>';
+  });
+  majorsMissing(v).forEach(m=>{
+    R+='<div class="cocard zero"><div class="nm">'+esc(m)+'</div><div class="meta">major \u00b7 <b>0</b> names anywhere</div>'+
+      '<button class="rsrch" onclick="event.stopPropagation();openResearch(\''+v.replace(/'/g,"\\'")+'\')">\u26a1 Research</button></div>';
+  });
+  R+='</div>';
+  return '<div class="vsplit"><div class="vcol left">'+L+'</div><div class="vcol">'+R+'</div></div>';
+}
+function tilesCountryAll(){
+  const byC={};
+  fcos().forEach(c=>{Object.entries(c.byc).forEach(([cn,m])=>{if(cn==='Unknown'||cn===HQK)return;byC[cn]=byC[cn]||{ppl:0,cos:new Set(),v:new Set()};byC[cn].ppl+=Object.values(m).reduce((a,b)=>a+b,0);byC[cn].cos.add(c.co);byC[cn].v.add(c.v)})});
+  let h='<div class="secttl">Countries <span class="n">click one, then pick the vertical</span></div><div class="grid">';
+  Object.entries(byC).sort((a,b)=>b[1].ppl-a[1].ppl).forEach(([cn,s])=>{
+    h+='<div class="tile" role="button" tabindex="0" onclick="axis=\'cn\';go({cn:\''+cn.replace(/'/g,"\\'")+'\'})"><div class="tt">'+esc(cn)+'</div>'+
+       '<div class="nums"><b>'+s.cos.size+'</b> companies \u00b7 <b>'+s.ppl+'</b> people</div>'+
+       '<div class="cov">'+s.v.size+' verticals present</div></div>';
+  });
+  return h+'</div>';
+}
+function tilesVerticalIn(cn){
+  const verts={};
+  fcos().forEach(c=>{const m=c.byc[cn];if(!m)return;verts[c.v]=verts[c.v]||{ppl:0,cos:0};verts[c.v].ppl+=Object.values(m).reduce((a,b)=>a+b,0);verts[c.v].cos++});
+  let h='<div class="secttl">'+esc(cn)+' \u2014 verticals with contacts</div><div class="grid">';
+  Object.entries(verts).sort((a,b)=>b[1].ppl-a[1].ppl).forEach(([v,s])=>{
+    const silent=brandsSilentIn(v,cn).length+majorsMissing(v).length;
+    h+='<div class="tile" role="button" tabindex="0" onclick="go({v:\''+v.replace(/'/g,"\\'")+'\'})"><div class="tt">'+icon(v)+esc(v)+'</div>'+
+       '<div class="nums"><b>'+s.cos+'</b> companies \u00b7 <b>'+s.ppl+'</b> people</div>'+
+       (silent?'<div class="cov"><span class="gap">'+silent+' brands silent here</span></div>':'')+'</div>';
+  });
+  return h+'</div>';
+}
+function tilesRoles(){
+  const roles={};
+  fcos().forEach(c=>c.ppl.forEach(p=>{
+    roles[p.rf]=roles[p.rf]||{n:0,ctr:new Set()};
+    roles[p.rf].n++; if(p.cn!=='Unknown')roles[p.rf].ctr.add(p.cn);
+  }));
+  let h='<div class="secttl">Roles <span class="n">click one to see where it lives</span></div><div class="grid">';
+  Object.entries(roles).sort((a,b)=>b[1].n-a[1].n).forEach(([rf,s])=>{
+    h+='<div class="tile" role="button" tabindex="0" onclick="axis=\'rf\';path.rf=\''+rf.replace(/'/g,"\\'")+'\';render()"><div class="tt">'+esc(rf)+'</div>'+
+       '<div class="nums"><b>'+s.n+'</b> people \u00b7 <b>'+s.ctr.size+'</b> countries</div>'+
+       '<div class="covbar"><i style="width:'+Math.round(100*Math.min(1,s.ctr.size/TARGET.length))+'%"></i></div></div>';
+  });
+  return h+'</div>';
+}
+function tilesVerticalRole(rf){
+  const verts={};
+  fcos().forEach(c=>{const n=c.ppl.filter(p=>p.rf===rf).length;if(!n)return;verts[c.v]=(verts[c.v]||0)+n});
+  let h='<div class="secttl">'+esc(rf)+' \u2014 by vertical</div><div class="grid">';
+  Object.entries(verts).sort((a,b)=>b[1]-a[1]).forEach(([v,n])=>{
+    h+='<div class="tile" role="button" tabindex="0" onclick="axis=\'v\';path={v:\''+v.replace(/'/g,"\\'")+'\',cn:null,co:null};render()"><div class="tt">'+icon(v)+esc(v)+'</div><div class="nums"><b>'+n+'</b> '+esc(rf)+'</div></div>';
+  });
+  return h+'</div>';
+}
+
+/* ================= company list & page ================= */
+function companyList(v,cn){
+  const cos=fcos().filter(c=>c.v===v && c.byc[cn]);
+  const zero=cos.filter(c=>!coMotion(c,cn)), motion=cos.filter(c=>coMotion(c,cn));
+  const card=c=>{
+    const m=c.byc[cn]||{};
+    return '<div class="cocard '+(coMotion(c,cn)?'motion':'zero')+'" role="button" tabindex="0" onclick="go({co:\''+c.co.replace(/'/g,"\\'")+'\'})">'+
+      '<div class="nm">'+esc(c.co)+'<span class="playtag '+(c.play==='SENTINEL'?'S':'A')+'">'+c.play+'</span></div>'+
+      '<div class="meta">'+Object.entries(m).map(([r,n])=>r+' '+n).join(' \u00b7 ')+'</div></div>';
+  };
+  let L='';
+  L+='<div class="secttl">In motion <span class="n">'+motion.length+' brands</span></div><div class="colist" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr))">'+ (motion.map(card).join('')||'<div class="cocard ghost" style="opacity:.7">none yet</div>') +'</div>';
+  L+='<div class="secttl warn">Zero contact <span class="n">'+zero.length+' brands with names, untouched</span></div><div class="colist" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr))">'+ (zero.map(card).join('')||'<div class="cocard ghost">none</div>') +'</div>';
+  const silent=brandsSilentIn(v,cn), maj=majorsMissing(v);
+  if(silent.length||maj.length){
+    L+='<div class="secttl warn">Missing in '+esc(cn)+' <span class="n">running this vertical elsewhere</span></div><div class="colist" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr))">';
+    silent.forEach(c=>{
+      const where=Object.keys(c.byc).filter(k=>k!=='Unknown').slice(0,3);
+      L+='<div class="cocard zero"><div class="nm">'+esc(c.co)+'</div><div class="meta">names in '+where.join(', ')+'</div>'+
+        '<button class="rsrch" onclick="event.stopPropagation();openResearch(\''+v.replace(/'/g,"\\'")+'\',\''+cn.replace(/'/g,"\\'")+'\')">\u26a1 Research</button></div>';
+    });
+    maj.forEach(m=>{
+      L+='<div class="cocard zero"><div class="nm">'+esc(m)+'</div><div class="meta">major \u00b7 0 names anywhere</div>'+
+        '<button class="rsrch" onclick="event.stopPropagation();openResearch(\''+v.replace(/'/g,"\\'")+'\',\''+cn.replace(/'/g,"\\'")+'\')">\u26a1 Research</button></div>';
+    });
+    L+='</div>';
+  }
+  const ps=[];
+  cos.forEach(c=>c.ppl.forEach(p=>{if(bucketKey(p)===cn){p.co=c.co;ps.push(p)}}));
+  const R=peopleBlock(ps,'vl|'+v+'|'+cn,true,{v:v,cn:cn});
+  return '<div class="vsplit"><div class="vcol left">'+L+'</div><div class="vcol">'+R+'</div></div>';
+}
+
+function companyPage(coName){
+  const c=COS.find(x=>x.co===coName); if(!c) return '';
+  const keys=Object.keys(c.byc);
+  const bk=(path.cn && c.byc[path.cn])?path.cn:(keys.includes(HQK)?HQK:keys[0]);
+  const rmix=m=>Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([r,n])=>(RKEY[r]||r[0])+' '+n).join(' \u00b7 ');
+  let L='<div style="padding:14px 14px 0"><div class="cohead"><div class="nm">'+esc(c.co)+'<span class="playtag '+(c.play==='SENTINEL'?'S':'A')+'">'+c.play+' play</span></div>'+
+    '<div class="meta">'+esc(c.v)+' \u00b7 '+c.n+' people</div></div></div>';
+  L+='<div class="secttl">Countries <span class="n">click to work it \u00b7 drag a name onto a tile to assign it</span></div><div class="grid" style="max-width:none;margin:10px 0;padding:0 14px;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px">';
+  const ordered=Object.entries(c.byc).sort((a,b)=>{
+    if(a[0]===HQK)return -1; if(b[0]===HQK)return 1;
+    return Object.values(b[1]).reduce((x,y)=>x+y,0)-Object.values(a[1]).reduce((x,y)=>x+y,0);
+  });
+  ordered.forEach(([k,m])=>{
+    const tot=Object.values(m).reduce((a,b)=>a+b,0);
+    const hq=k===HQK;
+    const selStyle=k===bk?'border-color:var(--wc-blue);background:var(--wc-blue-l80);':'';
+    const hqStyle=hq?'border-left:3px solid var(--wc-dark);':'';
+    L+='<div class="tile" style="'+selStyle+hqStyle+'" role="button" tabindex="0" onclick="path.cn=\''+k.replace(/'/g,"\\'")+'\';render()" ondragover="event.preventDefault()" ondrop="dropPerson(event,\''+k.replace(/'/g,"\\'")+'\')">'+
+      '<div class="tt">'+esc(k)+'</div><div class="nums"><b>'+tot+'</b> people</div><div class="cov">'+rmix(m)+'</div></div>';
+  });
+  if(!c.byc[HQK]){
+    L+='<div class="tile ghost" ondragover="event.preventDefault()" ondrop="dropPerson(event,\''+HQK+'\')" style="border-left:3px dashed var(--wc-dark)"><div class="tt">'+HQK+'</div><div class="nums">drop HQ and global people here</div></div>';
+  }
+  const peerC=new Set(); fcos().filter(x=>x.v===c.v&&x.co!==c.co).forEach(x=>Object.keys(x.byc).forEach(k=>{if(k!=='Unknown'&&k!==HQK)peerC.add(k)}));
+  [...peerC].filter(k=>!c.byc[k]).slice(0,10).forEach(k=>{
+    L+='<div class="tile ghost" ondragover="event.preventDefault()" ondrop="dropPerson(event,\''+k.replace(/'/g,"\\'")+'\')"><div class="tt">'+esc(k)+'</div><div class="nums">peers covered \u00b7 0 here \u00b7 drop to assign</div>'+
+      '<button class="rsrch" onclick="openResearch(\''+c.v.replace(/'/g,"\\'")+'\',\''+k.replace(/'/g,"\\'")+'\',\''+c.co.replace(/'/g,"\\'")+'\')">\u26a1 Research</button></div>';
+  });
+  L+='</div>';
+  const ps=c.ppl.filter(p=>bucketKey(p)===bk); ps.forEach(p=>{p.co=c.co});
+  let R='<div class="secttl" style="max-width:none">'+esc(bk)+'</div>'+peopleBlock(ps,'co|'+c.co+'|'+bk,false,{v:c.v,cn:bk,co:c.co});
+  return '<div class="vsplit"><div class="vcol left">'+L+'</div><div class="vcol">'+R+'</div></div>';
+}
+function dropRole(ev,rf){
+  ev.preventDefault(); ev.stopPropagation();
+  const i=window.DRAGI; if(i===undefined||!LISTED[i])return;
+  const p=LISTED[i]; p.rf=rf;
+  persistPerson(p,{role_family:RF_KEYOF[rf]||'other'});
+  const c=COS.find(x=>x.co===(p.co||path.co)); if(c)recompute(c);
+  window.DRAGI=undefined; render();
+}
+function dropSel(ev){
+  ev.preventDefault();
+  const i=window.DRAGI; if(i===undefined||!LISTED[i])return;
+  SEL.add(i); window.DRAGI=undefined; render();
+}
+function dropPerson(ev,key){
+  ev.preventDefault();
+  const i=window.DRAGI; if(i===undefined||!LISTED[i])return;
+  const p=LISTED[i];
+  const c=COS.find(x=>x.co===path.co); if(!c)return;
+  if(key===HQK){p.scope='intl';persistPerson(p,{scope:'intl'})}else{p.cn=key;p.scope='country';persistPerson(p,{country:key,scope:'country'})}
+  recompute(c); window.DRAGI=undefined; render();
+}
+
+/* ================= overlays ================= */
+let curSeq=null,curStep=0;
+function closeOv(){document.getElementById('ov').classList.remove('show')}
+function openSeqList(){
+  const box=document.getElementById('ovbox');
+  box.innerHTML='<div class="ed-h"><span class="t">Sequences</span><button class="x" onclick="closeOv()" aria-label="Close">\u2715</button></div>'+
+    '<div class="ed-body" style="padding:4px 0 16px">'+SEQS.map((s,i)=>'<div class="seqcard" onclick="openEd('+i+')">'+
+      '<div class="sch"><span class="t">'+esc(s.title)+'</span><span class="'+(s.status.startsWith('LIVE')?'status-live':'status-draft')+'">'+esc(s.status)+'</span><span class="ch '+s.ch+'">'+(s.ch==='email'?'EMAIL':'LINKEDIN DM')+'</span></div>'+
+      '<div class="assign">'+s.assign.map(a=>'<span class="rc">'+esc(a)+'</span>').join('')+'</div></div>').join('')+
+    '<div class="ednote" style="padding:6px 18px 0">A sequence goes live after Fabien reads it and clicks Launch in Instantly.</div></div>';
+  document.getElementById('ov').classList.add('show');
+}
+function openEd(i){
+  curSeq=SEQS[i];curStep=0;renderEd();
+  document.getElementById('ov').classList.add('show');
+}
+function renderEd(){
+  const s=curSeq,st=s.steps[curStep];
+  let inner='';
+  if(s.ch==='email'){
+    inner='<div class="mail"><div class="mrow"><span>From</span><b>'+esc(s.from)+'</b></div>'+
+      '<div class="mrow"><span>To</span><b>'+esc(s.to)+'</b></div>'+
+      '<div class="msub" contenteditable="true" spellcheck="false">'+esc(st.subject)+'</div>'+
+      '<div class="mbody" contenteditable="true" spellcheck="false">'+esc(st.body)+'</div></div>'+
+      '<div class="ednote">Renders the way the recipient reads it. {{firstName}}, {{companyName}}, {{video_link}} fill at send.</div>'+
+      '<div style="margin-top:10px"><button class="pushbtn" style="padding:8px 18px;font-size:.8rem" onclick="saveStep()">Save step</button> <span class="ednote" style="padding:0">saves to the database; a sequence goes live only after your read and your Launch in Instantly</span></div>';
+  }else{
+    inner='<div class="dm"><div class="dmh"><div class="av">MK</div><div class="who"><b>'+esc(s.to)+'</b><span style="color:var(--wc-text-2)">connection accepted \u00b7 this channel has no subject line</span></div></div>'+
+      '<div class="thread"><div class="bubble"><div class="av">FF</div><div class="btxt" contenteditable="true" spellcheck="false">'+esc(st.body)+'</div></div></div>'+
+      '<div class="write"><input placeholder="Write a message\u2026" disabled><button type="button">Send</button></div></div>'+
+      '<div class="ednote">Straight paste from the DM canon, {name} filled, zero remixing. Dutch contacts sign off \u201cGroeten uit Den Haag, Fabien\u201d.</div>';
+  }
+  document.getElementById('ovbox').innerHTML='<div class="ed-h"><span class="t">'+esc(s.title)+'</span>'+s.assign.slice(0,3).map(a=>'<span class="rc">'+esc(a)+'</span>').join(' ')+'<button class="x" onclick="openSeqList()" aria-label="Back">\u2190</button></div>'+
+    '<div class="steps">'+s.steps.map((x,i)=>'<button class="'+(i===curStep?'on':'')+'" onclick="curStep='+i+';renderEd()">'+esc(x.tab)+'</button>').join('')+'</div>'+
+    '<div class="ed-body">'+inner+'</div>';
+}
+function openPush(co){
+  document.getElementById('ovbox').innerHTML='<div class="ed-h"><span class="t">Push to Instantly \u2014 '+esc(co)+'</span><button class="x" onclick="closeOv()" aria-label="Close">\u2715</button></div>'+
+    '<div class="confirm"><h3>You click, Claude takes over:</h3><ol>'+
+    '<li>Leads and their assigned sequences leave this screen for the machine</li>'+
+    '<li>Email formats verified (Lusha, then Instantly verification)</li>'+
+    '<li>Verified leads staged into the matching campaign; DM-channel people go to your LinkedIn queue</li>'+
+    '<li>Overlap guard: anyone you already spoke with on LinkedIn, and anyone with a Notion conversation or opportunity, is skipped \u2014 their row carries the suppression flag</li>'+
+    '<li>You review the sequence in Instantly and click Launch \u2014 that click stays yours</li></ol>'+
+    '<div style="margin-top:14px"><button class="pushbtn" onclick="closeOv()">Close</button></div></div>';
+  document.getElementById('ov').classList.add('show');
+}
+function openResearch(v,cn,co,role){
+  document.getElementById('ovbox').innerHTML='<div class="ed-h"><span class="t">Research \u2014 '+(co?esc(co)+' \u00b7 ':'')+esc(v)+(cn&&cn!=='Unknown'?' \u00b7 '+esc(cn):'')+(role?' \u00b7 '+esc(role):'')+'</span><button class="x" onclick="closeOv()" aria-label="Close">\u2715</button></div>'+
+    '<div class="confirm"><h3>One click starts the harvest, in this order:</h3><ol>'+
+    '<li>'+(co?'Map '+esc(co)+'\u2019s organisation in scope':'Map the vertical: every company that makes it, majors included')+'</li>'+
+    '<li>Footprint'+(co?'':' per company')+': which countries hold a service organisation'+(cn?', '+esc(cn)+' first':'')+'</li>'+
+    '<li>Then the people: roles per country, tiered, in the house format</li>'+
+    '<li>Rows land in the database with use case and campaign tags, then light up these tiles</li>'+
+    '<li>Country list comes from the target set, or grows from the footprints found</li>'+
+    '<li>Methods: LinkedIn dorks, an E8 clone in the Lead Factory, Lusha when credits are in</li></ol>'+
+    '<div style="margin-top:14px"><button class="pushbtn" onclick="writeIntent(\'research\',{segment:\''+esc(v).replace(/'/g,"\\'")+'\',country:\''+(cn?esc(cn):'').replace(/'/g,"\\'")+'\',company:\''+(co?esc(co):'').replace(/'/g,"\\'")+'\',role:\''+(role?esc(role):'').replace(/'/g,"\\'")+'\'}).then(ok=>{if(ok)closeOv()})">Start the research</button></div></div>';
+  document.getElementById('ov').classList.add('show');
+}
+
+/* ================= boot ================= */
+document.querySelectorAll('#playseg button').forEach(b=>{b.onclick=()=>{document.querySelectorAll('#playseg button').forEach(x=>x.classList.remove('on','sent'));b.classList.add('on');if(b.dataset.p==='SENTINEL')b.classList.add('sent');play=b.dataset.p;render()}});
+/* ---------- live data layer ---------- */
+const SUPA_URL='https://ajmwyaxisrvfoueayvgg.supabase.co';
+const SUPA_KEY='sb_publishable_x7hjecsRntemapGF6SYNNg_xCUrTLR8';
+const sb=window.supabase.createClient(SUPA_URL,SUPA_KEY);
+const RF_LABEL={service_ops:'Service / Ops',ehs:'EHS',aftermarket:'Aftermarket',ci_lean:'CI / Lean',operations:'Operations',leadership:'Leadership',other:'Other'};
+const RF_KEYOF={}; Object.entries(RF_LABEL).forEach(([k,v])=>RF_KEYOF[v]=k);
+async function doLogin(){
+  const {error}=await sb.auth.signInWithPassword({email:lv('l-email'),password:lv('l-pass')});
+  if(error){document.getElementById('l-err').textContent=error.message;return}
+  boot();
+}
+async function doSignup(){
+  const {error}=await sb.auth.signUp({email:lv('l-email'),password:lv('l-pass')});
+  document.getElementById('l-err').textContent=error?error.message:'Account created. Sign in, then turn off public sign-ups in Supabase Auth settings.';
+}
+function lv(id){return document.getElementById(id).value.trim()}
+async function fetchAll(table,cols){
+  let out=[],from=0;
+  for(;;){
+    const {data,error}=await sb.from(table).select(cols).range(from,from+999);
+    if(error){console.error(table,error);break}
+    out=out.concat(data||[]);
+    if(!data||data.length<1000)break; from+=1000;
+  }
+  return out;
+}
+let SEQROWS=[],STEPROWS=[];
+async function loadData(){
+  const [cos,ppl,seqs,steps]=await Promise.all([
+    fetchAll('companies','id,name,segment_name,play,hq_lat,hq_lng'),
+    fetchAll('people','id,full_name,title,company_name,segment_name,play,country,scope,role_family,state,email_quality'),
+    fetchAll('sequences','id,use_case,name,channel,status,instantly_campaign_id'),
+    fetchAll('sequence_steps','id,sequence_id,step_no,timing,subject,body')
+  ]);
+  SEQROWS=seqs; STEPROWS=steps;
+  const byName={};
+  cos.forEach(c=>{byName[c.name]={co:c.name,v:c.segment_name||'Unmapped',play:c.play||'ATLAS',lat:c.hq_lat,lng:c.hq_lng,n:0,byc:{},ppl:[]}});
+  ppl.forEach(p=>{
+    const c=byName[p.company_name]; if(!c)return;
+    c.ppl.push({id:p.id,n:p.full_name,t:p.title||'',cn:p.country||'Unknown',scope:p.scope,
+      rf:RF_LABEL[p.role_family]||'Other',st:p.state,uc:null,eq:p.email_quality,co:p.company_name});
+  });
+  COS=Object.values(byName).filter(c=>c.ppl.length);
+  COS.forEach(recompute);
+  buildSeqs();
+}
+function buildSeqs(){
+  SEQS.length=0;
+  SEQROWS.forEach(s=>{
+    const st=STEPROWS.filter(x=>x.sequence_id===s.id).sort((a,b)=>a.step_no-b.step_no);
+    SEQS.push({id:s.id,title:s.name,ch:s.channel,status:s.status==='live'?'LIVE in Instantly':s.status,
+      assign:[s.use_case],from:'Fabien Faure <fabien@wisechainatlas.com>',to:s.channel==='email'?'to the assigned person':'LinkedIn after accept',
+      steps:st.map(x=>({tab:'Step '+x.step_no+' \u00b7 '+x.timing,subject:x.subject,body:x.body,row:x}))});
+  });
+}
+async function persistPerson(p,fields){
+  const {error}=await sb.from('people').update(fields).eq('id',p.id);
+  flash(error?'write failed: '+error.message:'saved');
+}
+async function writeIntent(kind,payload){
+  const {error}=await sb.from('intents').insert({kind,payload,created_by:'cockpit'});
+  flash(error?'intent failed: '+error.message:'queued for the machine');
+  return !error;
+}
+async function stageSelection(){
+  const play2=document.getElementById('bulkplay')?document.getElementById('bulkplay').value:'';
+  const picks=[...SEL].map(i=>LISTED[i]).filter(Boolean);
+  if(!picks.length){flash('nothing selected');return}
+  const seq=SEQROWS.find(s=>s.use_case===play2);
+  const rows=picks.map(p=>({person_id:p.id,sequence_id:seq?seq.id:null,use_case:play2,
+    segment_name:(COS.find(c=>c.co===p.co)||{}).v||null,country:p.cn==='Unknown'?null:p.cn,
+    role_family:RF_KEYOF[p.rf]||'other',scope:p.scope,play:(COS.find(c=>c.co===p.co)||{}).play||null}));
+  const {error}=await sb.from('assignments').insert(rows);
+  if(error){flash('assignment failed: '+error.message);return}
+  await writeIntent('push',{use_case:play2,person_ids:picks.map(p=>p.id),count:picks.length});
+  SEL=new Set(); render();
+}
+function flash(msg){
+  const t=document.getElementById('synctag'); if(!t)return;
+  const old=t.textContent; t.textContent=msg;
+  setTimeout(()=>{t.textContent=old},2500);
+}
+async function boot(){
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session){document.getElementById('login').style.display='flex';return}
+  document.getElementById('login').style.display='none';
+  await loadData(); render();
+}
+boot();
