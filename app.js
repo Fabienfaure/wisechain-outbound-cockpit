@@ -108,16 +108,16 @@ function setAxis(a){
 
 /* ================= tile renderers ================= */
 
-/* ---- right-column people block: roles filter + checkbox list + send bar ---- */
-let roleF='', SEL=new Set(), CTX='', LISTED=[];
+/* ---- right-column people block: roles filter + checkbox list + lead card + send bar ---- */
+let roleF='', SEL=new Set(), CTX='', LISTED=[], LEADOPEN=null, EVC={};
 function peopleBlock(ps, ctx, showCompany, ri){
   ri=ri||{};
-  if(ctx!==CTX){CTX=ctx;SEL=new Set();roleF=''}
+  if(ctx!==CTX){CTX=ctx;SEL=new Set();roleF='';LEADOPEN=null}
   const rc={}; ps.forEach(p=>{rc[p.rf]=(rc[p.rf]||0)+1});
   let h='<div class="secttl" style="max-width:none">Roles <span class="n">click to filter the list</span></div><div class="rt">';
-  h+='<button class="rtile'+(roleF?'':' on')+'" onclick="roleF=\'\';render()">All<span class="n">'+ps.length+'</span></button>';
+  h+='<button class="rtile'+(roleF?'':' on')+'" onclick="roleF=\'\';LEADOPEN=null;render()">All<span class="n">'+ps.length+'</span></button>';
   Object.entries(rc).sort((a,b)=>b[1]-a[1]).forEach(([rf,n])=>{
-    h+='<button class="rtile'+(roleF===rf?' on':'')+'" onclick="roleF=\''+rf.replace(/'/g,"\\'")+'\';render()" ondragover="event.preventDefault()" ondrop="dropRole(event,\''+rf.replace(/'/g,"\\'")+'\')">'+esc(rf)+'<span class="n">'+n+'</span></button>';
+    h+='<button class="rtile'+(roleF===rf?' on':'')+'" onclick="roleF=\''+rf.replace(/'/g,"\\'")+'\';LEADOPEN=null;render()" ondragover="event.preventDefault()" ondrop="dropRole(event,\''+rf.replace(/'/g,"\\'")+'\')">'+esc(rf)+'<span class="n">'+n+'</span></button>';
   });
   DOT_ROLES.filter(rf=>!rc[rf]).forEach(rf=>{
     h+='<button class="rtile ghostr" ondragover="event.preventDefault()" ondrop="dropRole(event,\''+rf.replace(/'/g,"\\'")+'\')" onclick="openResearch(\''+(ri.v||'').replace(/'/g,"\\'")+'\',\''+(ri.cn||'').replace(/'/g,"\\'")+'\',\''+(ri.co||'').replace(/'/g,"\\'")+'\',\''+rf.replace(/'/g,"\\'")+'\')">'+esc(rf)+'<span class="n">0</span> \u26a1</button>';
@@ -131,18 +131,81 @@ function peopleBlock(ps, ctx, showCompany, ri){
       ?'<span class="pill" style="border-color:var(--wc-red);color:var(--wc-red)">Notion owns</span>'
       :'<select class="seqsel" aria-label="Sequence" onclick="event.stopPropagation()">'+SEQ_OPTS.map(o=>'<option'+(o===def?' selected':'')+'>'+o+'</option>').join('')+'</select>';
     const drag=' draggable="true" ondragstart="window.DRAGI='+i+'"';
-    return '<div class="plr"'+drag+'><input type="checkbox" '+(owned?'disabled':'')+(SEL.has(i)?' checked':'')+' onchange="SEL.has('+i+')?SEL.delete('+i+'):SEL.add('+i+');updSel()">'+
+    return '<div class="plr" onclick="openLead('+i+')"'+drag+'><input type="checkbox" '+(owned?'disabled':'')+(SEL.has(i)?' checked':'')+' onclick="event.stopPropagation()" onchange="SEL.has('+i+')?SEL.delete('+i+'):SEL.add('+i+');updSel()">'+
       '<span class="pn">'+esc(p.n)+'</span><span class="pt">'+esc(p.t)+'</span>'+
       (showCompany?'<span class="co2">'+esc(p.co||'')+'</span>':'')+
       (p.scope==='intl'?'<span class="pill" style="border-color:var(--wc-dark);color:var(--wc-dark)">HQ \u00b7 intl</span>':'')+
       '<span class="pill '+(RKEY[p.rf]||'')+'">'+esc(p.rf)+'</span>'+ctrl+
-      '<span class="pill">'+esc(p.st)+'</span></div>';
+      '<span class="pill">'+esc(p.st)+'</span></div>'+
+      (LEADOPEN===i?leadCard(p,i):'');
   }).join('')+(LISTED.length?'':'<div class="plr">Nothing matches this role here yet.</div>')+'</div>';
   h+='<div class="selbar" ondragover="event.preventDefault()" ondrop="dropSel(event)"><span class="cnt" id="selcount">'+SEL.size+' selected</span>'+
     '<span style="font-size:.74rem;color:var(--wc-text-2)">send selection to</span>'+
     '<select id="bulkplay">'+SEQ_OPTS.filter(o=>o!=='\u2014').map(o=>'<option>'+o+'</option>').join('')+'</select>'+
     '<button class="pushbtn" style="padding:8px 18px;font-size:.8rem" onclick="stageSelection()">Stage in Instantly</button></div>';
   return h;
+}
+
+/* ---- lead card: the usual lead thing, per person ---- */
+function evHTML(p){
+  const evs=EVC[p.id];
+  if(!evs) return '<div style="color:var(--wc-text-3)">loading touches\u2026</div>';
+  if(!evs.length) return '<div style="color:var(--wc-text-3)">No touches logged yet.</div>';
+  return evs.map(e=>'<div class="lc-ev"><span class="pill">'+esc(e.event_kind)+'</span> '+esc(e.channel||'')+(e.use_case?' \u00b7 '+esc(e.use_case):'')+(e.step_no?' \u00b7 step '+e.step_no:'')+(e.classification?' \u00b7 '+esc(e.classification):'')+(e.note?' \u00b7 '+esc(e.note):'')+' <span class="lc-dt">'+esc((e.occurred_at||'').slice(0,10))+'</span></div>').join('');
+}
+function leadCard(p,i){
+  const c=COS.find(x=>x.co===p.co)||{};
+  const liHref=p.li?p.li:('https://www.google.com/search?q='+encodeURIComponent('site:linkedin.com/in "'+p.n+'" "'+(p.co||'')+'"'));
+  return '<div class="leadcard" onclick="event.stopPropagation()">'+
+    '<div class="lch">'+esc(p.n)+'<span style="font-weight:400;color:var(--wc-text-2)">'+esc(p.t)+'</span><span class="pill">'+esc(p.co||'')+'</span>'+(c.pg?'<span class="pill">'+esc(c.pg)+' group</span>':'')+'<span class="pill '+(RKEY[p.rf]||'')+'">'+esc(p.rf)+'</span><span class="pill">'+esc(p.st)+'</span></div>'+
+    '<div class="lc-row"><a href="'+esc(liHref)+'" target="_blank" rel="noopener">'+(p.li?'LinkedIn profile \u2197':'Find on LinkedIn \u2197')+'</a>'+
+    '<span>'+(p.em?esc(p.em):'no email yet')+(p.eq?' <span class="pill">'+esc(p.eq)+'</span>':'')+'</span>'+
+    '<span>'+(p.ph?esc(p.ph):'no phone yet')+'</span>'+
+    '<button class="btn-sm" onclick="enrichLead('+i+')">Enrich with Lusha</button></div>'+
+    '<div class="lc-lbl">Reach-out effort</div><div id="lc-ev">'+evHTML(p)+'</div>'+
+    '<div class="lc-lbl">Log a call</div><div class="lc-row">'+
+    '<select id="lc-cls" class="seqsel"><option value="">how it went</option><option>positive</option><option>neutral</option><option>negative</option></select>'+
+    '<input id="lc-note" class="lc-note" placeholder="one line on the call">'+
+    '<button class="btn-sm" onclick="logCall(\''+p.id+'\')">Log call</button></div>'+
+    '<div class="lc-lbl">Outcome</div><div class="lc-row">'+
+    '<button class="btn-sm dark" onclick="leadOutcome('+i+',true)">Success \u2192 Notion lead</button>'+
+    '<button class="btn-sm warn" onclick="leadOutcome('+i+',false)">Failure \u2192 out of the campaign engine</button></div>'+
+    '</div>';
+}
+function openLead(i){
+  LEADOPEN=(LEADOPEN===i?null:i);
+  render();
+  if(LEADOPEN!==null&&LISTED[LEADOPEN]) loadEvents(LISTED[LEADOPEN]);
+}
+async function loadEvents(p){
+  if(EVC[p.id]){return}
+  const {data,error}=await sb.from('outbound_events').select('event_kind,channel,use_case,step_no,classification,note,occurred_at').eq('person_id',p.id).order('occurred_at',{ascending:false}).limit(50);
+  if(error){console.error('events',error)}
+  EVC[p.id]=data||[];
+  const el=document.getElementById('lc-ev'); if(el) el.innerHTML=evHTML(p);
+}
+async function logCall(pid){
+  const cls=(document.getElementById('lc-cls')||{}).value||'';
+  const note=((document.getElementById('lc-note')||{}).value||'').trim();
+  const {error}=await sb.from('outbound_events').insert({person_id:pid,event_kind:'call',channel:'phone',classification:cls||null,note:note||null,source:'cockpit',source_ref:'call:'+pid+':'+Date.now(),occurred_at:new Date().toISOString()});
+  flash(error?'log failed: '+error.message:'call logged');
+  if(!error){delete EVC[pid]; const p=LISTED[LEADOPEN]; if(p&&p.id===pid) loadEvents(p);}
+}
+async function enrichLead(i){
+  const p=LISTED[i]; if(!p)return;
+  const ok=await writeIntent('verify',{person_id:p.id,fields:['email','phone','linkedin_url'],source:'lead_card'});
+  if(ok)flash('queued for Lusha');
+}
+async function leadOutcome(i,success){
+  const p=LISTED[i]; if(!p)return;
+  const kind=success?'moved_to_notion':'suppressed';
+  const {error}=await sb.from('outbound_events').insert({person_id:p.id,event_kind:kind,channel:'cockpit',classification:success?'positive':'negative',source:'cockpit',source_ref:kind+':'+p.id+':'+Date.now(),occurred_at:new Date().toISOString()});
+  if(error){flash('outcome failed: '+error.message);return}
+  p.st=success?'notion_owned':'suppressed';
+  await persistPerson(p,{state:p.st});
+  delete EVC[p.id];
+  const c=COS.find(x=>x.co===p.co); if(c)recompute(c);
+  render();
 }
 function updSel(){const e=document.getElementById('selcount');if(e)e.textContent=SEL.size+' selected'}
 async function saveStep(){
@@ -223,6 +286,7 @@ function tilesCountry(v){
     const ctr=Object.keys(c.byc).filter(k=>k!=='Unknown'&&k!==HQK);
     R+='<div class="cocard" role="button" tabindex="0" onclick="go({co:\''+c.co.replace(/'/g,"\\'")+'\'})">'+
       '<div class="nm">'+esc(c.co)+'<span class="playtag '+(c.play==='SENTINEL'?'S':'A')+'">'+c.play+'</span></div>'+
+      (c.pg?'<div class="meta">'+esc(c.pg)+' group</div>':'')+
       '<div class="meta"><b>'+c.n+'</b> names \u00b7 <b>'+ctr.length+'</b> '+(ctr.length===1?'country':'countries')+(c.byc['Unknown']?' \u00b7 '+Object.values(c.byc['Unknown']).reduce((a,b)=>a+b,0)+' no country yet':'')+'</div>'+
       '<div class="meta">'+(ctr.slice(0,5).join(' \u00b7 ')||'country backfill needed')+(ctr.length>5?' \u00b7 +'+(ctr.length-5):'')+'</div></div>';
   });
@@ -296,6 +360,7 @@ function companyList(v,cn){
     const m=c.byc[cn]||{};
     return '<div class="cocard '+(coMotion(c,cn)?'motion':'zero')+'" role="button" tabindex="0" onclick="go({co:\''+c.co.replace(/'/g,"\\'")+'\'})">'+
       '<div class="nm">'+esc(c.co)+'<span class="playtag '+(c.play==='SENTINEL'?'S':'A')+'">'+c.play+'</span></div>'+
+      (c.pg?'<div class="meta">'+esc(c.pg)+' group</div>':'')+
       '<div class="meta">'+Object.entries(m).map(([r,n])=>r+' '+n).join(' \u00b7 ')+'</div></div>';
   };
   let L='';
@@ -327,7 +392,15 @@ function companyPage(coName){
   const bk=(path.cn && c.byc[path.cn])?path.cn:(keys.includes(HQK)?HQK:keys[0]);
   const rmix=m=>Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([r,n])=>(RKEY[r]||r[0])+' '+n).join(' \u00b7 ');
   let L='<div style="padding:14px 14px 0"><div class="cohead"><div class="nm">'+esc(c.co)+'<span class="playtag '+(c.play==='SENTINEL'?'S':'A')+'">'+c.play+' play</span></div>'+
-    '<div class="meta">'+esc(c.v)+' \u00b7 '+c.n+' people</div></div></div>';
+    '<div class="meta">'+esc(c.v)+' \u00b7 '+c.n+' people'+(c.pg?' \u00b7 part of '+esc(c.pg):'')+'</div></div></div>';
+  const sibs=c.pg?fcos().filter(x=>x.pg===c.pg&&x.co!==c.co):[];
+  if(sibs.length){
+    L+='<div class="secttl">'+esc(c.pg)+' group <span class="n">each affiliate runs its own org \u00b7 effort counted separately</span></div>'+
+    '<div class="fpchips" style="padding:0 14px;margin-top:6px">'+sibs.map(s=>{
+      const sq=s.ppl.filter(p=>INSEQ.includes(p.st)).length;
+      return '<button class="fpc" onclick="go({co:\''+s.co.replace(/'/g,"\\'")+'\'})">'+esc(s.co)+' \u00b7 '+s.n+' people'+(sq?' \u00b7 '+sq+' in a sequence':'')+'</button>';
+    }).join('')+'</div>';
+  }
   L+='<div class="secttl">Countries <span class="n">click to work it \u00b7 drag a name onto a tile to assign it</span></div><div class="grid" style="max-width:none;margin:10px 0;padding:0 14px;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px">';
   const ordered=Object.entries(c.byc).sort((a,b)=>{
     if(a[0]===HQK)return -1; if(b[0]===HQK)return 1;
@@ -427,7 +500,7 @@ function openResearch(v,cn,co,role){
   document.getElementById('ovbox').innerHTML='<div class="ed-h"><span class="t">Research \u2014 '+(co?esc(co)+' \u00b7 ':'')+esc(v)+(cn&&cn!=='Unknown'?' \u00b7 '+esc(cn):'')+(role?' \u00b7 '+esc(role):'')+'</span><button class="x" onclick="closeOv()" aria-label="Close">\u2715</button></div>'+
     '<div class="confirm"><h3>One click starts the harvest, in this order:</h3><ol>'+
     '<li>'+(co?'Map '+esc(co)+'\u2019s organisation in scope':'Map the vertical: every company that makes it, majors included')+'</li>'+
-    '<li>Footprint'+(co?'':' per company')+': which countries hold a service organisation'+(cn?', '+esc(cn)+' first':'')+'</li>'+
+    '<li>Footprint'+(co?'':' per company')+': which countries hold a service organisation'+(cn?', '+esc(cn)+' first':'')+'; affiliates under one group stay distinct when they run different orgs</li>'+
     '<li>Then the people: roles per country, tiered, in the house format</li>'+
     '<li>Rows land in the database with use case and campaign tags, then light up these tiles</li>'+
     '<li>Country list comes from the target set, or grows from the footprints found</li>'+
@@ -467,18 +540,18 @@ async function fetchAll(table,cols){
 let SEQROWS=[],STEPROWS=[];
 async function loadData(){
   const [cos,ppl,seqs,steps]=await Promise.all([
-    fetchAll('companies','id,name,segment_name,play,hq_lat,hq_lng'),
-    fetchAll('people','id,full_name,title,company_name,segment_name,play,country,scope,role_family,state,email_quality'),
+    fetchAll('companies','id,name,parent_group,segment_name,play,hq_lat,hq_lng'),
+    fetchAll('people','id,full_name,title,company_name,segment_name,play,country,scope,role_family,state,email,email_quality,phone,linkedin_url'),
     fetchAll('sequences','id,use_case,name,channel,status,instantly_campaign_id'),
     fetchAll('sequence_steps','id,sequence_id,step_no,timing,subject,body')
   ]);
   SEQROWS=seqs; STEPROWS=steps;
   const byName={};
-  cos.forEach(c=>{byName[c.name]={co:c.name,v:c.segment_name||'Unmapped',play:c.play||'ATLAS',lat:c.hq_lat,lng:c.hq_lng,n:0,byc:{},ppl:[]}});
+  cos.forEach(c=>{byName[c.name]={co:c.name,v:c.segment_name||'Unmapped',play:c.play||'ATLAS',pg:c.parent_group||null,lat:c.hq_lat,lng:c.hq_lng,n:0,byc:{},ppl:[]}});
   ppl.forEach(p=>{
     const c=byName[p.company_name]; if(!c)return;
     c.ppl.push({id:p.id,n:p.full_name,t:p.title||'',cn:p.country||'Unknown',scope:p.scope,
-      rf:RF_LABEL[p.role_family]||'Other',st:p.state,uc:null,eq:p.email_quality,co:p.company_name});
+      rf:RF_LABEL[p.role_family]||'Other',st:p.state,uc:null,em:p.email,eq:p.email_quality,ph:p.phone,li:p.linkedin_url,co:p.company_name});
   });
   COS=Object.values(byName).filter(c=>c.ppl.length);
   COS.forEach(recompute);
