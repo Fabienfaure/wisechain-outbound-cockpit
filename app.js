@@ -15,7 +15,7 @@ function recompute(c){
   c.ppl.forEach(p=>{const k=bucketKey(p);(c.byc[k]=c.byc[k]||{});c.byc[k][p.rf]=(c.byc[k][p.rf]||0)+1});
 }
 const SEQ_OPTS=['\u2014','ordering','van5s','handover','survey','alerting','siteinspection','aftersales','DM (canon)'];
-const DEF_SEQ={'EHS':'ordering','CI / Lean':'van5s','Service / Ops':'van5s','Aftermarket':'aftersales','Operations':'siteinspection'};
+const DEF_SEQ={'EHS':'ordering','CI / Lean':'van5s','Service / Ops':'van5s','Aftermarket':'aftersales','Operations':'siteinspection','Sales':'aftersales','General Mgmt':'siteinspection'};
 /* Icon set designed by the Lead Factory pass of 9 Dec 2026: 24x24 monoline, stroke 1.5. */
 const ICONS={
  'Elevators':'M3 22V2H15V22H3Z M9 2V22 M18 7L20 4L22 7 M18 17L20 20L22 17',
@@ -136,18 +136,19 @@ function peopleBlock(ps, ctx, showCompany, ri){
     const def=p.uc||DEF_SEQ[p.rf]||'\u2014';
     const ctrl=owned
       ?'<span class="pill" style="border-color:var(--wc-red);color:var(--wc-red)">Notion owns</span>'
-      :'<select class="seqsel" aria-label="Sequence" onclick="event.stopPropagation()">'+SEQ_OPTS.map(o=>'<option'+(o===def?' selected':'')+'>'+o+'</option>').join('')+'</select>';
+      :'<select id="seqsel-'+i+'" class="seqsel" aria-label="Sequence" onclick="event.stopPropagation()">'+SEQ_OPTS.map(o=>'<option'+(o===def?' selected':'')+'>'+o+'</option>').join('')+'</select>';
     const drag=' draggable="true" ondragstart="window.DRAGI='+i+'"';
     return '<div class="plr" onclick="openLead('+i+')"'+drag+'><input type="checkbox" '+(owned?'disabled':'')+(SEL.has(i)?' checked':'')+' onclick="event.stopPropagation()" onchange="SEL.has('+i+')?SEL.delete('+i+'):SEL.add('+i+');updSel()">'+
       '<span class="pn">'+esc(p.n)+'</span><span class="pt">'+esc(p.t)+'</span>'+
       (showCompany?'<span class="co2">'+esc(p.co||'')+'</span>':'')+
       (p.scope==='intl'?'<span class="pill" style="border-color:var(--wc-dark);color:var(--wc-dark)">HQ \u00b7 intl</span>':'')+
+      (p.rg?'<span class="pill">'+esc(p.rg)+'</span>':'')+
       '<span class="pill '+(RKEY[p.rf]||'')+'">'+esc(p.rf)+'</span>'+ctrl+
       '<span class="pill">'+esc(p.st)+'</span></div>'+
       (LEADOPEN===i?leadCard(p,i):'');
   }).join('')+(LISTED.length?'':'<div class="plr">Nothing matches this role here yet.</div>')+'</div>';
   h+='<div class="selbar" ondragover="event.preventDefault()" ondrop="dropSel(event)"><span class="cnt" id="selcount">'+SEL.size+' selected</span>'+
-    '<span style="font-size:.74rem;color:var(--wc-text-2)">send selection to</span>'+
+    '<span style="font-size:.74rem;color:var(--wc-text-2)">row choice wins \u00b7 fallback for the rest</span>'+
     '<select id="bulkplay">'+SEQ_OPTS.filter(o=>o!=='\u2014').map(o=>'<option>'+o+'</option>').join('')+'</select>'+
     '<button class="pushbtn" style="padding:8px 18px;font-size:.8rem" onclick="stageSelection()">Stage in Instantly</button></div>';
   return h;
@@ -164,7 +165,7 @@ function leadCard(p,i){
   const c=COS.find(x=>x.co===p.co)||{};
   const liHref=p.li?p.li:('https://www.google.com/search?q='+encodeURIComponent('site:linkedin.com/in "'+p.n+'" "'+(p.co||'')+'"'));
   return '<div class="leadcard" onclick="event.stopPropagation()">'+
-    '<div class="lch">'+esc(p.n)+'<span style="font-weight:400;color:var(--wc-text-2)">'+esc(p.t)+'</span><span class="pill">'+esc(p.co||'')+'</span>'+(c.pg?'<span class="pill">'+esc(c.pg)+' group</span>':'')+'<span class="pill '+(RKEY[p.rf]||'')+'">'+esc(p.rf)+'</span><span class="pill">'+esc(p.st)+'</span></div>'+
+    '<div class="lch">'+esc(p.n)+'<span style="font-weight:400;color:var(--wc-text-2)">'+esc(p.t)+'</span><span class="pill">'+esc(p.co||'')+'</span>'+(c.pg?'<span class="pill">'+esc(c.pg)+' group</span>':'')+(p.rg?'<span class="pill">'+esc(p.rg)+'</span>':'')+'<span class="pill '+(RKEY[p.rf]||'')+'">'+esc(p.rf)+'</span><span class="pill">'+esc(p.st)+'</span></div>'+
     '<div class="lc-row"><a href="'+esc(liHref)+'" target="_blank" rel="noopener">'+(p.li?'LinkedIn profile \u2197':'Find on LinkedIn \u2197')+'</a>'+
     '<span>'+(p.em?esc(p.em):'no email yet')+(p.eq?' <span class="pill">'+esc(p.eq)+'</span>':'')+'</span>'+
     '<span>'+(p.ph?esc(p.ph):'no phone yet')+'</span>'+
@@ -281,6 +282,10 @@ function vertPage(v){
        '<div class="nums"><b>'+s.ppl+'</b> people</div>'+
        (s.seq?'<div class="mot">'+s.seq+' in a sequence</div>':'<div class="nums" style="color:var(--wc-text-3)">zero contact</div>')+'</div>';
   });
+  const unk=cos.reduce((a,c)=>a+(c.byc['Unknown']?Object.values(c.byc['Unknown']).reduce((x,y)=>x+y,0):0),0);
+  if(unk){
+    L+='<div class="tile ghost" role="button" tabindex="0" style="cursor:pointer" onclick="go({cn:\'Unknown\'})"><div class="tt">No country yet</div><div class="nums"><b>'+unk+'</b> people to place</div><div class="nums" style="color:var(--wc-text-3)">drag each onto a country on its brand page</div></div>';
+  }
   L+='</div>';
   const empty=TARGET.filter(t=>!byC[t]);
   if(empty.length){
@@ -562,7 +567,7 @@ document.querySelectorAll('#playseg button').forEach(b=>{b.onclick=()=>{document
 const SUPA_URL='https://ajmwyaxisrvfoueayvgg.supabase.co';
 const SUPA_KEY='sb_publishable_x7hjecsRntemapGF6SYNNg_xCUrTLR8';
 const sb=window.supabase.createClient(SUPA_URL,SUPA_KEY);
-const RF_LABEL={service_ops:'Service / Ops',ehs:'EHS',aftermarket:'Aftermarket',ci_lean:'CI / Lean',operations:'Operations',leadership:'Leadership',other:'Other'};
+const RF_LABEL={service_ops:'Service / Ops',ehs:'EHS',aftermarket:'Aftermarket',ci_lean:'CI / Lean',operations:'Operations',leadership:'Leadership',sales:'Sales',general_mgmt:'General Mgmt',digital_it:'Digital / IT',other:'Other'};
 const RF_KEYOF={}; Object.entries(RF_LABEL).forEach(([k,v])=>RF_KEYOF[v]=k);
 async function doLogin(){
   const {error}=await sb.auth.signInWithPassword({email:lv('l-email'),password:lv('l-pass')});
@@ -588,7 +593,7 @@ let SEQROWS=[],STEPROWS=[];
 async function loadData(){
   const [cos,ppl,seqs,steps]=await Promise.all([
     fetchAll('companies','id,name,parent_group,segment_name,play,hq_lat,hq_lng'),
-    fetchAll('people','id,full_name,title,company_name,segment_name,play,country,scope,role_family,state,email,email_quality,phone,linkedin_url'),
+    fetchAll('people','id,full_name,title,company_name,segment_name,play,country,scope,region,role_family,state,email,email_quality,phone,linkedin_url'),
     fetchAll('sequences','id,use_case,name,channel,status,instantly_campaign_id'),
     fetchAll('sequence_steps','id,sequence_id,step_no,timing,subject,body')
   ]);
@@ -597,7 +602,7 @@ async function loadData(){
   cos.forEach(c=>{byName[c.name]={co:c.name,v:c.segment_name||'Unmapped',play:c.play||'ATLAS',pg:c.parent_group||null,lat:c.hq_lat,lng:c.hq_lng,n:0,byc:{},ppl:[]}});
   ppl.forEach(p=>{
     const c=byName[p.company_name]; if(!c)return;
-    c.ppl.push({id:p.id,n:p.full_name,t:p.title||'',cn:p.country||'Unknown',scope:p.scope,
+    c.ppl.push({id:p.id,n:p.full_name,t:p.title||'',cn:p.country||'Unknown',scope:p.scope,rg:p.region||null,
       rf:RF_LABEL[p.role_family]||'Other',st:p.state,uc:null,em:p.email,eq:p.email_quality,ph:p.phone,li:p.linkedin_url,co:p.company_name});
   });
   COS=Object.values(byName).filter(c=>c.ppl.length);
@@ -623,17 +628,27 @@ async function writeIntent(kind,payload){
   return !error;
 }
 async function stageSelection(){
-  const play2=document.getElementById('bulkplay')?document.getElementById('bulkplay').value:'';
-  const picks=[...SEL].map(i=>LISTED[i]).filter(Boolean);
+  const bulk=document.getElementById('bulkplay')?document.getElementById('bulkplay').value:'';
+  const picks=[...SEL].map(i=>({i:i,p:LISTED[i]})).filter(x=>x.p);
   if(!picks.length){flash('nothing selected');return}
-  const seq=SEQROWS.find(s=>s.use_case===play2);
-  const rows=picks.map(p=>({person_id:p.id,sequence_id:seq?seq.id:null,use_case:play2,
-    segment_name:(COS.find(c=>c.co===p.co)||{}).v||null,country:p.cn==='Unknown'?null:p.cn,
-    role_family:RF_KEYOF[p.rf]||'other',scope:p.scope,play:(COS.find(c=>c.co===p.co)||{}).play||null}));
-  const {error}=await sb.from('assignments').insert(rows);
+  const rows=picks.map(x=>{
+    const sel=document.getElementById('seqsel-'+x.i);
+    let uc=(sel&&sel.value&&sel.value!=='\u2014')?sel.value:bulk;
+    let seq=SEQROWS.find(s=>s.use_case===uc);
+    if(!seq){uc=bulk;seq=SEQROWS.find(s=>s.use_case===uc);}
+    const co=COS.find(c=>c.co===x.p.co)||{};
+    return {person_id:x.p.id,sequence_id:seq?seq.id:null,use_case:uc,segment_name:co.v||null,country:x.p.cn==='Unknown'?null:x.p.cn,role_family:RF_KEYOF[x.p.rf]||'other',scope:x.p.scope,play:co.play||null};
+  });
+  const {error}=await sb.from('assignments').upsert(rows,{onConflict:'person_id,sequence_id',ignoreDuplicates:true});
   if(error){flash('assignment failed: '+error.message);return}
-  await writeIntent('push',{use_case:play2,person_ids:picks.map(p=>p.id),count:picks.length});
+  const ids=picks.map(x=>x.p.id);
+  await sb.from('people').update({state:'staged'}).in('id',ids).in('state',['fresh','harvested']);
+  picks.forEach(x=>{if(x.p.st==='fresh'||x.p.st==='harvested')x.p.st='staged'});
+  await writeIntent('push',{person_ids:ids,count:ids.length});
+  const touched=new Set(picks.map(x=>x.p.co));
+  touched.forEach(n=>{const c=COS.find(y=>y.co===n); if(c)recompute(c)});
   SEL=new Set(); render();
+  flash(ids.length+' staged \u00b7 queued for Instantly');
 }
 function flash(msg){
   const t=document.getElementById('synctag'); if(!t)return;
