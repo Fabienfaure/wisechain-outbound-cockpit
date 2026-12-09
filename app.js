@@ -121,7 +121,7 @@ function peopleBlock(ps, ctx, showCompany, ri){
   ri=ri||{};
   if(ctx!==CTX){CTX=ctx;SEL=new Set();roleF='';LEADOPEN=null}
   const rc={}; ps.forEach(p=>{rc[p.rf]=(rc[p.rf]||0)+1});
-  let h='<div class="secttl" style="max-width:none">Roles <span class="n">click to filter the list</span></div><div class="rt">';
+  let h='<div class="secttl" style="max-width:none">People <span class="n">role tiles filter the list \u00b7 click a row for the lead card</span></div><div class="rt">';
   h+='<button class="rtile'+(roleF?'':' on')+'" onclick="roleF=\'\';LEADOPEN=null;render()">All<span class="n">'+ps.length+'</span></button>';
   Object.entries(rc).sort((a,b)=>sortMode==='az'?a[0].localeCompare(b[0]):b[1]-a[1]).forEach(([rf,n])=>{
     h+='<button class="rtile'+(roleF===rf?' on':'')+'" onclick="roleF=\''+rf.replace(/'/g,"\\'")+'\';LEADOPEN=null;render()" ondragover="event.preventDefault()" ondrop="dropRole(event,\''+rf.replace(/'/g,"\\'")+'\')">'+esc(rf)+'<span class="n">'+n+'</span></button>';
@@ -224,23 +224,22 @@ async function saveStep(){
 function render(){
   renderCrumbs();
   const st=document.getElementById('stage');
-  const splitLvl=(path.co!==null)||(path.v!==null&&path.cn!==null)||(axis==='v'&&path.v!==null&&path.cn===null);
-  st.style.overflow=(view==='tiles'&&splitLvl)?'hidden':'';
+  const atHome=(path.v===null&&path.cn===null&&path.co===null&&!path.rf);
+  st.style.overflow=(view==='tiles'&&!atHome)?'hidden':'';
   if(path.co!==null){ st.innerHTML=companyPage(path.co); return }
-  const atHome=(path.v===null&&path.cn===null&&!path.rf);
   if(atHome){
     st.innerHTML='<div id="sec-v">'+tilesVertical()+'</div><div id="sec-cn">'+tilesCountryAll()+'</div><div id="sec-rf">'+tilesRoles()+'</div>';
     return;
   }
   if(axis==='v'){
-    if(path.cn===null){ st.innerHTML=tilesCountry(path.v); return }
+    if(path.cn===null){ st.innerHTML=vertPage(path.v); return }
     st.innerHTML=companyList(path.v,path.cn); return;
   }
   if(axis==='cn'){
-    if(path.v===null){ st.innerHTML=tilesVerticalIn(path.cn); return }
+    if(path.v===null){ st.innerHTML=cnPage(path.cn); return }
     st.innerHTML=companyList(path.v,path.cn); return;
   }
-  st.innerHTML=tilesVerticalRole(path.rf);
+  st.innerHTML=rfPage(path.rf);
 }
 
 function vertStats(v){
@@ -266,7 +265,8 @@ function tilesVertical(){
   }
   return h+'</div>';
 }
-function tilesCountry(v){
+/* vertical entry: LEFT the vertical's countries \u00b7 RIGHT brands on top, people below */
+function vertPage(v){
   const cos=fcos().filter(c=>c.v===v);
   const byC={};
   cos.forEach(c=>{c.ppl.forEach(p=>{
@@ -274,7 +274,7 @@ function tilesCountry(v){
     const s=byC[k]=byC[k]||{ppl:0,cos:new Set(),seq:0};
     s.ppl++; s.cos.add(c.co); if(INSEQ.includes(p.st))s.seq++;
   })});
-  let L='<div class="secttl">'+esc(v)+' \u2014 coverage <span class="n">one tile per country</span></div><div class="grid">';
+  let L='<div class="secttl">'+esc(v)+' \u2014 countries <span class="n">one tile per country</span></div><div class="grid">';
   sortEnt(Object.entries(byC),s=>s.ppl).forEach(([cn,s])=>{
     L+='<div class="tile" role="button" tabindex="0" onclick="go({cn:\''+cn.replace(/'/g,"\\'")+'\'})"><div class="tt">'+esc(cn)+'</div>'+
        '<div class="nums"><b>'+s.cos.size+'</b> companies</div>'+
@@ -302,6 +302,8 @@ function tilesCountry(v){
       '<button class="rsrch" onclick="event.stopPropagation();openResearch(\''+v.replace(/'/g,"\\'")+'\')">\u26a1 Research</button></div>';
   });
   R+='</div>';
+  const ps=[]; cos.forEach(c=>c.ppl.forEach(p=>{p.co=c.co;ps.push(p)}));
+  R+=peopleBlock(ps,'v|'+v,true,{v:v});
   return '<div class="vsplit"><div class="vcol left">'+L+'</div><div class="vcol">'+R+'</div></div>';
 }
 function tilesCountryAll(){
@@ -321,18 +323,32 @@ function tilesCountryAll(){
   });
   return h+'</div>';
 }
-function tilesVerticalIn(cn){
+/* country entry: LEFT the country's verticals \u00b7 RIGHT its companies on top, people below */
+function cnPage(cn){
+  const inC=fcos().filter(c=>c.byc[cn]);
   const verts={};
-  fcos().forEach(c=>{const m=c.byc[cn];if(!m)return;verts[c.v]=verts[c.v]||{ppl:0,cos:0};verts[c.v].ppl+=Object.values(m).reduce((a,b)=>a+b,0);verts[c.v].cos++});
-  let h='<div class="secttl">'+esc(cn)+' \u2014 verticals with contacts</div><div class="grid">';
+  inC.forEach(c=>{const m=c.byc[cn];verts[c.v]=verts[c.v]||{ppl:0,cos:0};verts[c.v].ppl+=Object.values(m).reduce((a,b)=>a+b,0);verts[c.v].cos++});
+  let L='<div class="secttl">'+esc(cn)+' \u2014 verticals <span class="n">pick one to work vertical \u00d7 country</span></div><div class="grid">';
   sortEnt(Object.entries(verts),s=>s.ppl).forEach(([v,s])=>{
     const silent=brandsSilentIn(v,cn).length+majorsMissing(v).length;
-    h+='<div class="tile" role="button" tabindex="0" onclick="go({v:\''+v.replace(/'/g,"\\'")+'\'})"><div class="tt">'+icon(v)+esc(v)+'</div>'+
+    L+='<div class="tile" role="button" tabindex="0" onclick="go({v:\''+v.replace(/'/g,"\\'")+'\'})"><div class="tt">'+icon(v)+esc(v)+'</div>'+
        '<div class="nums"><b>'+s.cos+'</b> companies</div>'+
        '<div class="nums"><b>'+s.ppl+'</b> people</div>'+
        (silent?'<div class="cov"><span class="gap">'+silent+' brands silent here</span></div>':'')+'</div>';
   });
-  return h+'</div>';
+  L+='</div>';
+  const byN=c=>Object.values(c.byc[cn]||{}).reduce((x,y)=>x+y,0);
+  let R='<div class="secttl">Companies in '+esc(cn)+' <span class="n">'+inC.length+' with names here</span></div><div class="colist">';
+  inC.slice().sort((a,b)=>sortMode==='az'?a.co.localeCompare(b.co):byN(b)-byN(a)).forEach(c=>{
+    R+='<div class="cocard '+(coMotion(c,cn)?'motion':'zero')+'" role="button" tabindex="0" onclick="go({co:\''+c.co.replace(/'/g,"\\'")+'\'})">'+
+      '<div class="nm">'+esc(c.co)+'<span class="playtag '+(c.play==='SENTINEL'?'S':'A')+'">'+c.play+'</span></div>'+
+      '<div class="meta">'+esc(c.v)+(c.pg?' \u00b7 '+esc(c.pg)+' group':'')+'</div>'+
+      '<div class="meta"><b>'+byN(c)+'</b> people here</div></div>';
+  });
+  R+='</div>';
+  const ps=[]; inC.forEach(c=>c.ppl.forEach(p=>{if(bucketKey(p)===cn){p.co=c.co;ps.push(p)}}));
+  R+=peopleBlock(ps,'cn|'+cn,true,{cn:cn});
+  return '<div class="vsplit"><div class="vcol left">'+L+'</div><div class="vcol">'+R+'</div></div>';
 }
 function tilesRoles(){
   const roles={};
@@ -349,14 +365,35 @@ function tilesRoles(){
   });
   return h+'</div>';
 }
-function tilesVerticalRole(rf){
-  const verts={};
-  fcos().forEach(c=>{const n=c.ppl.filter(p=>p.rf===rf).length;if(!n)return;verts[c.v]=(verts[c.v]||0)+n});
-  let h='<div class="secttl">'+esc(rf)+' \u2014 by vertical</div><div class="grid">';
-  Object.entries(verts).sort((a,b)=>sortMode==='az'?a[0].localeCompare(b[0]):b[1]-a[1]).forEach(([v,n])=>{
-    h+='<div class="tile" role="button" tabindex="0" onclick="axis=\'v\';path={v:\''+v.replace(/'/g,"\\'")+'\',cn:null,co:null};render()"><div class="tt">'+icon(v)+esc(v)+'</div><div class="nums"><b>'+n+'</b> '+esc(rf)+'</div></div>';
+/* role entry: LEFT the companies holding the role \u00b7 RIGHT verticals on top, countries below, people after */
+function rfPage(rf){
+  const have=fcos().map(c=>({c:c,n:c.ppl.filter(p=>p.rf===rf).length})).filter(x=>x.n);
+  let L='<div class="secttl">'+esc(rf)+' \u2014 companies <span class="n">'+have.length+' hold this role</span></div><div class="colist">';
+  have.sort((a,b)=>sortMode==='az'?a.c.co.localeCompare(b.c.co):b.n-a.n).forEach(x=>{
+    L+='<div class="cocard" role="button" tabindex="0" onclick="axis=\'v\';path={v:\''+x.c.v.replace(/'/g,"\\'")+'\',cn:null,co:\''+x.c.co.replace(/'/g,"\\'")+'\',rf:null};render()">'+
+      '<div class="nm">'+esc(x.c.co)+'<span class="playtag '+(x.c.play==='SENTINEL'?'S':'A')+'">'+x.c.play+'</span></div>'+
+      '<div class="meta">'+esc(x.c.v)+(x.c.pg?' \u00b7 '+esc(x.c.pg)+' group':'')+'</div>'+
+      '<div class="meta"><b>'+x.n+'</b> '+esc(rf)+'</div></div>';
   });
-  return h+'</div>';
+  L+='</div>';
+  const verts={}, ctrs={};
+  fcos().forEach(c=>c.ppl.forEach(p=>{
+    if(p.rf!==rf)return;
+    verts[c.v]=(verts[c.v]||0)+1;
+    const k=bucketKey(p); if(k!=='Unknown'&&k!==HQK)ctrs[k]=(ctrs[k]||0)+1;
+  }));
+  let R='<div class="secttl">Verticals <span class="n">'+esc(rf)+' per vertical</span></div><div class="grid">';
+  Object.entries(verts).sort((a,b)=>sortMode==='az'?a[0].localeCompare(b[0]):b[1]-a[1]).forEach(([v,n])=>{
+    R+='<div class="tile" role="button" tabindex="0" onclick="axis=\'v\';path={v:\''+v.replace(/'/g,"\\'")+'\',cn:null,co:null,rf:null};render()"><div class="tt">'+icon(v)+esc(v)+'</div><div class="nums"><b>'+n+'</b> '+esc(rf)+'</div></div>';
+  });
+  R+='</div><div class="secttl">Countries <span class="n">'+esc(rf)+' per country</span></div><div class="grid">';
+  Object.entries(ctrs).sort((a,b)=>sortMode==='az'?a[0].localeCompare(b[0]):b[1]-a[1]).forEach(([cn,n])=>{
+    R+='<div class="tile" role="button" tabindex="0" onclick="axis=\'cn\';path={v:null,cn:\''+cn.replace(/'/g,"\\'")+'\',co:null,rf:null};render()"><div class="tt">'+esc(cn)+'</div><div class="nums"><b>'+n+'</b> '+esc(rf)+'</div></div>';
+  });
+  R+='</div>';
+  const ps=[]; fcos().forEach(c=>c.ppl.forEach(p=>{if(p.rf===rf){p.co=c.co;ps.push(p)}}));
+  R+=peopleBlock(ps,'rf|'+rf,true,{});
+  return '<div class="vsplit"><div class="vcol left">'+L+'</div><div class="vcol">'+R+'</div></div>';
 }
 
 /* ================= company list & page ================= */
