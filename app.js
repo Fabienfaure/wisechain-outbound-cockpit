@@ -1,5 +1,5 @@
 /* ================= state & data ================= */
-let COS=[], view='tiles', play='', axis='v';
+let COS=[], view='tiles', play='', axis='v', sortMode='n';
 let path={v:null,cn:null,co:null};   /* current drill */
 let mapCountry='';
 const TARGET=['Netherlands','Germany','France','Spain','Italy','United Kingdom','Switzerland','Belgium','Austria','Sweden','Denmark','Finland','Norway','Poland','Czech Republic','Ireland','Portugal','Romania','United States'];
@@ -16,29 +16,30 @@ function recompute(c){
 }
 const SEQ_OPTS=['\u2014','ordering','van5s','handover','survey','alerting','siteinspection','aftersales','DM (canon)'];
 const DEF_SEQ={'EHS':'ordering','CI / Lean':'van5s','Service / Ops':'van5s','Aftermarket':'aftersales','Operations':'siteinspection'};
+/* Icon set designed by the Lead Factory pass of 9 Dec 2026: 24x24 monoline, stroke 1.5. */
 const ICONS={
- 'Elevators':'M7 2h10v20H7zM12 6l-2 2h4zM12 18l-2-2h4z',
- 'Automatic Doors & Entrances':'M5 3h14v18H5zM9 3v18M15 12h1',
- 'HVAC Units & Heat Pumps':'M12 3v18M5 7l14 10M19 7L5 17M8 4l4 3 4-3M8 20l4-3 4 3',
- 'Commercial Foodservice Equipment':'M6 4h9v7a4 4 0 01-9 0zM15 6h3a2 2 0 010 4h-3M8 18h7M10 15v3',
- 'Food & Beverage Processing':'M9 3h6l-1 5c2 1 3 3 3 5v8H7v-8c0-2 1-4 3-5zM10 3v3M14 3v3',
- 'Robotics':'M4 20h7M7 20v-5l5-4 2-6 4 2-2 5h-5M16 5a2 2 0 102 2',
- 'Power Transformers':'M13 2L6 13h5l-2 9 8-12h-5z',
- 'Diagnosis & Research Instruments (IVD & Lab Systems)':'M9 3v6l-5 9a3 3 0 003 4h10a3 3 0 003-4l-5-9V3M7 3h10M8 15h8',
- 'Material Handling & Forklifts':'M4 21h10M6 21V8h4v13M10 10h8l2 4v7h-4M14 21a2 2 0 100-1M4 8l6-5v5',
- 'Construction Equipment':'M3 17h13l3 4H5zM6 17v-5h6l2 5M12 12V8h5l3 6M16 21a2 2 0 102 2',
- 'Turbomachinery & Compressors':'M12 4a8 8 0 108 8M12 4v8h8M12 2v2M22 12h-2',
- 'Industrial Pumps':'M12 3c3 4 6 7 6 11a6 6 0 01-12 0c0-4 3-7 6-11zM9 14a3 3 0 003 3',
- 'Money, Retail & Print Tech':'M3 7h18v10H3zM7 7v10M17 7v10M12 10a2 2 0 100 4',
- 'High-Precision Metrology':'M12 20a8 8 0 110-16 8 8 0 010 16zM12 12l4-4M12 6v2M6 12h2M16 12h2',
- 'Power Generators':'M5 8h10v8H5zM15 10h3l1 2v4h-4M7 8V6h6v2M8 16v2M12 16v2',
- 'Large Motors & Generators':'M8 8h8v8H8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2',
- 'Sorting, Recycling & Intralogistics':'M7 5l5-3 5 3-5 3zM4 12l5 3v6l-5-3zM20 12l-5 3v6l5-3z',
- 'Telecom & Network Field Ops':'M12 21v-8M12 13a5 5 0 015-5M12 13a5 5 0 00-5-5M12 13a9 9 0 019-9M12 13a9 9 0 00-9-9',
- 'EV Charging':'M5 7h9v14H5zM9 10l-2 4h3l-2 4M14 10h3v8a2 2 0 01-4 0M17 10V6l2-2',
- 'Mechanical Contractors':'M14 7a4 4 0 00-5 5L3 18l3 3 6-6a4 4 0 005-5l-2 2-2-2z',
- 'Pulp, Paper & Process':'M4 8a4 4 0 110 8M8 8h12v8H8z',
- 'Agri & Airfield Equipment':'M12 21c0-6 2-10 7-13-1 6-3 10-7 13zM12 21c0-6-2-10-7-13 1 6 3 10 7 13z'
+ 'Elevators':'M3 22V2H15V22H3Z M9 2V22 M18 7L20 4L22 7 M18 17L20 20L22 17',
+ 'Automatic Doors & Entrances':'M2 21V3H22V21 M3 21H8V7H3 M21 21H16V7H21 M10 12L8 14L10 16L8 14H16L14 12L16 14L14 16',
+ 'HVAC Units & Heat Pumps':'M2 4H22V20H2Z M11 7A5 5 0 1 1 11 17A5 5 0 1 1 11 7Z M11 12C7 8 15 7 11 12C15 16 7 17 11 12 M19 8V16',
+ 'Commercial Foodservice Equipment':'M3 2H21V22H3Z M3 7H21 M6 10H18V19H6Z M7 4.5H9M15 4.5H17',
+ 'Food & Beverage Processing':'M5 6H19V15Q19 19 12 20Q5 19 5 15Z M5 10H19 M9 2H15V6H9Z M12 20V22H20V18',
+ 'Robotics':'M3 22H16V19H3Z M6 19L4 12L11 5L14 8L9 13L12 19 M11 5L17 2L21 6L18 9L14 8 M21 6V12L18 15L15 12',
+ 'Power Transformers':'M4 8H20V21H4Z M8 8V2H6V8 M13 8V2H11V8 M18 8V2H16V8',
+ 'Diagnosis & Research Instruments (IVD & Lab Systems)':'M3 22H21V19H3Z M8 19Q3 14 8 9L11 12Q8 15 13 19 M9 3L13 1L18 9L14 11Z M12 15H20',
+ 'Material Handling & Forklifts':'M2 17V10H6V4H12L16 17H2 M16 17V3H19V19H23 M5 17A2.5 2.5 0 1 0 5 22A2.5 2.5 0 1 0 5 17Z M13 17A2.5 2.5 0 1 0 13 22A2.5 2.5 0 1 0 13 17Z',
+ 'Construction Equipment':'M5 17H15A2.5 2.5 0 0 1 15 22H5A2.5 2.5 0 0 1 5 17Z M4 17V10H10L14 14V17 M10 10L15 3L20 5L22 15 M19 14L23 15V19H19L17 17Z',
+ 'Turbomachinery & Compressors':'M12 2A10 10 0 1 1 12 22A10 10 0 1 1 12 2Z M12 12C7 12 5 8 9 5Q15 6 12 12 M12 12C14 7 19 8 20 12Q17 17 12 12 M12 12C17 16 13 21 9 18Q6 14 12 12',
+ 'Industrial Pumps':'M8 5H12A7 7 0 1 1 5 12V8H2V3H8Z M12 9A3 3 0 1 1 12 15A3 3 0 1 1 12 9Z M19 10H22V14H19 M8 18L6 22H18L16 18',
+ 'Money, Retail & Print Tech':'M3 3H21V21H3Z M6 6H18V11H6Z M6 15H18 M8 15V23L12 21L16 23V15',
+ 'High-Precision Metrology':'M3 5H21V8H3Z M5 8V19H8V13H12 M19 8V19H16V13H12 M12 5V8',
+ 'Power Generators':'M2 5H22V19H2Z M5 19V22H8V19 M16 19V22H19V19 M13 7L8 13H12L11 17L17 11H13Z',
+ 'Large Motors & Generators':'M6 4H18V19H6Z M6 7H3V16H6 M18 9H22V14H18 M9 7V16M12 7V16M15 7V16M4 19H20V22H4Z',
+ 'Sorting, Recycling & Intralogistics':'M4 16H20A3 3 0 0 1 20 22H4A3 3 0 0 1 4 16Z M4 19H20 M12 16V9L5 2M2 2H5V5 M12 9L19 2H22M19 5V2',
+ 'Telecom & Network Field Ops':'M6 22L12 8L18 22H6L15 15H9L18 22 M12 3V8 M8 2Q3 6 8 10 M16 2Q21 6 16 10',
+ 'EV Charging':'M3 22V2H15V22H3Z M10 5L6 10H10L8 15L13 9H9Z M15 18H18Q21 18 21 15V10 M19 5V10H23V5M20 5V2M22 5V2',
+ 'Mechanical Contractors':'M14 3Q19 1 22 5L17 8L16 12L12 13L5 21Q3 23 1 21Q0 19 2 17L10 9L11 5L14 3L13 7L17 8 M4 19L5 18',
+ 'Pulp, Paper & Process':'M7 3H17A4 4 0 0 1 17 11H7A4 4 0 0 1 7 3Z M7 6A1 1 0 1 1 7 8A1 1 0 1 1 7 6Z M17 11V21H3V11H7 M6 16H14',
+ 'Agri & Airfield Equipment':'M2 15V10H9V3H15L18 12H22V17H14L11 15H2 M9 6H14L16 10H9Z M7 13A4.5 4.5 0 1 0 7 22A4.5 4.5 0 1 0 7 13Z M19 16A3 3 0 1 0 19 22A3 3 0 1 0 19 16Z'
 };
 const DEF_ICON='M4 4h16v16H4zM4 10h16M10 4v16';
 const MAJORS={
@@ -67,6 +68,9 @@ function esc(s){return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replac
 function icon(v){return '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="'+(ICONS[v]||DEF_ICON)+'"/></svg>'}
 function fcos(){return COS.filter(c=>!play||c.play===play)}
 function coMotion(co,cn){ return co.ppl.some(p=>(!cn||p.cn===cn)&&INSEQ.includes(p.st)) }
+/* sorting: every grid obeys sortMode, by count (default) or A to Z */
+function sortNames(names,getN){return names.sort((a,b)=>sortMode==='az'?a.localeCompare(b):getN(b)-getN(a))}
+function sortEnt(ent,getN){return ent.sort((a,b)=>sortMode==='az'?a[0].localeCompare(b[0]):getN(b[1])-getN(a[1]))}
 
 /* ================= navigation ================= */
 function go(p){ path={...path,...p}; render() }
@@ -96,6 +100,9 @@ function renderCrumbs(){
     '<button class="'+(axis==='v'?'on':'')+'" onclick="setAxis(\'v\')">Verticals</button>'+
     '<button class="'+(axis==='cn'?'on':'')+'" onclick="setAxis(\'cn\')">Countries</button>'+
     '<button class="'+(axis==='rf'?'on':'')+'" onclick="setAxis(\'rf\')">Roles</button></div>';
+  h+='<div class="axisseg" role="group" aria-label="Sort" style="margin-left:8px">'+
+    '<button class="'+(sortMode==='n'?'on':'')+'" onclick="sortMode=\'n\';render()">By count</button>'+
+    '<button class="'+(sortMode==='az'?'on':'')+'" onclick="sortMode=\'az\';render()">A\u2013Z</button></div>';
   c.innerHTML=h;
 }
 function setAxis(a){
@@ -116,7 +123,7 @@ function peopleBlock(ps, ctx, showCompany, ri){
   const rc={}; ps.forEach(p=>{rc[p.rf]=(rc[p.rf]||0)+1});
   let h='<div class="secttl" style="max-width:none">Roles <span class="n">click to filter the list</span></div><div class="rt">';
   h+='<button class="rtile'+(roleF?'':' on')+'" onclick="roleF=\'\';LEADOPEN=null;render()">All<span class="n">'+ps.length+'</span></button>';
-  Object.entries(rc).sort((a,b)=>b[1]-a[1]).forEach(([rf,n])=>{
+  Object.entries(rc).sort((a,b)=>sortMode==='az'?a[0].localeCompare(b[0]):b[1]-a[1]).forEach(([rf,n])=>{
     h+='<button class="rtile'+(roleF===rf?' on':'')+'" onclick="roleF=\''+rf.replace(/'/g,"\\'")+'\';LEADOPEN=null;render()" ondragover="event.preventDefault()" ondrop="dropRole(event,\''+rf.replace(/'/g,"\\'")+'\')">'+esc(rf)+'<span class="n">'+n+'</span></button>';
   });
   DOT_ROLES.filter(rf=>!rc[rf]).forEach(rf=>{
@@ -244,7 +251,7 @@ function vertStats(v){
   return {cos:cos.length,ppl,covered,empty:TARGET.length-covered};
 }
 function tilesVertical(){
-  const verts=[...new Set(fcos().map(c=>c.v))].sort((a,b)=>vertStats(b).ppl-vertStats(a).ppl);
+  const verts=sortNames([...new Set(fcos().map(c=>c.v))],v=>vertStats(v).ppl);
   let h='<div class="secttl">Verticals <span class="n">tile = one vertical \u00b7 summary against the '+TARGET.length+'-country target list</span></div><div class="grid">';
   for(const v of verts){
     const s=vertStats(v); const thin=s.ppl<25;
@@ -268,7 +275,7 @@ function tilesCountry(v){
     s.ppl++; s.cos.add(c.co); if(INSEQ.includes(p.st))s.seq++;
   })});
   let L='<div class="secttl">'+esc(v)+' \u2014 coverage <span class="n">one tile per country</span></div><div class="grid">';
-  Object.entries(byC).sort((a,b)=>b[1].ppl-a[1].ppl).forEach(([cn,s])=>{
+  sortEnt(Object.entries(byC),s=>s.ppl).forEach(([cn,s])=>{
     L+='<div class="tile" role="button" tabindex="0" onclick="go({cn:\''+cn.replace(/'/g,"\\'")+'\'})"><div class="tt">'+esc(cn)+'</div>'+
        '<div class="nums"><b>'+s.cos.size+'</b> companies</div>'+
        '<div class="nums"><b>'+s.ppl+'</b> people</div>'+
@@ -282,7 +289,7 @@ function tilesCountry(v){
     L+='</div>';
   }
   let R='<div class="secttl">Brands <span class="n">names \u00b7 footprint, every brand we hold</span></div><div class="colist">';
-  cos.sort((a,b)=>b.n-a.n).forEach(c=>{
+  cos.sort((a,b)=>sortMode==='az'?a.co.localeCompare(b.co):b.n-a.n).forEach(c=>{
     const ctr=Object.keys(c.byc).filter(k=>k!=='Unknown'&&k!==HQK);
     R+='<div class="cocard" role="button" tabindex="0" onclick="go({co:\''+c.co.replace(/'/g,"\\'")+'\'})">'+
       '<div class="nm">'+esc(c.co)+'<span class="playtag '+(c.play==='SENTINEL'?'S':'A')+'">'+c.play+'</span></div>'+
@@ -305,7 +312,7 @@ function tilesCountryAll(){
     s.ppl++; s.cos.add(c.co); s.v.add(c.v); if(INSEQ.includes(p.st))s.seq++;
   })});
   let h='<div class="secttl">Countries <span class="n">click one, then pick the vertical</span></div><div class="grid">';
-  Object.entries(byC).sort((a,b)=>b[1].ppl-a[1].ppl).forEach(([cn,s])=>{
+  sortEnt(Object.entries(byC),s=>s.ppl).forEach(([cn,s])=>{
     h+='<div class="tile" role="button" tabindex="0" onclick="axis=\'cn\';go({cn:\''+cn.replace(/'/g,"\\'")+'\'})"><div class="tt">'+esc(cn)+'</div>'+
        '<div class="nums"><b>'+s.cos.size+'</b> companies</div>'+
        '<div class="nums"><b>'+s.ppl+'</b> people</div>'+
@@ -318,7 +325,7 @@ function tilesVerticalIn(cn){
   const verts={};
   fcos().forEach(c=>{const m=c.byc[cn];if(!m)return;verts[c.v]=verts[c.v]||{ppl:0,cos:0};verts[c.v].ppl+=Object.values(m).reduce((a,b)=>a+b,0);verts[c.v].cos++});
   let h='<div class="secttl">'+esc(cn)+' \u2014 verticals with contacts</div><div class="grid">';
-  Object.entries(verts).sort((a,b)=>b[1].ppl-a[1].ppl).forEach(([v,s])=>{
+  sortEnt(Object.entries(verts),s=>s.ppl).forEach(([v,s])=>{
     const silent=brandsSilentIn(v,cn).length+majorsMissing(v).length;
     h+='<div class="tile" role="button" tabindex="0" onclick="go({v:\''+v.replace(/'/g,"\\'")+'\'})"><div class="tt">'+icon(v)+esc(v)+'</div>'+
        '<div class="nums"><b>'+s.cos+'</b> companies</div>'+
@@ -334,7 +341,7 @@ function tilesRoles(){
     roles[p.rf].n++; if(p.cn!=='Unknown')roles[p.rf].ctr.add(p.cn);
   }));
   let h='<div class="secttl">Roles <span class="n">click one to see where it lives</span></div><div class="grid">';
-  Object.entries(roles).sort((a,b)=>b[1].n-a[1].n).forEach(([rf,s])=>{
+  sortEnt(Object.entries(roles),s=>s.n).forEach(([rf,s])=>{
     h+='<div class="tile" role="button" tabindex="0" onclick="axis=\'rf\';path.rf=\''+rf.replace(/'/g,"\\'")+'\';render()"><div class="tt">'+esc(rf)+'</div>'+
        '<div class="nums"><b>'+s.n+'</b> people</div>'+
        '<div class="nums"><b>'+s.ctr.size+'</b> countries</div>'+
@@ -346,7 +353,7 @@ function tilesVerticalRole(rf){
   const verts={};
   fcos().forEach(c=>{const n=c.ppl.filter(p=>p.rf===rf).length;if(!n)return;verts[c.v]=(verts[c.v]||0)+n});
   let h='<div class="secttl">'+esc(rf)+' \u2014 by vertical</div><div class="grid">';
-  Object.entries(verts).sort((a,b)=>b[1]-a[1]).forEach(([v,n])=>{
+  Object.entries(verts).sort((a,b)=>sortMode==='az'?a[0].localeCompare(b[0]):b[1]-a[1]).forEach(([v,n])=>{
     h+='<div class="tile" role="button" tabindex="0" onclick="axis=\'v\';path={v:\''+v.replace(/'/g,"\\'")+'\',cn:null,co:null};render()"><div class="tt">'+icon(v)+esc(v)+'</div><div class="nums"><b>'+n+'</b> '+esc(rf)+'</div></div>';
   });
   return h+'</div>';
@@ -355,7 +362,9 @@ function tilesVerticalRole(rf){
 /* ================= company list & page ================= */
 function companyList(v,cn){
   const cos=fcos().filter(c=>c.v===v && c.byc[cn]);
-  const zero=cos.filter(c=>!coMotion(c,cn)), motion=cos.filter(c=>coMotion(c,cn));
+  const byN=c=>Object.values(c.byc[cn]||{}).reduce((x,y)=>x+y,0);
+  const srt=arr=>arr.sort((a,b)=>sortMode==='az'?a.co.localeCompare(b.co):byN(b)-byN(a));
+  const zero=srt(cos.filter(c=>!coMotion(c,cn))), motion=srt(cos.filter(c=>coMotion(c,cn)));
   const card=c=>{
     const m=c.byc[cn]||{};
     return '<div class="cocard '+(coMotion(c,cn)?'motion':'zero')+'" role="button" tabindex="0" onclick="go({co:\''+c.co.replace(/'/g,"\\'")+'\'})">'+
@@ -404,6 +413,7 @@ function companyPage(coName){
   L+='<div class="secttl">Countries <span class="n">click to work it \u00b7 drag a name onto a tile to assign it</span></div><div class="grid" style="max-width:none;margin:10px 0;padding:0 14px;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px">';
   const ordered=Object.entries(c.byc).sort((a,b)=>{
     if(a[0]===HQK)return -1; if(b[0]===HQK)return 1;
+    if(sortMode==='az')return a[0].localeCompare(b[0]);
     return Object.values(b[1]).reduce((x,y)=>x+y,0)-Object.values(a[1]).reduce((x,y)=>x+y,0);
   });
   ordered.forEach(([k,m])=>{
