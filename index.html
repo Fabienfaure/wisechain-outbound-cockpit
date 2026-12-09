@@ -40,6 +40,7 @@ h1,h2,h3,h4{font-family:var(--font-display)}
 .seg button.on{background:var(--wc-blue);color:#0b2533}
 .seg button.on.sent{background:var(--wc-turq);color:#042a2a}
 .hbtn{font-family:var(--font-display);font-weight:600;font-size:.76rem;padding:6px 14px;border-radius:4px;border:1px solid #4a5160;background:transparent;color:#dfe3ea;cursor:pointer}
+.hbtn.refresh{border-color:var(--wc-blue);color:var(--wc-blue)}
 .src{display:flex;align-items:center;gap:8px;margin-left:auto}
 .lbl{font-size:.62rem;text-transform:uppercase;letter-spacing:.08em;color:#8b93a3}
 .pill-src{font-family:var(--font-mono);font-size:.66rem;padding:4px 10px;border-radius:999px;border:1px solid #4a5160;color:#aeb4c0}
@@ -48,6 +49,7 @@ button:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px s
 </style>
 <header class="top">
   <h1>Outbound Cockpit</h1><span class="mocktag" id="synctag">LIVE · Supabase</span>
+  <button class="hbtn refresh" onclick="refreshData()" title="Reload everything from the database">&#10227; Refresh</button>
   <div class="seg" id="playseg">
     <button class="on" data-p="">All</button><button data-p="ATLAS">ATLAS</button><button data-p="SENTINEL">SENTINEL</button>
   </div>
@@ -63,6 +65,7 @@ button:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px s
 <style>
 .crumbs{background:var(--wc-surface);border-bottom:1px solid var(--wc-border);padding:9px 18px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.8rem}
 .crumb{font-family:var(--font-display);font-weight:600;color:var(--wc-blue-d50);background:none;border:none;cursor:pointer;font-size:.8rem;padding:2px 4px}
+.crumb.backb{border:1px solid var(--wc-border);border-radius:4px;padding:3px 10px;margin-right:4px}
 .crumb[disabled]{color:var(--wc-text);cursor:default}
 .crumbs .sep{color:var(--wc-text-3)}
 .axisseg{display:flex;border:1px solid var(--wc-border);border-radius:4px;overflow:hidden;margin-left:auto}
@@ -117,8 +120,10 @@ button:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px s
 .secttl{max-width:1240px;margin:20px auto 0;padding:0 18px;font-family:var(--font-display);font-weight:700;font-size:.95rem}
 .secttl .n{font-family:var(--font-mono);font-weight:500;color:var(--wc-text-2);font-size:.76rem}
 .secttl.warn{color:var(--wc-yellow-d50)}
+.topbtn{position:fixed;right:18px;bottom:18px;z-index:15;font-family:var(--font-display);font-weight:600;font-size:.78rem;padding:9px 16px;border-radius:999px;border:1px solid var(--wc-border);background:var(--wc-surface);box-shadow:0 4px 16px rgba(0,0,0,.12);cursor:pointer;color:var(--wc-blue-d50)}
 </style>
 <main class="stage" id="stage"></main>
+<button class="topbtn" onclick="toTop()" title="Scroll both columns to the top">&#8593; Top</button>
 
 <style>
 /* company page */
@@ -243,17 +248,48 @@ button:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px s
 </div>
 <script src="app.js"></script>
 <script>
-/* Back and Forward walk the drill path: every axis or path change becomes a history entry. */
+/* Navigation chrome: history integration, in-app Back, Top, Refresh. */
+function toTop(){
+  document.querySelectorAll('.stage,.vcol').forEach(function(e){e.scrollTo({top:0,behavior:'smooth'})});
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+async function refreshData(){
+  flash('refreshing…');
+  EVC={};
+  await loadData();
+  render();
+  flash('data refreshed');
+}
 (function(){
   var base=render, pop=false, lastK=keyOf();
   function keyOf(){return axis+'|'+(path.v||'')+'|'+(path.cn||'')+'|'+(path.co||'')+'|'+(path.rf||'')}
+  function label(){return path.co||((axis==='v'&&path.cn)?path.cn:null)||path.v||path.cn||path.rf||'Home'}
   window.render=function(){
     base();
+    var ah=(path.v===null&&path.cn===null&&path.co===null&&!path.rf);
+    if(!ah){
+      var cb=document.getElementById('crumbs');
+      if(cb){
+        var prev=(history.state&&history.state.from)?history.state.from:'Home';
+        var b=document.createElement('button');
+        b.className='crumb backb';
+        b.textContent='← Back to '+prev;
+        b.onclick=function(){history.back()};
+        cb.insertBefore(b,cb.firstChild);
+      }
+    }
     var k=keyOf();
     if(pop){lastK=k;pop=false;return}
-    if(k!==lastK){history.pushState({p:{v:path.v,cn:path.cn,co:path.co,rf:path.rf},a:axis},'');lastK=k;}
+    if(k!==lastK){
+      var from=(history.state&&history.state.self)?history.state.self:'Home';
+      history.pushState({p:{v:path.v,cn:path.cn,co:path.co,rf:path.rf},a:axis,from:from,self:label()},'');
+      lastK=k;
+      var cb2=document.getElementById('crumbs');
+      var bb=cb2&&cb2.querySelector('.backb');
+      if(bb)bb.textContent='← Back to '+from;
+    }
   };
-  history.replaceState({p:{v:path.v,cn:path.cn,co:path.co,rf:path.rf},a:axis},'');
+  history.replaceState({p:{v:path.v,cn:path.cn,co:path.co,rf:path.rf},a:axis,from:'Home',self:label()},'');
   window.addEventListener('popstate',function(e){
     if(!e.state||!e.state.p)return;
     path={v:e.state.p.v,cn:e.state.p.cn,co:e.state.p.co,rf:e.state.p.rf};
