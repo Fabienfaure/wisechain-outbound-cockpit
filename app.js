@@ -8,6 +8,7 @@ const RKEY={'Service / Ops':'S','EHS':'E','Aftermarket':'A','CI / Lean':'C'};
 const DOT_ROLES=['Service / Ops','EHS','Aftermarket','CI / Lean'];
 const HQK='HQ / International';
 const INTL=/\b(global|international|worldwide|group|corporate|headquarters|emea)\b/i;
+const INSEQ=['staged','live','contacted'];
 function bucketKey(p){return p.scope==='intl'?HQK:(p.cn||'Unknown')}
 function recompute(c){
   c.byc={}; c.n=c.ppl.length;
@@ -65,7 +66,7 @@ const SEQS=[];
 function esc(s){return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
 function icon(v){return '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="'+(ICONS[v]||DEF_ICON)+'"/></svg>'}
 function fcos(){return COS.filter(c=>!play||c.play===play)}
-function coMotion(co,cn){ return co.ppl.some(p=>(!cn||p.cn===cn)&&['staged','live','contacted'].includes(p.st)) }
+function coMotion(co,cn){ return co.ppl.some(p=>(!cn||p.cn===cn)&&INSEQ.includes(p.st)) }
 
 /* ================= navigation ================= */
 function go(p){ path={...path,...p}; render() }
@@ -186,7 +187,8 @@ function tilesVertical(){
     const s=vertStats(v); const thin=s.ppl<25;
     h+='<div class="tile'+(thin?' thin':'')+'" role="button" tabindex="0" onclick="axis=\'v\';go({v:\''+v.replace(/'/g,"\\'")+'\'})">'+
       '<div class="tt">'+icon(v)+esc(v)+'</div>'+
-      '<div class="nums"><b>'+s.cos+'</b> companies \u00b7 <b>'+s.ppl+'</b> people</div>'+
+      '<div class="nums"><b>'+s.cos+'</b> companies</div>'+
+      '<div class="nums"><b>'+s.ppl+'</b> people</div>'+
       '<div class="covbar"><i style="width:'+Math.round(100*s.covered/TARGET.length)+'%"></i></div>'+
       '<div class="cov">'+s.covered+' of '+TARGET.length+' target countries \u00b7 <span class="gap">'+s.empty+' empty</span></div>'+
       (thin?'<button class="rsrch" onclick="event.stopPropagation();openResearch(\''+v.replace(/'/g,"\\'")+'\')">\u26a1 Research this vertical</button>':'')+
@@ -197,12 +199,17 @@ function tilesVertical(){
 function tilesCountry(v){
   const cos=fcos().filter(c=>c.v===v);
   const byC={};
-  cos.forEach(c=>{Object.entries(c.byc).forEach(([cn,m])=>{if(cn==='Unknown'||cn===HQK)return;byC[cn]=byC[cn]||{ppl:0,cos:new Set(),mot:0};byC[cn].ppl+=Object.values(m).reduce((a,b)=>a+b,0);byC[cn].cos.add(c.co);if(coMotion(c,cn))byC[cn].mot++})});
-  let L='<div class="secttl">'+esc(v)+' \u2014 coverage <span class="n">companies \u00b7 people per country</span></div><div class="grid">';
+  cos.forEach(c=>{c.ppl.forEach(p=>{
+    const k=bucketKey(p); if(k==='Unknown'||k===HQK)return;
+    const s=byC[k]=byC[k]||{ppl:0,cos:new Set(),seq:0};
+    s.ppl++; s.cos.add(c.co); if(INSEQ.includes(p.st))s.seq++;
+  })});
+  let L='<div class="secttl">'+esc(v)+' \u2014 coverage <span class="n">one tile per country</span></div><div class="grid">';
   Object.entries(byC).sort((a,b)=>b[1].ppl-a[1].ppl).forEach(([cn,s])=>{
     L+='<div class="tile" role="button" tabindex="0" onclick="go({cn:\''+cn.replace(/'/g,"\\'")+'\'})"><div class="tt">'+esc(cn)+'</div>'+
-       '<div class="nums"><b>'+s.cos.size+'</b> companies \u00b7 <b>'+s.ppl+'</b> people</div>'+
-       (s.mot?'<div class="mot">'+s.mot+' in motion</div>':'<div class="nums" style="color:var(--wc-text-3)">zero contact</div>')+'</div>';
+       '<div class="nums"><b>'+s.cos.size+'</b> companies</div>'+
+       '<div class="nums"><b>'+s.ppl+'</b> people</div>'+
+       (s.seq?'<div class="mot">'+s.seq+' in a sequence</div>':'<div class="nums" style="color:var(--wc-text-3)">zero contact</div>')+'</div>';
   });
   L+='</div>';
   const empty=TARGET.filter(t=>!byC[t]);
@@ -228,12 +235,18 @@ function tilesCountry(v){
 }
 function tilesCountryAll(){
   const byC={};
-  fcos().forEach(c=>{Object.entries(c.byc).forEach(([cn,m])=>{if(cn==='Unknown'||cn===HQK)return;byC[cn]=byC[cn]||{ppl:0,cos:new Set(),v:new Set()};byC[cn].ppl+=Object.values(m).reduce((a,b)=>a+b,0);byC[cn].cos.add(c.co);byC[cn].v.add(c.v)})});
+  fcos().forEach(c=>{c.ppl.forEach(p=>{
+    const k=bucketKey(p); if(k==='Unknown'||k===HQK)return;
+    const s=byC[k]=byC[k]||{ppl:0,cos:new Set(),v:new Set(),seq:0};
+    s.ppl++; s.cos.add(c.co); s.v.add(c.v); if(INSEQ.includes(p.st))s.seq++;
+  })});
   let h='<div class="secttl">Countries <span class="n">click one, then pick the vertical</span></div><div class="grid">';
   Object.entries(byC).sort((a,b)=>b[1].ppl-a[1].ppl).forEach(([cn,s])=>{
     h+='<div class="tile" role="button" tabindex="0" onclick="axis=\'cn\';go({cn:\''+cn.replace(/'/g,"\\'")+'\'})"><div class="tt">'+esc(cn)+'</div>'+
-       '<div class="nums"><b>'+s.cos.size+'</b> companies \u00b7 <b>'+s.ppl+'</b> people</div>'+
-       '<div class="cov">'+s.v.size+' verticals present</div></div>';
+       '<div class="nums"><b>'+s.cos.size+'</b> companies</div>'+
+       '<div class="nums"><b>'+s.ppl+'</b> people</div>'+
+       '<div class="cov">'+s.v.size+' verticals present</div>'+
+       (s.seq?'<div class="mot">'+s.seq+' in a sequence</div>':'')+'</div>';
   });
   return h+'</div>';
 }
@@ -244,7 +257,8 @@ function tilesVerticalIn(cn){
   Object.entries(verts).sort((a,b)=>b[1].ppl-a[1].ppl).forEach(([v,s])=>{
     const silent=brandsSilentIn(v,cn).length+majorsMissing(v).length;
     h+='<div class="tile" role="button" tabindex="0" onclick="go({v:\''+v.replace(/'/g,"\\'")+'\'})"><div class="tt">'+icon(v)+esc(v)+'</div>'+
-       '<div class="nums"><b>'+s.cos+'</b> companies \u00b7 <b>'+s.ppl+'</b> people</div>'+
+       '<div class="nums"><b>'+s.cos+'</b> companies</div>'+
+       '<div class="nums"><b>'+s.ppl+'</b> people</div>'+
        (silent?'<div class="cov"><span class="gap">'+silent+' brands silent here</span></div>':'')+'</div>';
   });
   return h+'</div>';
@@ -258,7 +272,8 @@ function tilesRoles(){
   let h='<div class="secttl">Roles <span class="n">click one to see where it lives</span></div><div class="grid">';
   Object.entries(roles).sort((a,b)=>b[1].n-a[1].n).forEach(([rf,s])=>{
     h+='<div class="tile" role="button" tabindex="0" onclick="axis=\'rf\';path.rf=\''+rf.replace(/'/g,"\\'")+'\';render()"><div class="tt">'+esc(rf)+'</div>'+
-       '<div class="nums"><b>'+s.n+'</b> people \u00b7 <b>'+s.ctr.size+'</b> countries</div>'+
+       '<div class="nums"><b>'+s.n+'</b> people</div>'+
+       '<div class="nums"><b>'+s.ctr.size+'</b> countries</div>'+
        '<div class="covbar"><i style="width:'+Math.round(100*Math.min(1,s.ctr.size/TARGET.length))+'%"></i></div></div>';
   });
   return h+'</div>';
@@ -284,7 +299,7 @@ function companyList(v,cn){
       '<div class="meta">'+Object.entries(m).map(([r,n])=>r+' '+n).join(' \u00b7 ')+'</div></div>';
   };
   let L='';
-  L+='<div class="secttl">In motion <span class="n">'+motion.length+' brands</span></div><div class="colist" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr))">'+ (motion.map(card).join('')||'<div class="cocard ghost" style="opacity:.7">none yet</div>') +'</div>';
+  L+='<div class="secttl">In sequences <span class="n">'+motion.length+' brands with people staged or live</span></div><div class="colist" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr))">'+ (motion.map(card).join('')||'<div class="cocard ghost" style="opacity:.7">none yet</div>') +'</div>';
   L+='<div class="secttl warn">Zero contact <span class="n">'+zero.length+' brands with names, untouched</span></div><div class="colist" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr))">'+ (zero.map(card).join('')||'<div class="cocard ghost">none</div>') +'</div>';
   const silent=brandsSilentIn(v,cn), maj=majorsMissing(v);
   if(silent.length||maj.length){
