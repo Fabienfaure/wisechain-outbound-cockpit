@@ -305,6 +305,9 @@ function nextHint(l,ppl){
   if(l.quality==='A'||l.quality==='B') return 'Ready: move it to the Installed base.';
   return 'Next: verify the emails to lift the grade.';
 }
+function ownCell(lbl,nm,src){
+  return `<div><div class="l">${lbl}</div><div class="on" ${nm?'':'style="color:var(--wc-text-3);font-weight:400"'}>${nm?esc(nm):'Unresolved'}</div>${src?`<div class="src">${esc(src)}</div>`:''}</div>`;
+}
 /* the four moves of the sales desk, in process order; each click buys the next piece of certainty */
 function actionRow(b,l,ppl){
   const pend=(l&&S.intentsByLead[l.id])?S.intentsByLead[l.id].map(i=>i.kind):[];
