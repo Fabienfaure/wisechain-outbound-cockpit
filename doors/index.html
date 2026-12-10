@@ -331,6 +331,7 @@ a{color:var(--wc-blue-d50);text-decoration:none}
   <div class="modal" style="width:880px">
     <button class="mclose" onclick="closeSV()">×</button>
     <h3 id="sv-title">Door check</h3>
+    <div id="sv-addr" style="text-align:center;font-size:13px;color:var(--wc-text-2);padding:2px 24px 0;font-family:var(--font-mono)"></div>
     <div style="padding:8px 24px 0;display:flex;gap:6px">
       <button id="sv-vout" class="tagbtn on" style="font-size:12px;padding:4px 14px" onclick="svView('out')">View from the street</button>
       <button id="sv-vinn" class="tagbtn" style="font-size:12px;padding:4px 14px;opacity:.55" onclick="svView('inn')">View inside</button>
@@ -339,10 +340,10 @@ a{color:var(--wc-blue-d50);text-decoration:none}
     <div style="display:flex;gap:10px;align-items:flex-start;margin-top:6px"><div id="sv-near" style="flex:1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:18px"></div><a id="sv-spin" href="#" target="_blank" rel="noopener" style="font-size:12.5px;flex:none">Take a spin in Street View &#8599;</a></div></div>
     <div class="foot" id="sv-foot" style="flex-wrap:wrap">
       <button class="txtbtn" onclick="closeSV()">Close</button>
-      <button class="tagbtn" data-tag="Automatic door visible" onclick="tagDoor(this.dataset.tag)">Automatic door · service</button>
-      <button class="tagbtn" data-tag="Manual door - wood frame" onclick="tagDoor(this.dataset.tag)">Manual · wood frame · modernise</button>
-      <button class="tagbtn" data-tag="Manual door - aluminium frame" onclick="tagDoor(this.dataset.tag)">Manual · aluminium · modernise</button>
-      <button class="tagbtn" data-tag="Manual door visible" onclick="tagDoor(this.dataset.tag)">Manual · recent · ruled out</button>
+      <button class="tagbtn" data-tag="Automatic door visible" onclick="tagDoor(this.dataset.tag)">Automatic door</button>
+      <button class="tagbtn" data-tag="Manual door - wood frame" onclick="tagDoor(this.dataset.tag)">Manual · wood frame</button>
+      <button class="tagbtn" data-tag="Manual door - aluminium frame" onclick="tagDoor(this.dataset.tag)">Manual · aluminium</button>
+      <button class="tagbtn" data-tag="Manual door visible" onclick="tagDoor(this.dataset.tag)">Manual · ruled out</button>
       <button class="tagbtn" data-tag="No door visible from the street" onclick="tagDoor(this.dataset.tag)">No door visible · call to confirm</button>
     </div>
   </div>
