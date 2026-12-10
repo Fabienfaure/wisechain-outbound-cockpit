@@ -206,6 +206,14 @@ a{color:var(--wc-blue-d50);text-decoration:none}
 .stp.on.ok span{background:var(--wc-green-d25)}
 .stp.on.bad span{background:var(--wc-red)}
 .stp.on.mid span{background:var(--wc-yellow)}
+.steprow{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}
+.stepb{border:1.5px solid var(--wc-blue);background:#fff;color:var(--wc-blue-d50);border-radius:var(--radius-md);padding:9px 4px;font-family:var(--font-display);font-size:12.5px;font-weight:600;display:flex;flex-direction:column;gap:3px;align-items:center;cursor:pointer}
+.stepb span{font-family:var(--font-mono);font-size:11px;font-weight:600;color:var(--wc-blue-d25)}
+.stepb:hover{background:var(--wc-surface-blue)}
+.stepb.done{background:var(--wc-green-l80);border-color:var(--wc-green-d25);color:#0a5d0a}
+.stepb.done span{color:#0a5d0a}
+.stepb.queued{background:var(--wc-yellow-l80);border-color:var(--wc-yellow-d25);color:#8a5503;cursor:default}
+.stepb.queued span{color:#8a5503}
 .owngrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px 14px}
 .owngrid .l{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--wc-text-2)}
 .owngrid .on{font-family:var(--font-display);font-weight:600;font-size:13.5px;margin-top:2px}
@@ -264,8 +272,8 @@ a{color:var(--wc-blue-d50);text-decoration:none}
     <div class="chiprow verticals" id="vchips"></div>
 
     <div class="chiprow territory">
-      <span class="chip">United Kingdom <span class="x">×</span></span><span class="tsep">›</span>
-      <span class="chip">Bristol <span class="x">×</span></span><span class="tsep">›</span>
+      <button class="chip" id="ctrychip" onclick="cycleCity()">United Kingdom <span class="x">×</span></button><span class="tsep">›</span>
+      <button class="chip" id="citychip" onclick="cycleCity()">Bristol <span class="x">×</span></button><span class="tsep">›</span>
       <button class="chip active" id="areachip" onclick="cycleArea()">City centre <span class="x">×</span></button>
       <button class="scanbtn" id="scanbtn" onclick="scanView()">Scan view</button>
       <span class="lastscan" id="lastscan"></span>
@@ -355,7 +363,7 @@ a{color:var(--wc-blue-d50);text-decoration:none}
     <div id="pm-body" style="padding:8px 24px"></div>
     <div class="foot">
       <button class="btn" onclick="closePerson()">Close</button>
-      <button class="btn primary" id="pm-enrich">Pull more from sources · 1 cr</button>
+      <button class="btn primary" id="pm-enrich">Pull more from sources · 3 cr</button>
     </div>
   </div>
 </div>
