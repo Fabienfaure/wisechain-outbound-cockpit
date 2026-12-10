@@ -377,7 +377,7 @@ function openSV(bid,mode){
   document.getElementById('sv-title').textContent='Door check · '+b.name;
   const box=document.getElementById('sv-img');
   window._svAlt=null; window._svWant=mode||'out';
-  const fb=document.getElementById('sv-flip'); if(fb)fb.style.display='none';
+  segSV('out'); const vi=document.getElementById('sv-vinn'); if(vi)vi.style.opacity='.55';
   if(b.lat&&window.google&&google.maps&&google.maps.StreetViewPanorama){
     box.innerHTML='';
     const target=new google.maps.LatLng(b.lat,b.lng);
@@ -420,25 +420,32 @@ function probeInside(box,target,outPano,outHeading){
   new google.maps.StreetViewService().getPanorama({location:target,radius:60},(d2,s2)=>{
     if(s2==='OK'&&d2&&d2.location&&d2.location.pano!==outPano&&(d2.copyright||'').indexOf('Google')<0){
       window._svAlt={box:box,out:{pano:outPano,heading:outHeading},inn:{pano:d2.location.pano},cur:'out'};
-      const f=document.getElementById('sv-flip');
-      if(f){f.style.display='';f.textContent='Look inside';f.onclick=flipSV;}
+      const vi=document.getElementById('sv-vinn'); if(vi)vi.style.opacity='1';
       if(window._svWant==='inn') flipSV();
     } else if(window._svWant==='inn'){
       toast('Zero interior spheres for this building. The street view stays.');
     }
   });
 }
+function segSV(mode){
+  const o=document.getElementById('sv-vout'), i=document.getElementById('sv-vinn');
+  if(o)o.classList.toggle('on',mode==='out');
+  if(i)i.classList.toggle('on',mode==='inn');
+}
+function svView(mode){
+  const a=window._svAlt;
+  if(mode==='inn'&&!a){ toast('Zero interior spheres for this building.'); return; }
+  if(a&&a.cur!==mode) flipSV(); else segSV(mode);
+}
 function flipSV(){
   const a=window._svAlt; if(!a) return;
   a.cur=a.cur==='inn'?'out':'inn';
-  const f=document.getElementById('sv-flip');
   if(a.cur==='inn'){
     new google.maps.StreetViewPanorama(a.box,{pano:a.inn.pano,pov:{heading:0,pitch:0},zoom:0.4,addressControl:false,motionTracking:false,fullscreenControl:true});
-    if(f)f.textContent='Back to the street';
   }else{
     new google.maps.StreetViewPanorama(a.box,{pano:a.out.pano,pov:{heading:a.out.heading,pitch:0},zoom:0.6,addressControl:false,motionTracking:false,fullscreenControl:true});
-    if(f)f.textContent='Look inside';
   }
+  segSV(a.cur);
 }
 /* spotted next door: Places names the businesses around the pano, one tap imports the one you saw */
 async function nearBySV(b,ll){
@@ -709,5 +716,9 @@ function cycleArea(){
   drawBase();render();
 }
 window.addEventListener('resize',()=>{drawBase();renderPins()});
-document.querySelectorAll('.modal-bg').forEach(m=>m.addEventListener('click',e=>{ if(e.target===m){ m.classList.remove('open'); if(m.id==='svmodal') svFor=null; } }));
+/* a pano sweep that ends outside the frame keeps the popup open: the backdrop closes only when the press started on it */
+document.querySelectorAll('.modal-bg').forEach(m=>{
+  m.addEventListener('mousedown',e=>{ m._downSelf=(e.target===m); });
+  m.addEventListener('click',e=>{ if(e.target===m&&m._downSelf){ m.classList.remove('open'); if(m.id==='svmodal') svFor=null; } m._downSelf=false; });
+});
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ document.querySelectorAll('.modal-bg.open').forEach(m=>{ m.classList.remove('open'); if(m.id==='svmodal') svFor=null; }); } });
