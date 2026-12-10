@@ -504,7 +504,7 @@ async function nearBySV(b,ll){
 async function addSpotted(nmEnc,adEnc,pid,btn){
   const name=decodeURIComponent(nmEnc), addr=decodeURIComponent(adEnc);
   if(btn){btn.disabled=true;btn.textContent='Adding…';}
-  const it=await intent('import',{query:name+', '+(addr||CITY+', '+CITIES[CITY].country),vertical:'imported'});
+  const it=await intent('import',{query:name+', '+(addr||CITY+', '+CITIES[CITY].country),vertical:'imported',country:CITIES[CITY].country});
   if(!it){toast('Import failed.');return}
   const r=await sb.functions.invoke('drain',{body:{intent_id:it.id}}).catch(()=>null);
   await spend('import',CR.import,'intent',it.id,name.slice(0,80));
@@ -617,7 +617,7 @@ async function runImport(){
   let ok=0, miss=0;
   for(let i=0;i<lines.length;i++){
     btn.textContent='Resolving '+(i+1)+' of '+lines.length+'…';
-    const payload={query:lines[i],vertical:vert}; if(ib)payload.mark='under_contract';
+    const payload={query:lines[i],vertical:vert,country:CITIES[CITY].country}; if(ib)payload.mark='under_contract';
     const it=await intent('import',payload);
     if(!it){ miss++; continue; }
     const r=await sb.functions.invoke('drain',{body:{intent_id:it.id}}).catch(()=>null);
@@ -658,10 +658,15 @@ async function cycleSource(slug,cur){
 }
 function closeSources(){ document.getElementById('srcmodal').classList.remove('open'); }
 async function scanView(){
-  const bounds=AREASOF()[S.area];
-  const {data,error}=await sb.from('scans').insert({tenant_id:S.tenant.id,vertical:S.vert,bounds:{area:S.area,box:bounds},tiles:8}).select().single();
+  /* the scan harvests what the map shows: pan or zoom anywhere, then Scan view */
+  let bounds=AREASOF()[S.area], label=S.area;
+  if(window._gmap&&window._gmap.getBounds){
+    const gb=window._gmap.getBounds();
+    if(gb){const sw=gb.getSouthWest(),ne=gb.getNorthEast(); bounds=[sw.lat(),sw.lng(),ne.lat(),ne.lng()]; label='Map view · '+CITY;}
+  }
+  const {data,error}=await sb.from('scans').insert({tenant_id:S.tenant.id,vertical:S.vert,bounds:{area:label,box:bounds},tiles:8}).select().single();
   if(error){toast(error.message);return}
-  const it=await intent('scan',{scan_id:data.id,vertical:S.vert,bounds});
+  const it=await intent('scan',{scan_id:data.id,vertical:S.vert,bounds,country:CITIES[CITY].country});
   await spend('scan',CR.scan,'scan',data.id);
   toast('Scanning this view · 8 tiles…');
   if(it){
