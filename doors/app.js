@@ -1,0 +1,353 @@
+/* ATLAS DOORS — Lead finder. Cockpit DNA, ATLAS grammar. */
+const SB_URL = 'https://eecffqtgogdbwgcbfstw.supabase.co';
+const SB_KEY = 'sb_publishable_kk_5pzbhCNyu5hWutPMwwg_hEd4ALcT';
+const GMAPS_KEY = localStorage.getItem('doors_gmaps_key') || ''; // set once the Google key exists
+const sb = supabase.createClient(SB_URL, SB_KEY);
+
+// Bristol areas: drawn-map bounding boxes [latS,lngW,latN,lngE]
+const AREAS = {
+  'City centre': [51.4425, -2.6150, 51.4680, -2.5680],
+  'Clifton':     [51.4530, -2.6330, 51.4720, -2.6020],
+  'Bedminster':  [51.4310, -2.6180, 51.4460, -2.5760]
+};
+
+const S = {
+  tenant: null, verts: [], buildings: [], leads: {}, people: {}, wallet: {balance:0, spent:0, cost_gbp:0},
+  vert: 'pharmacies', area: 'City centre', tab: 'all', q: '', sort: 'status',
+  sel: null, openChains: {}, lastScan: null
+};
+const CR = { scan:5, resolve_owner:2, find_contacts:1, check_email:1, door_check:1 };
+const fmt = n => (n==null?'—':n);
+const esc = s => (s||'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- auth ---------- */
+async function doLogin(){
+  const email=document.getElementById('li-email').value.trim(), pass=document.getElementById('li-pass').value;
+  const {error}=await sb.auth.signInWithPassword({email,password:pass});
+  if(error){document.getElementById('li-msg').textContent=error.message;return}
+  document.getElementById('login').style.display='none'; boot();
+}
+async function doSignup(){
+  const email=document.getElementById('li-email').value.trim(), pass=document.getElementById('li-pass').value;
+  if(!email||pass.length<8){document.getElementById('li-msg').textContent='Email plus a password of 8 or more characters.';return}
+  const {error}=await sb.auth.signUp({email,password:pass});
+  if(error){document.getElementById('li-msg').textContent=error.message;return}
+  const {error:e2}=await sb.auth.signInWithPassword({email,password:pass});
+  if(e2){document.getElementById('li-msg').textContent='Account created. Confirm the email if asked, then sign in.';return}
+  document.getElementById('login').style.display='none'; boot();
+}
+sb.auth.getSession().then(({data})=>{ if(data.session){document.getElementById('login').style.display='none'; boot();} });
+
+/* ---------- data ---------- */
+async function boot(){ drawBase(); await loadAll(); render(); }
+async function loadAll(){
+  const [t,v,b,l,p,w,sc] = await Promise.all([
+    sb.from('tenants').select('*').limit(1).single(),
+    sb.from('verticals').select('*').order('sort'),
+    sb.from('buildings').select('*'),
+    sb.from('leads').select('*'),
+    sb.from('people').select('*'),
+    sb.from('wallet').select('*').limit(1),
+    sb.from('scans').select('*').order('created_at',{ascending:false}).limit(1)
+  ]);
+  S.tenant=t.data; S.verts=v.data||[]; S.buildings=b.data||[];
+  S.leads={}; (l.data||[]).forEach(x=>S.leads[x.building_id]=x);
+  S.people={}; (p.data||[]).forEach(x=>{(S.people[x.lead_id]=S.people[x.lead_id]||[]).push(x)});
+  if(w.data&&w.data[0]) S.wallet=w.data[0];
+  S.lastScan=(sc.data||[])[0]||null;
+}
+async function refresh(){ await loadAll(); render(); }
+
+async function spend(action, credits, refType, refId, note){
+  await sb.from('credit_ledger').insert({tenant_id:S.tenant.id, action, credits:-credits, ref_type:refType, ref_id:refId||null, note:note||null});
+}
+async function intent(kind, payload){
+  await sb.from('intents').insert({tenant_id:S.tenant.id, kind, payload, created_by:'app'});
+}
+
+/* ---------- derived ---------- */
+function leadOf(b){ return S.leads[b.id]; }
+function peopleOf(b){ const l=leadOf(b); return l?(S.people[l.id]||[]):[]; }
+function statusOf(b){
+  if(b.excluded_reason) return 'excluded';
+  const l=leadOf(b);
+  if(!l) return 'found';
+  return (l.quality==='A'||l.quality==='B') ? 'withcontact' : 'lead';
+}
+function chainGroups(list){
+  const g={}; list.forEach(b=>{ if(b.chain_key) (g[b.chain_key]=g[b.chain_key]||[]).push(b); });
+  return Object.fromEntries(Object.entries(g).filter(([k,v])=>v.length>1));
+}
+function inScope(b){
+  if(b.vertical!==S.vert && S.vert!=='all') return false;
+  if(S.q && !(b.name+' '+(b.address||'')+' '+(b.parent_group||'')).toLowerCase().includes(S.q.toLowerCase())) return false;
+  return true;
+}
+function scoped(){ return S.buildings.filter(inScope); }
+function tabFiltered(list){
+  if(S.tab==='all') return list;
+  if(S.tab==='chains'){ const g=chainGroups(list); return list.filter(b=>g[b.chain_key]); }
+  return list.filter(b=>statusOf(b)===S.tab);
+}
+
+/* ---------- render ---------- */
+function render(){ renderWallet(); renderTabs(); renderVerts(); renderScan(); renderPanel(); renderPins(); if(S.sel) openCard(S.sel,true); }
+
+function renderWallet(){
+  document.getElementById('w-bal').textContent=S.wallet.balance;
+  document.getElementById('w-sub').textContent=S.wallet.spent+' used · £'+Number(S.wallet.cost_gbp||0).toFixed(2);
+  document.querySelector('.wallet').title='Auto top-up below '+(S.tenant?S.tenant.credit_floor:50)+' credits';
+}
+function renderTabs(){
+  const list=scoped(); const g=chainGroups(list);
+  const counts={all:list.length, found:0, lead:0, withcontact:0, excluded:0, chains:Object.keys(g).length};
+  list.forEach(b=>counts[statusOf(b)]++);
+  const T=[['all','All'],['found','Found'],['lead','Leads'],['withcontact','With contact'],['chains','Chains'],['excluded','Excluded']];
+  document.getElementById('tabs').innerHTML=T.map(([k,l])=>
+    `<button class="tab ${S.tab===k?'active':''}" onclick="S.tab='${k}';render()">${l} <b>${counts[k]}</b></button>`).join('');
+}
+function renderVerts(){
+  const byV={}; S.buildings.forEach(b=>byV[b.vertical]=(byV[b.vertical]||0)+1);
+  const vis=S.verts.slice(0,9), more=S.verts.length-vis.length;
+  document.getElementById('vchips').innerHTML=
+    vis.map(v=>`<button class="chip ${S.vert===v.slug?'active':''}" onclick="S.vert='${v.slug}';S.sel=null;closeCard();render()">${esc(v.label)} ${byV[v.slug]?`<b>${byV[v.slug]}</b>`:''}</button>`).join('')
+    +(more>0?`<button class="chip">+ ${more} more</button>`:'');
+}
+function renderScan(){
+  const btn=document.getElementById('scanbtn');
+  btn.innerHTML=`Scan view · ${esc(vlabel(S.vert))} · <b>${CR.scan} credits</b>`;
+  btn.disabled=false;
+  document.getElementById('lastscan').textContent=S.lastScan?
+    ('Last scan · '+vlabel(S.lastScan.vertical)+' · '+new Date(S.lastScan.created_at).toLocaleDateString('en-GB',{day:'numeric',month:'short'})):'The first scan starts the map.';
+  document.getElementById('areachip').firstChild.textContent=S.area+' ';
+}
+function vlabel(slug){ const v=S.verts.find(x=>x.slug===slug); return v?v.label:slug; }
+
+function renderPanel(){
+  const list=tabFiltered(scoped());
+  const leads=list.filter(b=>leadOf(b));
+  const ppl=list.flatMap(peopleOf);
+  document.getElementById('p-title').textContent=vlabel(S.vert)+' · '+list.length;
+  document.getElementById('p-stats').innerHTML=[
+    ['Leads',leads.length],['Contacts',ppl.length],
+    ['Valid emails',ppl.filter(p=>p.email_status==='valid').length],
+    ['Contact list',ppl.filter(p=>p.in_contact_list).length]
+  ].map(([l,v])=>`<div class="s"><div class="l">${l}</div><div class="v">${v}</div></div>`).join('');
+  const g=chainGroups(scoped());
+  const subs=[['all','All'],['found','Found'],['lead','Leads'],['withcontact','With contact'],['chains','Chains'],['excluded','Excluded']];
+  const counts={all:scoped().length,found:0,lead:0,withcontact:0,excluded:0,chains:Object.keys(g).length};
+  scoped().forEach(b=>counts[statusOf(b)]++);
+  document.getElementById('p-subs').innerHTML=subs.map(([k,l])=>
+    `<button class="spill ${S.tab===k?'active':''}" onclick="S.tab='${k}';render()">${l}<b>${counts[k]}</b></button>`).join('');
+
+  // rows: chains collapse
+  let rows=''; const done=new Set();
+  let ordered=[...list];
+  if(S.sort==='az') ordered.sort((a,b)=>a.name.localeCompare(b.name));
+  else ordered.sort((a,b)=>{const r={withcontact:0,lead:1,found:2,excluded:3}; return (r[statusOf(a)]-r[statusOf(b)])||a.name.localeCompare(b.name);});
+  for(const b of ordered){
+    if(b.chain_key && g[b.chain_key] && S.tab!=='excluded'){
+      if(done.has(b.chain_key)) continue; done.add(b.chain_key);
+      const grp=g[b.chain_key]; const open=S.openChains[b.chain_key];
+      rows+=`<div class="row" onclick="toggleChain('${b.chain_key}')">
+        <div class="r1"><span class="dot chain"></span><span class="nm">${esc(b.parent_group||b.chain_key)} · ${grp.length} branches</span><span class="dt">${open?'Hide':'Show'}</span></div>
+        <div class="meta">Chain · one lead at group level · facilities team at head office</div>
+        <div class="tags"><span class="tagp warn">1 lead for the group</span></div></div>`;
+      if(open) grp.forEach(x=>rows+=rowHTML(x,true));
+      continue;
+    }
+    rows+=rowHTML(b,false);
+  }
+  document.getElementById('rows').innerHTML=rows||'<div class="row"><div class="meta">The scan has found no buildings in this slice yet.</div></div>';
+
+  const unowned=list.filter(b=>{const l=leadOf(b);return !b.excluded_reason&&(!l||(!l.owner_name));});
+  const bb=document.getElementById('bulkbtn');
+  bb.innerHTML=`Find owners · ${unowned.length} buildings <b>${unowned.length*CR.resolve_owner} credits</b>`;
+  bb.disabled=unowned.length===0;
+  document.getElementById('p-note').textContent = GMAPS_KEY?'':'Sample data until the first live scan.';
+}
+function rowHTML(b,indent){
+  const l=leadOf(b), ppl=peopleOf(b), st=statusOf(b);
+  const dotc={found:'D',lead:'lead',withcontact:'B',excluded:'x'}[st];
+  const tags=[];
+  if(l&&l.owner_name) tags.push('<span class="tagp blue">Owner known</span>'); else if(!b.excluded_reason) tags.push('<span class="tagp mut">Owner unknown</span>');
+  if(ppl.length){const v=ppl.find(p=>p.email_status==='valid');const r=ppl.find(p=>p.email_status==='risky');
+    tags.push(`<span class="tagp ${v?'ok':(r?'warn':'mut')}">${ppl.length} contact${ppl.length>1?'s':''}${v?' · Valid':(r?' · Risky':'')}</span>`);}
+  if(l&&l.credits_spent) tags.push(`<span class="tagp cr">${l.credits_spent} credits</span>`);
+  if(l) tags.push(`<span class="qbadge q${l.quality}">${l.quality}</span>`);
+  if(b.excluded_reason) tags.push(`<span class="tagp mut">${{under_contract:'Already served by record',closed:'Closed',duplicate:'Duplicate',out_of_scope:'Out of scope'}[b.excluded_reason]}</span>`);
+  if(b.containing_place) tags.push(`<span class="tagp mut">In ${esc(b.containing_place)}</span>`);
+  const d=new Date((l?l.updated_at:b.created_at)).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+  return `<div class="row ${S.sel===b.id?'sel':''}" style="${indent?'padding-left:30px':''}" onclick="openCard('${b.id}')">
+    <div class="r1"><span class="dot ${dotc}"></span><span class="nm">${esc(b.name)}</span><span class="dt">${d}</span></div>
+    <div class="meta">${esc(vlabel(b.vertical))}${l&&l.occupant_name?' · '+esc(l.occupant_name):''}</div>
+    <div class="tags">${tags.join('')}</div></div>`;
+}
+function toggleChain(k){ S.openChains[k]=!S.openChains[k]; render(); }
+function toggleSort(){ S.sort=S.sort==='status'?'az':'status'; document.getElementById('sortbtn').textContent=S.sort==='status'?'Status':'A–Z'; render(); }
+
+/* ---------- card ---------- */
+function closeCard(){ document.getElementById('card').classList.remove('open'); S.sel=null; }
+function openCard(id,silent){
+  const b=S.buildings.find(x=>x.id===id); if(!b) return;
+  S.sel=id;
+  const l=leadOf(b), ppl=peopleOf(b), c=document.getElementById('card');
+  const stChip = b.excluded_reason?'' : !l?'' : (l.quality==='A'||l.quality==='B')?'<span class="pillf wc">With contact</span>':'<span class="pillf lead">Lead</span>';
+  const own=(role,nm,src)=>nm?`<div class="orow"><span class="rolechip ${role==='owner'?'owner':role==='occupant'?'occ':'fm'}">${role==='owner'?'Owner':role==='occupant'?'Occupant':'FM provider'}</span><div><div class="on">${esc(nm)}</div><div class="src">${esc(src||'')}</div></div></div>`
+    :`<div class="orow"><span class="rolechip ${role==='owner'?'owner':role==='occupant'?'occ':'fm'}">${role==='owner'?'Owner':role==='occupant'?'Occupant':'FM provider'}</span><div class="on" style="color:var(--wc-text-3);font-weight:400">${role==='fm'?'Unknown':'Unresolved'}</div></div>`;
+  const advisory = l&&l.owner_name&&l.occupant_name&&l.owner_name!==l.occupant_name
+    ? '<div style="font-size:13px;margin-top:4px">The owner and the occupant are different companies. Start with the occupant&rsquo;s facilities team.</div>' : '';
+  const sv = b.lat&&GMAPS_KEY
+    ? `<img src="https://maps.googleapis.com/maps/api/streetview?size=300x210&location=${b.lat},${b.lng}&key=${GMAPS_KEY}">`
+    : 'Street View image';
+  const doorNote = l&&l.door_check ? `<div class="kv"><div class="l">Door check</div><div class="v">${esc(l.door_check)} <span class="src" style="font-weight:400;color:var(--wc-text-2)">· ${new Date(l.door_check_at).toLocaleDateString('en-GB')}</span></div></div>`:'';
+  c.innerHTML=`
+    <button class="close" onclick="closeCard()">×</button>
+    <h2>${esc(b.name)}</h2>
+    <div class="addr">${esc(b.address||'')}${b.address?', ':''}Bristol</div>
+    <div class="chips"><span class="pillo">${esc(vlabel(b.vertical))}</span>${stChip}${l?`<span class="qbadge q${l.quality}" style="align-self:center">Quality ${l.quality}</span>`:''}</div>
+    <div class="sv">
+      <div class="img">${sv}</div>
+      <div class="statrow">
+        <div class="s"><div class="l">Owner</div><div class="v">${l&&l.owner_name?1:0}</div></div>
+        <div class="s"><div class="l">Occupant</div><div class="v">${l&&l.occupant_name?1:0}</div></div>
+        <div class="s"><div class="l">Contacts</div><div class="v">${ppl.length}</div></div>
+        <div class="s"><div class="l">Credits</div><div class="v">${l?l.credits_spent:0}</div></div>
+      </div>
+    </div>
+    <div class="sec"><div class="sl">Ownership</div>
+      ${own('owner',l&&l.owner_name,l&&l.owner_source)}
+      ${own('occupant',l&&l.occupant_name,l&&l.occupant_source)}
+      ${own('fm',l&&l.fm_name,'')}
+      ${advisory}
+      <div class="kv"><div class="l">Contract signer</div><div class="v">${l&&l.decision_side?({owner:'Owner',occupant:'Occupant',fm:'FM provider'})[l.decision_side]:'To determine'}</div></div>
+      ${doorNote}
+    </div>
+    <div class="sec"><div class="sl">Contacts</div>
+      ${ppl.length? ppl.map(p=>`<div class="prow"><div>
+          <div class="pn">${esc(p.full_name)}</div><div class="pt">${esc(p.title||'')} · ${esc(p.source||'')}</div>
+          ${p.email?`<div class="pe">${maskEmail(p.email)} <span class="estat ${p.email_status}">${cap(p.email_status)}</span></div>`:''}
+        </div><div class="right"><button class="clbtn ${p.in_contact_list?'in':''}" onclick="toggleCL('${p.id}',${!p.in_contact_list});event.stopPropagation()">${p.in_contact_list?'In contact list':'Add to contact list'}</button></div></div>`).join('')
+       : '<div class="empty">No contact on file for this building yet.</div>'}
+    </div>
+    <div class="actions">
+      ${!l?`<button class="btn primary" onclick="createLead('${b.id}')">Create lead</button>`:''}
+      <button class="btn" onclick="act('resolve_owner','${b.id}')">Find owner <b>· ${CR.resolve_owner} cr</b></button>
+      <button class="btn" onclick="act('find_contacts','${b.id}')">Find contacts <b>· ${CR.find_contacts} cr</b></button>
+      <button class="btn" onclick="act('door_check','${b.id}')">Door check <b>· ${CR.door_check} cr</b></button>
+      ${l&&(l.quality==='A'||l.quality==='B')?`<button class="btn primary" onclick="openIB('${b.id}')">Move to Installed base</button>`:''}
+    </div>`;
+  c.classList.add('open');
+  if(!silent) renderPanel(), renderPins();
+}
+function maskEmail(e){ const [u,d]=e.split('@'); return (u[0]||'')+'•••••@'+d; }
+function cap(s){ return s[0].toUpperCase()+s.slice(1); }
+async function toggleCL(pid,val){ await sb.from('people').update({in_contact_list:val}).eq('id',pid); await refresh(); openCard(S.sel,true); }
+
+/* ---------- actions ---------- */
+async function createLead(bid){
+  const {error}=await sb.from('leads').insert({tenant_id:S.tenant.id, building_id:bid});
+  if(error){toast(error.message);return}
+  toast('Lead created.'); await refresh(); openCard(bid,true);
+}
+async function act(kind,bid){
+  let l=leadOf(S.buildings.find(x=>x.id===bid));
+  if(!l){ await sb.from('leads').insert({tenant_id:S.tenant.id, building_id:bid}); await loadAll(); l=S.leads[bid]; }
+  await intent(kind,{building_id:bid,lead_id:l.id});
+  await spend(kind,CR[kind],'lead',l.id);
+  await sb.from('leads').update({credits_spent:l.credits_spent+CR[kind]}).eq('id',l.id);
+  toast({resolve_owner:'Owner lookup queued. The worker answers within the hour.',
+         find_contacts:'Contact search queued across the source waterfall.',
+         door_check:'Door check queued. The result lands on this card.'}[kind]);
+  await refresh(); openCard(bid,true);
+}
+async function bulkFindOwners(){
+  const list=tabFiltered(scoped()).filter(b=>{const l=leadOf(b);return !b.excluded_reason&&(!l||!l.owner_name);});
+  for(const b of list){ await act('resolve_owner', b.id); }
+  toast('Owner lookups queued for '+list.length+' buildings.');
+}
+async function scanView(){
+  const bounds=AREAS[S.area];
+  const {data,error}=await sb.from('scans').insert({tenant_id:S.tenant.id,vertical:S.vert,bounds:{area:S.area,box:bounds},tiles:8}).select().single();
+  if(error){toast(error.message);return}
+  await intent('scan',{scan_id:data.id,vertical:S.vert,bounds});
+  await spend('scan',CR.scan,'scan',data.id);
+  toast(GMAPS_KEY?'Scan queued · 8 tiles.':'Scan queued. Live harvest starts once the Google Maps key is in.');
+  await refresh();
+}
+function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.style.display='block'; clearTimeout(t._h); t._h=setTimeout(()=>t.style.display='none',3500); }
+
+/* ---------- Move to Installed base ---------- */
+let ibFor=null;
+function openIB(bid){
+  ibFor=bid; const b=S.buildings.find(x=>x.id===bid), l=leadOf(b), ppl=peopleOf(b);
+  document.getElementById('ib-name').value=b.name;
+  document.getElementById('ib-co').value=l.occupant_name||l.owner_name||'';
+  document.getElementById('ib-addr').value=(b.address||'')+', Bristol';
+  document.getElementById('ib-ct').value=ppl[0]?ppl[0].full_name:'';
+  document.getElementById('ibmodal').classList.add('open');
+}
+function closeIB(){ document.getElementById('ibmodal').classList.remove('open'); }
+async function confirmIB(){
+  const b=S.buildings.find(x=>x.id===ibFor), l=leadOf(b);
+  const siteId='SITE-'+b.id.slice(0,8).toUpperCase();
+  await sb.from('leads').update({state:'handed_over',atlas_site_id:siteId}).eq('id',l.id);
+  await intent('move_to_ib',{lead_id:l.id,site_name:document.getElementById('ib-name').value,company:document.getElementById('ib-co').value});
+  closeIB(); toast('Site created in Installed base · '+siteId);
+  await refresh(); openCard(ibFor,true);
+}
+
+/* ---------- map ---------- */
+function drawBase(){
+  const cv=document.getElementById('drawnmap'), st=cv.parentElement;
+  cv.width=st.clientWidth; cv.height=st.clientHeight;
+  const x=cv.getContext('2d');
+  x.fillStyle='#f2f0e9'; x.fillRect(0,0,cv.width,cv.height);
+  // water
+  x.fillStyle='#bfd8e8'; x.beginPath();
+  x.moveTo(0,cv.height*.62); x.bezierCurveTo(cv.width*.3,cv.height*.52,cv.width*.55,cv.height*.72,cv.width,cv.height*.60);
+  x.lineTo(cv.width,cv.height*.70); x.bezierCurveTo(cv.width*.55,cv.height*.82,cv.width*.3,cv.height*.62,0,cv.height*.72);
+  x.closePath(); x.fill();
+  // parks
+  x.fillStyle='#d9e8d2';
+  [[.12,.2,70],[.82,.25,90],[.7,.85,80],[.25,.88,60]].forEach(([a,b,r])=>{x.beginPath();x.ellipse(cv.width*a,cv.height*b,r,r*.62,0,0,7);x.fill();});
+  // roads
+  x.strokeStyle='#ffffff'; x.lineWidth=7; x.lineCap='round';
+  const rd=[[.05,.3,.95,.22],[.1,.75,.9,.5],[.45,.05,.55,.95],[.2,.1,.35,.9],[.7,.1,.8,.95],[.05,.55,.98,.78]];
+  rd.forEach(([a,b,c,d])=>{x.beginPath();x.moveTo(cv.width*a,cv.height*b);x.lineTo(cv.width*c,cv.height*d);x.stroke();});
+  x.strokeStyle='#e8e4da'; x.lineWidth=2.5;
+  for(let i=0;i<22;i++){x.beginPath();x.moveTo(Math.random()*cv.width,Math.random()*cv.height);x.lineTo(Math.random()*cv.width,Math.random()*cv.height);x.stroke();}
+  if(GMAPS_KEY){ document.getElementById('mapnote').style.display='none'; loadGoogle(); }
+}
+function project(lat,lng){
+  const [s,w,n,e]=AREAS[S.area]; const st=document.querySelector('.stage');
+  return { x:(lng-w)/(e-w)*st.clientWidth, y:(1-(lat-s)/(n-s))*st.clientHeight };
+}
+function renderPins(){
+  document.querySelectorAll('.pin').forEach(p=>p.remove());
+  const st=document.querySelector('.stage');
+  tabFiltered(scoped()).forEach(b=>{
+    if(b.lat==null) return;
+    const {x,y}=project(b.lat,b.lng);
+    if(x<0||y<0||x>st.clientWidth||y>st.clientHeight) return;
+    const stt=statusOf(b), cls={found:'D',lead:'lead',withcontact:'B',excluded:'x'}[stt];
+    const el=document.createElement('div');
+    el.className='pin '+(b.chain_key&&chainGroups(scoped())[b.chain_key]?'chain':cls)+(S.sel===b.id?' sel':'');
+    el.style.left=x+'px'; el.style.top=y+'px'; el.title=b.name;
+    el.onclick=()=>openCard(b.id);
+    st.appendChild(el);
+  });
+}
+function loadGoogle(){
+  const s=document.createElement('script');
+  s.src='https://maps.googleapis.com/maps/api/js?key='+GMAPS_KEY+'&loading=async&callback=gmReady';
+  document.head.appendChild(s);
+}
+window.gmReady=function(){
+  const [s,w,n,e]=AREAS[S.area];
+  const m=new google.maps.Map(document.getElementById('map'),{center:{lat:(s+n)/2,lng:(w+e)/2},zoom:14,disableDefaultUI:true,zoomControl:true});
+  document.getElementById('drawnmap').style.display='none';
+  window._gmap=m;
+};
+function cycleArea(){const ks=Object.keys(AREAS);S.area=ks[(ks.indexOf(S.area)+1)%ks.length];drawBase();render();}
+window.addEventListener('resize',()=>{drawBase();renderPins()});
