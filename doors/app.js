@@ -343,15 +343,28 @@ function openPerson(pid){
 function closePerson(){ document.getElementById('pmodal').classList.remove('open'); }
 
 /* ---------- sources ---------- */
+const PUR={building:'Building discovery',owner:'Owner sources',people:'Resolution engines · people at the company',imagery:'Door imagery'};
+const SST={wired:['Wired','ok'],candidate:['Candidate','warn'],rejected:['Off','mut']};
 async function openSources(){
-  const {data}=await sb.from('sources').select('*').order('status').order('label');
-  document.getElementById('src-rows').innerHTML=(data||[]).map(s=>`
-    <div class="prow"><div>
-      <div class="pn">${esc(s.label)}</div>
-      <div class="pt">${esc(s.kind||'')} · ${esc(s.country||'all countries')}${s.unit_cost?' · ~£'+s.unit_cost+' per hit':''}</div>
-    </div><div class="right"><span class="tagp ${s.status==='wired'?'ok':'mut'}">${s.status==='wired'?'Wired':cap(s.status||'candidate')}</span></div></div>`).join('')
+  const {data}=await sb.from('sources').select('*').order('label');
+  const groups={};
+  (data||[]).forEach(s=>{(groups[s.purpose||'owner']=groups[s.purpose||'owner']||[]).push(s)});
+  document.getElementById('src-rows').innerHTML=['building','owner','people','imagery'].filter(k=>groups[k]).map(k=>`
+    <div class="sec"><div class="sl">${PUR[k]}</div>
+    ${groups[k].map(s=>{const [lbl,cls]=SST[s.status]||SST.candidate;return `
+      <div class="prow"><div>
+        <div class="pn">${esc(s.label)}</div>
+        <div class="pt">${esc(s.kind||'')} · ${esc(s.country==='all'?'all countries':(s.country||''))}${s.unit_cost?' · ~£'+s.unit_cost+' per hit':''}</div>
+        ${s.notes?`<div class="pt">${esc(s.notes)}</div>`:''}
+      </div><div class="right"><button class="clbtn ${s.status==='wired'?'in':''}" onclick="cycleSource('${s.slug}','${s.status}')"><span class="tagp ${cls}" style="padding:1px 7px">${lbl}</span></button></div></div>`}).join('')}
+    </div>`).join('')
     ||'<div class="empty">The source inventory loads after the research run.</div>';
   document.getElementById('srcmodal').classList.add('open');
+}
+async function cycleSource(slug,cur){
+  const next={wired:'rejected',rejected:'candidate',candidate:'wired'}[cur]||'wired';
+  await sb.from('sources').update({status:next}).eq('slug',slug);
+  openSources();
 }
 function closeSources(){ document.getElementById('srcmodal').classList.remove('open'); }
 async function scanView(){
