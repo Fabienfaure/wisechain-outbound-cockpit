@@ -254,7 +254,11 @@ function openCard(id,silent){
     <div class="chips">${stChip}${l&&l.door_check?`<span class="pillo" style="border-color:var(--wc-dark);color:var(--wc-dark)">${DOORLBL[l.door_check]||esc(l.door_check)}</span>`:''}${l?`<span class="qbadge q${l.quality}" style="align-self:center">Quality ${l.quality}</span>`:''}</div>
     ${stepsHTML(b,l,ppl)}
     <div class="sv">
-      <div class="img">${sv}</div>
+      <div style="flex:none"><div class="img">${sv}</div>
+        <div style="display:flex;gap:5px;margin-top:5px;justify-content:center">
+          <button class="clbtn" style="margin:0;padding:3px 9px" onclick="openSV('${b.id}','out')">Street</button>
+          <button class="clbtn" style="margin:0;padding:3px 9px" onclick="openSV('${b.id}','inn')">Inside</button>
+        </div></div>
       <div class="statrow">
         <div class="s"><div class="l">Owner</div><div class="v">${l&&l.owner_name?1:0}</div></div>
         <div class="s"><div class="l">Occupant</div><div class="v">${l&&l.occupant_name?1:0}</div></div>
@@ -362,10 +366,12 @@ async function queueAct(kind,bid){
 
 /* ---------- door check overlay ---------- */
 let svFor=null;
-function openSV(bid){
+function openSV(bid,mode){
   svFor=bid; const b=S.buildings.find(x=>x.id===bid), l=leadOf(b);
   document.getElementById('sv-title').textContent='Door check · '+b.name;
   const box=document.getElementById('sv-img');
+  window._svAlt=null; window._svWant=mode||'out';
+  const fb=document.getElementById('sv-flip'); if(fb)fb.style.display='none';
   if(b.lat&&window.google&&google.maps&&google.maps.StreetViewPanorama){
     box.innerHTML='';
     const target=new google.maps.LatLng(b.lat,b.lng);
@@ -382,6 +388,7 @@ function openSV(bid){
           new google.maps.StreetViewPanorama(box,{pano:data.location.pano,pov:{heading,pitch:0},zoom:0.6,
             addressControl:false,motionTracking:false,fullscreenControl:true});
           nearBySV(b,data.location.latLng);
+          probeInside(box,target,data.location.pano,heading);
         } else {
           box.innerHTML=`<img src="${svUrl(b,640,340)}" style="width:100%;height:100%;object-fit:cover">`;
         }
@@ -397,6 +404,31 @@ function openSV(bid){
   document.getElementById('svmodal').classList.add('open');
 }
 function closeSV(){ document.getElementById('svmodal').classList.remove('open'); svFor=null; const n=document.getElementById('sv-near'); if(n)n.innerHTML=''; }
+/* look inside: an interior photosphere, where one exists, backs up the street view: elevators, lobbies, the door from within */
+function probeInside(box,target,outPano,outHeading){
+  new google.maps.StreetViewService().getPanorama({location:target,radius:60},(d2,s2)=>{
+    if(s2==='OK'&&d2&&d2.location&&d2.location.pano!==outPano&&(d2.copyright||'').indexOf('Google')<0){
+      window._svAlt={box:box,out:{pano:outPano,heading:outHeading},inn:{pano:d2.location.pano},cur:'out'};
+      const f=document.getElementById('sv-flip');
+      if(f){f.style.display='';f.textContent='Look inside';f.onclick=flipSV;}
+      if(window._svWant==='inn') flipSV();
+    } else if(window._svWant==='inn'){
+      toast('Zero interior spheres for this building. The street view stays.');
+    }
+  });
+}
+function flipSV(){
+  const a=window._svAlt; if(!a) return;
+  a.cur=a.cur==='inn'?'out':'inn';
+  const f=document.getElementById('sv-flip');
+  if(a.cur==='inn'){
+    new google.maps.StreetViewPanorama(a.box,{pano:a.inn.pano,pov:{heading:0,pitch:0},zoom:0.4,addressControl:false,motionTracking:false,fullscreenControl:true});
+    if(f)f.textContent='Back to the street';
+  }else{
+    new google.maps.StreetViewPanorama(a.box,{pano:a.out.pano,pov:{heading:a.out.heading,pitch:0},zoom:0.6,addressControl:false,motionTracking:false,fullscreenControl:true});
+    if(f)f.textContent='Look inside';
+  }
+}
 /* spotted next door: Places names the businesses around the pano, one tap imports the one you saw */
 async function nearBySV(b,ll){
   const box=document.getElementById('sv-near'); if(!box||!GMAPS_KEY) return;
