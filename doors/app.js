@@ -183,7 +183,7 @@ function rowHTML(b,indent){
   const tags=[];
   if(l&&l.owner_name) tags.push('<span class="tagp blue">Owner known</span>'); else if(!b.excluded_reason) tags.push('<span class="tagp mut">Owner unknown</span>');
   if(ppl.length){const v=ppl.find(p=>p.email_status==='valid');const r=ppl.find(p=>p.email_status==='risky');
-    tags.push(`<span class="tagp ${v?'ok':(r?'warn':'mut')}">${ppl.length} contact${ppl.length>1?'s':''}${v?' · Valid':(r?' · Risky':'')}</span>`);}
+    tags.push(`<span class="tagp ${v?'ok':(r?'warn':'mut')}">${ppl.length} contact${ppl.length>1?'s':''}${v?' · Valid':(r?' · Catch-all':'')}</span>`);}
   if(l&&l.credits_spent) tags.push(`<span class="tagp cr">${l.credits_spent} credits</span>`);
   if(l) tags.push(`<span class="qbadge q${l.quality}">${l.quality}</span>`);
   if(b.excluded_reason) tags.push(`<span class="tagp mut">${{under_contract:'Already served by record',closed:'Closed',duplicate:'Duplicate',out_of_scope:'Out of scope'}[b.excluded_reason]}</span>`);
@@ -209,7 +209,7 @@ function openCard(id,silent){
   const advisory = l&&l.owner_name&&l.occupant_name&&l.owner_name!==l.occupant_name
     ? '<div style="font-size:13px;margin-top:4px">The owner and the occupant are different companies. Start with the occupant’s facilities team.</div>' : '';
   const sv = b.lat&&GMAPS_KEY
-    ? `<img src="https://maps.googleapis.com/maps/api/streetview?size=300x210&location=${b.lat},${b.lng}&key=${GMAPS_KEY}" style="cursor:zoom-in" onclick="openSV('${b.id}')" title="Open the door check">`
+    ? `<img src="${svUrl(b,300,210)}" style="cursor:zoom-in" onclick="openSV('${b.id}')" title="Open the door check">`
     : 'Street View image';
   const doorNote = l&&l.door_check ? `<div class="kv"><div class="l">Door check</div><div class="v">${esc(l.door_check)} <span class="src" style="font-weight:400;color:var(--wc-text-2)">· ${new Date(l.door_check_at).toLocaleDateString('en-GB')}</span></div></div>`:'';
   c.innerHTML=`
@@ -237,7 +237,7 @@ function openCard(id,silent){
     <div class="sec"><div class="sl">Contacts</div>
       ${ppl.length? ppl.map(p=>`<div class="prow"><div>
           <div class="pn" style="cursor:pointer;color:var(--wc-blue-d50)" onclick="openPerson('${p.id}');event.stopPropagation()">${esc(p.full_name)}</div><div class="pt">${esc(p.title||'')} · ${esc(p.source||'')}</div>
-          ${p.email?`<div class="pe">${maskEmail(p.email)} <span class="estat ${p.email_status}">${cap(p.email_status)}</span></div>`:''}
+          ${p.email?`<div class="pe">${maskEmail(p.email)} <span class="estat ${p.email_status}">${estLabel(p.email_status)}</span></div>`:''}
         </div><div class="right"><button class="clbtn ${p.in_contact_list?'in':''}" onclick="${p.in_contact_list?'openCL()':`toggleCL('${p.id}',true)`};event.stopPropagation()">${p.in_contact_list?'Added · View list':'Add to contact list'}</button></div></div>`).join('')
        : '<div class="empty">No contact on file for this building yet.</div>'}
     </div>
@@ -254,6 +254,8 @@ function openCard(id,silent){
 }
 function maskEmail(e){ const [u,d]=e.split('@'); return (u[0]||'')+'•••••@'+d; }
 function cap(s){ return s[0].toUpperCase()+s.slice(1); }
+function estLabel(s){ return {valid:'Valid',risky:'Catch-all',invalid:'Invalid',unchecked:'To check'}[s]||cap(s||''); }
+function svUrl(b,w,h){ return `https://maps.googleapis.com/maps/api/streetview?size=${w}x${h}&location=${b.lat},${b.lng}&source=outdoor&key=${GMAPS_KEY}`; }
 async function toggleCL(pid,val){ await sb.from('people').update({in_contact_list:val}).eq('id',pid); await refresh(); if(S.sel) openCard(S.sel,true); }
 
 /* ---------- actions ---------- */
@@ -294,34 +296,64 @@ function openSV(bid){
   svFor=bid; const b=S.buildings.find(x=>x.id===bid);
   document.getElementById('sv-title').textContent='Door check · '+b.name;
   document.getElementById('sv-img').innerHTML = b.lat&&GMAPS_KEY
-    ? `<img src="https://maps.googleapis.com/maps/api/streetview?size=640x340&location=${b.lat},${b.lng}&key=${GMAPS_KEY}" style="width:100%;height:100%;object-fit:cover">`
+    ? `<img src="${svUrl(b,640,340)}" style="width:100%;height:100%;object-fit:cover">`
     : 'Street View turns on with the Google Maps key.';
   document.getElementById('svmodal').classList.add('open');
 }
 function closeSV(){ document.getElementById('svmodal').classList.remove('open'); svFor=null; }
 async function tagDoor(tag){
-  const bid=svFor; let l=leadOf(S.buildings.find(x=>x.id===bid));
-  if(!l){ await sb.from('leads').insert({tenant_id:S.tenant.id, building_id:bid}); await loadAll(); l=S.leads[bid]; }
-  await sb.from('leads').update({door_check:tag, door_check_at:new Date().toISOString(), credits_spent:l.credits_spent+CR.door_check}).eq('id',l.id);
-  await sb.from('intents').update({status:'done',result:tag,processed_by:'app',processed_at:new Date().toISOString()}).eq('kind','door_check').eq('status','pending').filter('payload->>lead_id','eq',l.id);
-  await spend('door_check',CR.door_check,'lead',l.id,tag);
-  closeSV(); toast('Door check saved · '+tag);
-  await refresh(); openCard(bid,true);
+  try{
+    const bid=svFor;
+    const b=S.buildings.find(x=>x.id===bid);
+    if(!b){ toast('Pick a building first.'); return; }
+    let l=leadOf(b);
+    if(!l){
+      const r=await sb.from('leads').insert({tenant_id:S.tenant.id, building_id:bid});
+      if(r.error){ toast('Door check failed: '+r.error.message); return; }
+      await loadAll(); l=S.leads[bid];
+    }
+    const u=await sb.from('leads').update({door_check:tag, door_check_at:new Date().toISOString(), credits_spent:(l.credits_spent||0)+CR.door_check}).eq('id',l.id);
+    if(u.error){ toast('Door check failed: '+u.error.message); return; }
+    await sb.from('intents').update({status:'done',result:tag,processed_by:'app',processed_at:new Date().toISOString()}).eq('kind','door_check').eq('status','pending').eq('payload->>lead_id',l.id);
+    await spend('door_check',CR.door_check,'lead',l.id,tag);
+    closeSV(); toast('Door check saved · '+tag);
+    await refresh(); openCard(bid,true);
+  }catch(e){ toast('Door check failed: '+e.message); }
 }
 
 /* ---------- contact list + person card ---------- */
-function openCL(){
+function clRows(){
   const rows=[];
   S.buildings.forEach(b=>peopleOf(b).forEach(p=>{ if(p.in_contact_list) rows.push([p,b]); }));
-  document.getElementById('cl-sub').textContent=rows.length+' contacts picked for outreach across this workspace.';
+  return rows;
+}
+function openCL(){
+  const rows=clRows();
+  document.getElementById('cl-sub').textContent=rows.length+' contacts picked for outreach. Enrich and verify from here; a name opens the full card.';
   document.getElementById('cl-rows').innerHTML=rows.length?rows.map(([p,b])=>`
     <div class="prow"><div>
       <div class="pn" style="cursor:pointer;color:var(--wc-blue-d50)" onclick="openPerson('${p.id}')">${esc(p.full_name)}</div>
       <div class="pt">${esc(p.title||'')} · ${esc(b.name)}</div>
-      ${p.email?`<div class="pe">${maskEmail(p.email)} <span class="estat ${p.email_status}">${cap(p.email_status)}</span></div>`:''}
-    </div><div class="right"><button class="clbtn" onclick="toggleCL('${p.id}',false);openCL()">Remove</button></div></div>`).join('')
+      ${p.email?`<div class="pe">${maskEmail(p.email)} <span class="estat ${p.email_status}">${estLabel(p.email_status)}</span></div>`:'<div class="pe" style="color:var(--wc-text-3)">No email yet</div>'}
+    </div><div class="right">
+      ${p.email&&p.email_status!=='valid'?`<button class="clbtn" onclick="verifyOneCL('${b.id}')">Verify · 1 cr</button>`:''}
+      ${p.email?'':`<button class="clbtn" onclick="enrichOneCL('${b.id}')">Enrich · 1 cr</button>`}
+      <button class="clbtn" onclick="toggleCL('${p.id}',false);openCL()">Remove</button>
+    </div></div>`).join('')
     :'<div class="empty">The contact list is empty. Add people from a building card.</div>';
+  const vb=document.getElementById('cl-verify');
+  const n=rows.filter(([p])=>p.email&&p.email_status!=='valid').length;
+  vb.innerHTML='Verify all emails · '+n+' <b>'+n+' cr</b>'; vb.disabled=n===0;
   document.getElementById('clmodal').classList.add('open');
+}
+async function verifyOneCL(bid){ await queueAct('check_email',bid); toast('Verification queued. Answers at :49.'); openCL(); }
+async function enrichOneCL(bid){ await queueAct('find_contacts',bid); toast('Enrichment queued. Answers at :49.'); openCL(); }
+async function verifyAllCL(){
+  const rows=clRows().filter(([p])=>p.email&&p.email_status!=='valid');
+  const seen=new Set();
+  for(const [p,b] of rows){ if(seen.has(b.id)) continue; seen.add(b.id); await queueAct('check_email',b.id); }
+  toast('Verification queued for '+rows.length+' emails. Answers at :49.');
+  await loadAll(); openCL();
 }
 function closeCL(){ document.getElementById('clmodal').classList.remove('open'); }
 function personById(pid){ for(const b of S.buildings){ const p=peopleOf(b).find(x=>x.id===pid); if(p) return [p,b]; } return [null,null]; }
@@ -332,7 +364,7 @@ function openPerson(pid){
     <div class="kv"><div class="l">Title</div><div class="v">${esc(p.title||'Unknown')}</div></div>
     <div class="kv"><div class="l">Building</div><div class="v">${esc(b.name)}</div></div>
     <div class="kv"><div class="l">Side</div><div class="v">${cap(p.side||'occupant')}</div></div>
-    <div class="kv"><div class="l">Email</div><div class="v">${p.email?maskEmail(p.email):'None on file'} ${p.email?`<span class="estat ${p.email_status}">${cap(p.email_status)}</span>`:''}</div></div>
+    <div class="kv"><div class="l">Email</div><div class="v">${p.email?maskEmail(p.email):'None on file'} ${p.email?`<span class="estat ${p.email_status}">${estLabel(p.email_status)}</span>`:''}</div></div>
     <div class="kv"><div class="l">Phone</div><div class="v">${p.phone?esc(p.phone):'None on file'}</div></div>
     <div class="kv"><div class="l">Source</div><div class="v">${esc(p.source||'')}</div></div>
     <div class="kv"><div class="l">Contact list</div><div class="v">${p.in_contact_list?'In the list':'Off the list'}</div></div>`;
@@ -462,3 +494,4 @@ function cycleArea(){
   drawBase();render();
 }
 window.addEventListener('resize',()=>{drawBase();renderPins()});
+document.querySelectorAll('.modal-bg').forEach(m=>m.addEventListener('click',e=>{ if(e.target===m){ m.classList.remove('open'); if(m.id==='svmodal') svFor=null; } }));
