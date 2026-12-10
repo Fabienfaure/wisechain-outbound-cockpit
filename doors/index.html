@@ -127,7 +127,7 @@ a{color:var(--wc-blue-d50);text-decoration:none}
 .card .close{position:absolute;top:14px;right:14px;border:0;background:transparent;font-size:18px;color:var(--wc-text-2)}
 .card h2{font-family:var(--font-display);font-size:21px;font-weight:700;padding-right:28px}
 .card .addr{color:var(--wc-text-2);margin-top:3px;font-size:13.5px}
-.card .chips{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.card .chips{display:flex;gap:8px;margin-top:10px}
 .pillo{border:1.5px solid var(--wc-blue);color:var(--wc-blue-d50);border-radius:999px;padding:3px 12px;font-family:var(--font-display);font-size:12.5px}
 .pillf{border-radius:999px;padding:4px 12px;font-family:var(--font-display);font-size:12.5px;font-weight:600}
 .pillf.lead{background:var(--wc-turq);color:#fff}
@@ -325,7 +325,7 @@ a{color:var(--wc-blue-d50);text-decoration:none}
     <h3 id="sv-title">Door check</h3>
     <div style="padding:6px 24px 0;font-size:12.5px;color:var(--wc-text-2)">A visual check from the street. Tag what you see.</div>
     <div style="padding:12px 24px 2px"><div id="sv-img" style="width:100%;height:340px;background:var(--wc-bg);border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:var(--wc-text-3)"></div>
-    <div style="text-align:right;margin-top:6px"><a id="sv-spin" href="#" target="_blank" rel="noopener" style="font-size:12.5px">Take a spin in Street View &#8599;</a></div></div>
+    <div style="display:flex;gap:10px;align-items:flex-start;margin-top:6px"><div id="sv-near" style="flex:1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:18px"></div><button id="sv-flip" class="clbtn" style="display:none;margin:0;flex:none">Look inside</button><a id="sv-spin" href="#" target="_blank" rel="noopener" style="font-size:12.5px;flex:none">Take a spin in Street View &#8599;</a></div></div>
     <div class="foot" id="sv-foot" style="flex-wrap:wrap">
       <button class="txtbtn" onclick="closeSV()">Close</button>
       <button class="tagbtn" data-tag="Automatic door visible" onclick="tagDoor(this.dataset.tag)">Automatic door · service</button>
