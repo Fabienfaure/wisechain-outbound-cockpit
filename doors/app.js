@@ -366,8 +366,19 @@ function openSV(bid){
   const box=document.getElementById('sv-img');
   if(b.lat&&window.google&&google.maps&&google.maps.StreetViewPanorama){
     box.innerHTML='';
-    new google.maps.StreetViewPanorama(box,{position:{lat:b.lat,lng:b.lng},pov:{heading:0,pitch:0},zoom:0,
-      source:google.maps.StreetViewSource.OUTDOOR,addressControl:false,motionTracking:false,fullscreenControl:true});
+    const target=new google.maps.LatLng(b.lat,b.lng);
+    new google.maps.StreetViewService().getPanorama(
+      {location:target,radius:100,source:google.maps.StreetViewSource.OUTDOOR},
+      (data,status)=>{
+        if(status==='OK'&&data&&data.location){
+          const heading=(google.maps.geometry&&google.maps.geometry.spherical)
+            ? google.maps.geometry.spherical.computeHeading(data.location.latLng,target) : 0;
+          new google.maps.StreetViewPanorama(box,{pano:data.location.pano,pov:{heading,pitch:0},zoom:0.6,
+            addressControl:false,motionTracking:false,fullscreenControl:true});
+        } else {
+          box.innerHTML=`<img src="${svUrl(b,640,340)}" style="width:100%;height:100%;object-fit:cover">`;
+        }
+      });
   } else {
     box.innerHTML = b.lat&&GMAPS_KEY
       ? `<img src="${svUrl(b,640,340)}" style="width:100%;height:100%;object-fit:cover">`
@@ -594,7 +605,7 @@ function renderPins(){
 }
 function loadGoogle(){
   const s=document.createElement('script');
-  s.src='https://maps.googleapis.com/maps/api/js?key='+GMAPS_KEY+'&loading=async&callback=gmReady';
+  s.src='https://maps.googleapis.com/maps/api/js?key='+GMAPS_KEY+'&libraries=geometry&loading=async&callback=gmReady';
   document.head.appendChild(s);
 }
 window.gmReady=function(){
