@@ -291,7 +291,7 @@ function openCard(id,silent){
       <button class="btn" onclick="act('find_contacts','${b.id}')">Find contacts <b>· ${CR.find_contacts} cr</b></button>
       <button class="btn" onclick="openSV('${b.id}')">Door check <b>· ${CR.door_check} cr</b></button>
       ${l&&(l.quality==='A'||l.quality==='B')&&l.owner_name&&l.door_check?`<button class="btn primary" onclick="openIB('${b.id}')">Move to Installed base</button>`:''}
-      ${b.excluded_reason?'':`<button class="btn" style="border-color:transparent;color:var(--wc-red)" onclick="discardB('${b.id}')">Discard</button>`}
+      ${b.excluded_reason?'':`<button class="btn" style="border-color:transparent;color:var(--wc-red)" onclick="discardB('${b.id}')">${b.vertical==='imported'&&!l?'Remove':'Discard'}</button>`}
     </div>`;
   c.classList.add('open');
   if(!silent) renderPanel(), renderPins();
@@ -322,6 +322,12 @@ function stepsHTML(b,l,ppl){
   return '<div class="steps">'+st.map(([lbl,cls])=>`<div class="stp ${cls}"><span></span>${lbl}</div>`).join('')+'</div>';
 }
 async function discardB(bid){
+  const b=S.buildings.find(x=>x.id===bid);
+  /* a fresh import with zero work on it leaves the database; a worked building keeps its trail under Excluded */
+  if(b&&b.vertical==='imported'&&!leadOf(b)){
+    const d=await sb.from('buildings').delete().eq('id',bid);
+    if(!d.error){ toast('Removed. The mistaken add leaves the map.'); closeSV(); closeCard(); await refresh(); return; }
+  }
   await sb.from('buildings').update({excluded_reason:'out_of_scope'}).eq('id',bid);
   toast('Building discarded. It sits under Excluded with its spend.');
   closeCard(); await refresh();
@@ -385,9 +391,14 @@ function openSV(bid,mode){
         if(status==='OK'&&data&&data.location&&((data.copyright||'').indexOf('Google')>=0||SRC.GOOGLE)){
           const heading=(google.maps.geometry&&google.maps.geometry.spherical)
             ? google.maps.geometry.spherical.computeHeading(data.location.latLng,target) : 0;
-          new google.maps.StreetViewPanorama(box,{pano:data.location.pano,pov:{heading,pitch:0},zoom:0.6,
+          const pano=new google.maps.StreetViewPanorama(box,{pano:data.location.pano,pov:{heading,pitch:0},zoom:0.6,
             addressControl:false,motionTracking:false,fullscreenControl:true});
           nearBySV(b,data.location.latLng);
+          /* walk the street and the next-door chips follow the pano */
+          pano.addListener('position_changed',()=>{
+            clearTimeout(window._nbT);
+            window._nbT=setTimeout(()=>{const p=pano.getPosition(); if(p)nearBySV(b,p);},700);
+          });
           probeInside(box,target,data.location.pano,heading);
         } else {
           box.innerHTML=`<img src="${svUrl(b,640,340)}" style="width:100%;height:100%;object-fit:cover">`;
@@ -445,20 +456,27 @@ async function nearBySV(b,ll){
     box.innerHTML='<span style="font-size:12px;color:var(--wc-text-2)">Next door here:</span>'+near.map(p=>{
       const nm=encodeURIComponent(p.displayName.text), ad=encodeURIComponent(p.formattedAddress||'');
       const typ=p.primaryTypeDisplayName?' · '+esc(p.primaryTypeDisplayName.text):'';
-      return `<button class="tagbtn" style="font-size:12px;padding:3px 10px" onclick="addSpotted('${nm}','${ad}',this)">+ ${esc(p.displayName.text)}${typ}</button>`;
+      return `<button class="tagbtn" style="font-size:12px;padding:3px 10px" onclick="addSpotted('${nm}','${ad}','${p.id}',this)">+ ${esc(p.displayName.text)}${typ}</button>`;
     }).join('');
   }catch(e){}
 }
-async function addSpotted(nmEnc,adEnc,btn){
+async function addSpotted(nmEnc,adEnc,pid,btn){
   const name=decodeURIComponent(nmEnc), addr=decodeURIComponent(adEnc);
   if(btn){btn.disabled=true;btn.textContent='Adding…';}
   const it=await intent('import',{query:name+', '+(addr||'Bristol, UK'),vertical:'imported'});
   if(!it){toast('Import failed.');return}
   const r=await sb.functions.invoke('drain',{body:{intent_id:it.id}}).catch(()=>null);
   await spend('import',CR.import,'intent',it.id,name.slice(0,80));
-  toast(r&&r.data&&r.data.ok?name+' is on the map under Imported · 1 cr.':name+': the resolver found zero matches.');
-  if(btn){btn.textContent='Added ✓';}
   await loadAll(); renderPins(); renderTabs(); renderVerts();
+  const nb=S.buildings.find(x=>x.place_id===pid)||S.buildings.find(x=>x.name.toLowerCase()===name.toLowerCase());
+  if(nb){
+    openCard(nb.id,true);
+    openSV(nb.id);
+    toast(name+' is on the map · 1 cr · the door check moved in front of it. Remove on its card reverts a mistake.');
+  } else {
+    toast(r&&r.data&&r.data.ok?name+' is on the map under Imported · 1 cr.':name+': the resolver found zero matches.');
+    if(btn){btn.textContent='Added ✓';}
+  }
 }
 async function tagDoor(tag){
   try{
