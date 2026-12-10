@@ -299,7 +299,7 @@ a{color:var(--wc-blue-d50);text-decoration:none}
 <div class="modal-bg" id="svmodal">
   <div class="modal" style="width:680px">
     <h3 id="sv-title">Door check</h3>
-    <div style="padding:6px 24px 0;font-size:12.5px;color:var(--wc-text-2)">Street View is a visual check. Tag what you see; the tag becomes the record.</div>
+    <div style="padding:6px 24px 0;font-size:12.5px;color:var(--wc-text-2)">A visual check from the street. Tag what you see.</div>
     <div style="padding:12px 24px"><div id="sv-img" style="width:100%;height:340px;background:var(--wc-bg);border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:var(--wc-text-3)"></div></div>
     <div class="foot">
       <button class="btn" onclick="closeSV()">Cancel</button>
@@ -315,7 +315,7 @@ a{color:var(--wc-blue-d50);text-decoration:none}
     <h3>Contact list</h3>
     <div style="padding:4px 24px 0;font-size:12.5px;color:var(--wc-text-2)" id="cl-sub"></div>
     <div id="cl-rows" style="padding:10px 24px;max-height:420px;overflow:auto"></div>
-    <div class="foot"><button class="btn" onclick="closeCL()">Close</button></div>
+    <div class="foot"><button class="btn" onclick="closeCL()">Close</button><button class="btn primary" id="cl-verify" onclick="verifyAllCL()">Verify all emails</button></div>
   </div>
 </div>
 
