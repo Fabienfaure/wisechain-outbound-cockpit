@@ -2,8 +2,15 @@
 let COS=[], view='tiles', play='', axis='v', sortMode='n';
 let path={v:null,cn:null,co:null};   /* current drill */
 let mapCountry='';
-const TARGET=['Netherlands','Germany','France','Spain','Italy','United Kingdom','Switzerland','Belgium','Austria','Sweden','Denmark','Finland','Norway','Poland','Czech Republic','Ireland','Portugal','Romania','United States'];
-const CENT={'Netherlands':[52.2,5.3],'Germany':[51.1,10.4],'France':[46.6,2.4],'Spain':[40.3,-3.7],'United Kingdom':[54.0,-2.5],'Switzerland':[46.8,8.2],'Belgium':[50.6,4.6],'Denmark':[56.0,10.0],'Sweden':[62.0,15.0],'Finland':[62.9,26.0],'Norway':[61.0,8.5],'Italy':[42.8,12.6],'Austria':[47.6,14.1],'Czech Republic':[49.8,15.5],'Poland':[52.0,19.1],'Ireland':[53.3,-8.0],'Romania':[45.9,24.9],'Portugal':[39.5,-8.0],'United States':[39.8,-98.6],'Canada':[56.1,-106.3],'Japan':[36.2,138.3],'China':[35.9,104.2],'Iceland':[64.9,-19.0]};
+let TARGET=['Netherlands','Germany','France','Spain','Italy','United Kingdom','Switzerland','Belgium','Austria','Sweden','Denmark','Finland','Norway','Poland','Czech Republic','Ireland','Portugal','Romania','United States'];
+let REGION_OF={};
+const REGION_ORDER=['Europe','North America','Africa','Middle East','Asia','Other'];
+const REGION_FALLBACK={'Canada':'North America','Mexico':'North America','United States':'North America','Japan':'Asia','China':'Asia','Iceland':'Europe'};
+function regionOf(cn){return REGION_OF[cn]||REGION_FALLBACK[cn]||'Other'}
+/* China sits outside the target scope; its tiles stay off every country view */
+const SKIPC=new Set(['China']);
+let FAVS={vertical:new Set(),country:new Set()}, focusMode=localStorage.getItem('wc_focus')==='1', UID=null;
+const CENT={'Netherlands':[52.2,5.3],'Germany':[51.1,10.4],'France':[46.6,2.4],'Spain':[40.3,-3.7],'United Kingdom':[54.0,-2.5],'Switzerland':[46.8,8.2],'Belgium':[50.6,4.6],'Denmark':[56.0,10.0],'Sweden':[62.0,15.0],'Finland':[62.9,26.0],'Norway':[61.0,8.5],'Italy':[42.8,12.6],'Austria':[47.6,14.1],'Czech Republic':[49.8,15.5],'Poland':[52.0,19.1],'Ireland':[53.3,-8.0],'Romania':[45.9,24.9],'Portugal':[39.5,-8.0],'United States':[39.8,-98.6],'Canada':[56.1,-106.3],'Mexico':[23.6,-102.5],'Ivory Coast':[7.5,-5.5],'Senegal':[14.5,-14.5],'Ghana':[7.9,-1.0],'Cameroon':[5.7,12.7],'Gabon':[-0.6,11.6],'DR Congo':[-2.9,23.6],'Congo':[-0.7,14.9],'Japan':[36.2,138.3],'China':[35.9,104.2],'Iceland':[64.9,-19.0]};
 const RKEY={'Service / Ops':'S','EHS':'E','Aftermarket':'A','CI / Lean':'C'};
 const DOT_ROLES=['Service / Ops','EHS','Aftermarket','CI / Lean'];
 const HQK='HQ / International';
@@ -65,6 +72,26 @@ function brandsSilentIn(v,cn){
 const SEQS=[];
 
 function esc(s){return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+/* favorites: each user stars the verticals and countries they work; Focus keeps the home view to those */
+function favStar(kind,name){
+  const on=FAVS[kind].has(name);
+  return '<button class="favb" title="'+(on?'Favorite \u00b7 click to release':'Make this a favorite')+'" style="background:none;border:0;cursor:pointer;font-size:1.05rem;line-height:1;padding:0;position:absolute;top:6px;right:8px;color:'+(on?'var(--wc-yellow-d25)':'var(--wc-text-3)')+'" onclick="event.stopPropagation();toggleFav(\''+kind+'\',\''+name.replace(/'/g,"\\'")+'\')">'+(on?'\u2605':'\u2606')+'</button>';
+}
+async function toggleFav(kind,name){
+  if(!UID){flash('sign in first');return}
+  if(FAVS[kind].has(name)){
+    FAVS[kind].delete(name);
+    await sb.from('user_favorites').delete().match({user_id:UID,kind:kind,name:name});
+  }else{
+    FAVS[kind].add(name);
+    await sb.from('user_favorites').upsert({user_id:UID,kind:kind,name:name});
+  }
+  render();
+}
+function favFirst(arr,kind,key){
+  const f=FAVS[kind];
+  return [...arr.filter(x=>f.has(key?key(x):x)),...arr.filter(x=>!f.has(key?key(x):x))];
+}
 function icon(v){return '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="'+(ICONS[v]||DEF_ICON)+'"/></svg>'}
 function fcos(){return COS.filter(c=>!play||c.play===play)}
 function coMotion(co,cn){ return co.ppl.some(p=>(!cn||p.cn===cn)&&INSEQ.includes(p.st)) }
@@ -103,6 +130,8 @@ function renderCrumbs(){
   h+='<div class="axisseg" role="group" aria-label="Sort" style="margin-left:8px">'+
     '<button class="'+(sortMode==='n'?'on':'')+'" onclick="sortMode=\'n\';render()">By count</button>'+
     '<button class="'+(sortMode==='az'?'on':'')+'" onclick="sortMode=\'az\';render()">A\u2013Z</button></div>';
+  h+='<div class="axisseg" role="group" aria-label="Focus" style="margin-left:8px">'+
+    '<button class="'+(focusMode?'on':'')+'" title="Star tiles, then Focus keeps the home view to your favorites" onclick="focusMode=!focusMode;localStorage.setItem(\'wc_focus\',focusMode?\'1\':\'0\');render()">\u2605 Focus</button></div>';
   c.innerHTML=h;
 }
 function setAxis(a){
@@ -251,11 +280,13 @@ function vertStats(v){
   return {cos:cos.length,ppl,covered,empty:TARGET.length-covered};
 }
 function tilesVertical(){
-  const verts=sortNames([...new Set(fcos().map(c=>c.v))],v=>vertStats(v).ppl);
-  let h='<div class="secttl">Verticals <span class="n">tile = one vertical \u00b7 summary against the '+TARGET.length+'-country target list</span></div><div class="grid">';
+  let verts=sortNames([...new Set(fcos().map(c=>c.v))],v=>vertStats(v).ppl);
+  if(focusMode&&FAVS.vertical.size) verts=verts.filter(v=>FAVS.vertical.has(v));
+  else verts=favFirst(verts,'vertical');
+  let h='<div class="secttl">Verticals <span class="n">tile = one vertical \u00b7 summary against the '+TARGET.length+'-country target list \u00b7 star the ones you work</span></div><div class="grid">';
   for(const v of verts){
     const s=vertStats(v); const thin=s.ppl<25;
-    h+='<div class="tile'+(thin?' thin':'')+'" role="button" tabindex="0" onclick="axis=\'v\';go({v:\''+v.replace(/'/g,"\\'")+'\'})">'+
+    h+='<div class="tile'+(thin?' thin':'')+'" style="position:relative" role="button" tabindex="0" onclick="axis=\'v\';go({v:\''+v.replace(/'/g,"\\'")+'\'})">'+favStar('vertical',v)+
       '<div class="tt">'+icon(v)+esc(v)+'</div>'+
       '<div class="nums"><b>'+s.cos+'</b> companies</div>'+
       '<div class="nums"><b>'+s.ppl+'</b> people</div>'+
@@ -271,7 +302,7 @@ function vertPage(v){
   const cos=fcos().filter(c=>c.v===v);
   const byC={};
   cos.forEach(c=>{c.ppl.forEach(p=>{
-    const k=bucketKey(p); if(k==='Unknown'||k===HQK)return;
+    const k=bucketKey(p); if(k==='Unknown'||k===HQK||SKIPC.has(k))return;
     const s=byC[k]=byC[k]||{ppl:0,cos:new Set(),seq:0};
     s.ppl++; s.cos.add(c.co); if(INSEQ.includes(p.st))s.seq++;
   })});
@@ -314,19 +345,41 @@ function vertPage(v){
 function tilesCountryAll(){
   const byC={};
   fcos().forEach(c=>{c.ppl.forEach(p=>{
-    const k=bucketKey(p); if(k==='Unknown'||k===HQK)return;
+    const k=bucketKey(p); if(k==='Unknown'||k===HQK||SKIPC.has(k))return;
     const s=byC[k]=byC[k]||{ppl:0,cos:new Set(),v:new Set(),seq:0};
     s.ppl++; s.cos.add(c.co); s.v.add(c.v); if(INSEQ.includes(p.st))s.seq++;
   })});
-  let h='<div class="secttl">Countries <span class="n">click one, then pick the vertical</span></div><div class="grid">';
-  sortEnt(Object.entries(byC),s=>s.ppl).forEach(([cn,s])=>{
-    h+='<div class="tile" role="button" tabindex="0" onclick="axis=\'cn\';go({cn:\''+cn.replace(/'/g,"\\'")+'\'})"><div class="tt">'+esc(cn)+'</div>'+
-       '<div class="nums"><b>'+s.cos.size+'</b> companies</div>'+
-       '<div class="nums"><b>'+s.ppl+'</b> people</div>'+
-       '<div class="cov">'+s.v.size+' verticals present</div>'+
-       (s.seq?'<div class="mot">'+s.seq+' in a sequence</div>':'')+'</div>';
+  const groups={};
+  Object.entries(byC).forEach(([cn,s])=>{(groups[regionOf(cn)]=groups[regionOf(cn)]||[]).push([cn,s])});
+  TARGET.filter(t=>!byC[t]&&!SKIPC.has(t)).forEach(t=>{(groups[regionOf(t)]=groups[regionOf(t)]||[]).push([t,null])});
+  const cf=FAVS.country;
+  let h='<div class="secttl">Countries <span class="n">grouped by region \u00b7 click one, then pick the vertical \u00b7 star the ones you work</span></div>';
+  const order=REGION_ORDER.concat(Object.keys(groups).filter(r=>REGION_ORDER.indexOf(r)<0));
+  order.forEach(r=>{
+    let ent=groups[r]; if(!ent)return;
+    if(focusMode&&cf.size){ent=ent.filter(([cn])=>cf.has(cn)); if(!ent.length)return}
+    ent.sort(([a,sa],[b,sb])=>{
+      const fa=cf.has(a),fb=cf.has(b); if(fa!==fb)return fa?-1:1;
+      if(sortMode==='az'||!sa||!sb)return a.localeCompare(b);
+      return sb.ppl-sa.ppl;
+    });
+    h+='<div class="secttl" style="margin-top:14px">'+esc(r)+' <span class="n">'+ent.length+(ent.length===1?' country':' countries')+'</span></div><div class="grid">';
+    ent.forEach(([cn,s])=>{
+      if(s){
+        h+='<div class="tile" style="position:relative" role="button" tabindex="0" onclick="axis=\'cn\';go({cn:\''+cn.replace(/'/g,"\\'")+'\'})">'+favStar('country',cn)+'<div class="tt">'+esc(cn)+'</div>'+
+           '<div class="nums"><b>'+s.cos.size+'</b> companies</div>'+
+           '<div class="nums"><b>'+s.ppl+'</b> people</div>'+
+           '<div class="cov">'+s.v.size+' verticals present</div>'+
+           (s.seq?'<div class="mot">'+s.seq+' in a sequence</div>':'')+'</div>';
+      }else{
+        h+='<div class="tile ghost" style="position:relative" role="button" tabindex="0" onclick="axis=\'cn\';go({cn:\''+cn.replace(/'/g,"\\'")+'\'})">'+favStar('country',cn)+'<div class="tt">'+esc(cn)+'</div>'+
+           '<div class="nums"><b>0</b> people</div>'+
+           '<div class="nums" style="color:var(--wc-text-3)">target country \u00b7 research opens it</div></div>';
+      }
+    });
+    h+='</div>';
   });
-  return h+'</div>';
+  return h;
 }
 /* country entry: LEFT the country's verticals \u00b7 RIGHT its companies on top, people below */
 function cnPage(cn){
@@ -609,15 +662,23 @@ async function fetchAll(table,cols){
 }
 let SEQROWS=[],STEPROWS=[],APPROVED={};
 async function loadData(){
-  const [cos,ppl,seqs,steps,appr]=await Promise.all([
+  const [cos,ppl,seqs,steps,appr,tgt,favs]=await Promise.all([
     fetchAll('companies','id,name,parent_group,segment_name,play,hq_lat,hq_lng'),
     fetchAll('people','id,full_name,title,company_name,segment_name,play,country,scope,region,role_family,state,email,email_quality,phone,linkedin_url'),
     fetchAll('sequences','id,use_case,name,channel,status,instantly_campaign_id,senders,senders_ok,senders_checked_at'),
     fetchAll('sequence_steps','id,sequence_id,step_no,timing,subject,body'),
-    fetchAll('approved_senders','email,owner_name,active')
+    fetchAll('approved_senders','email,owner_name,active'),
+    fetchAll('target_countries','code,name,region,position'),
+    fetchAll('user_favorites','kind,name')
   ]);
   SEQROWS=seqs; STEPROWS=steps;
   APPROVED={}; (appr||[]).forEach(a=>{APPROVED[a.email]={owner:a.owner_name,active:a.active}});
+  if(tgt&&tgt.length){
+    TARGET=tgt.slice().sort((a,b)=>(a.position||0)-(b.position||0)).map(t=>t.name);
+    REGION_OF={}; tgt.forEach(t=>{REGION_OF[t.name]=t.region||'Other'});
+  }
+  FAVS={vertical:new Set(),country:new Set()};
+  (favs||[]).forEach(f=>{if(FAVS[f.kind])FAVS[f.kind].add(f.name)});
   const byName={};
   cos.forEach(c=>{byName[c.name]={co:c.name,v:c.segment_name||'Unmapped',play:c.play||'ATLAS',pg:c.parent_group||null,lat:c.hq_lat,lng:c.hq_lng,n:0,byc:{},ppl:[]}});
   ppl.forEach(p=>{
@@ -679,6 +740,7 @@ function flash(msg){
 async function boot(){
   const {data:{session}}=await sb.auth.getSession();
   if(!session){document.getElementById('login').style.display='flex';return}
+  UID=session.user.id;
   document.getElementById('login').style.display='none';
   await loadData(); render();
 }
