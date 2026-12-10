@@ -17,7 +17,7 @@ const S = {
   sel: null, openChains: {}, lastScan: null
 };
 const CR = { scan:5, resolve_owner:2, find_contacts:1, check_email:1, door_check:1, import:1 };
-const VGLYPH = { pharmacies:'✚', hospitals:'H', gyms:'G', hotels:'B', supermarkets:'S', schools:'E', offices:'O', care_homes:'C', dentists:'D', vets:'V' };
+const VGLYPH = { hospitals:'H', clinics:'GP', pharmacies:'✚', elder_care:'EC', schools:'SC', universities:'UN', hotels:'HT', supermarkets:'SM', shopping_centres:'MC', gyms:'GY', banks:'BK', government:'GV', police_fire:'PF', transport:'TR', car_dealers:'CD', logistics:'LG', offices:'OF', imported:'IM' };
 const glyph = slug => VGLYPH[slug] || (vlabel(slug)[0]||'?').toUpperCase();
 const KLABEL = { resolve_owner:'Owner lookup', find_contacts:'Contact search', check_email:'Email check', door_check:'Door check' };
 const fmt = n => (n==null?'—':n);
@@ -54,7 +54,8 @@ async function loadAll(){
     sb.from('scans').select('*').order('created_at',{ascending:false}).limit(1),
     sb.from('intents').select('*').in('status',['pending','running'])
   ]);
-  S.intentsByLead={}; (iq.data||[]).forEach(x=>{const lid=x.payload&&x.payload.lead_id; if(lid)(S.intentsByLead[lid]=S.intentsByLead[lid]||[]).push(x);});
+  S.intentsByLead={}; S.pendingCount=(iq.data||[]).length;
+  (iq.data||[]).forEach(x=>{const lid=x.payload&&x.payload.lead_id; if(lid)(S.intentsByLead[lid]=S.intentsByLead[lid]||[]).push(x);});
   S.tenant=t.data; S.verts=v.data||[]; S.buildings=b.data||[];
   if(S.tenant&&S.tenant.gmaps_browser_key) GMAPS_KEY=S.tenant.gmaps_browser_key;
   S.leads={}; (l.data||[]).forEach(x=>S.leads[x.building_id]=x);
@@ -101,6 +102,9 @@ function tabFiltered(list){
 function render(){ renderWallet(); renderTabs(); renderVerts(); renderScan(); renderPanel(); renderPins(); if(S.sel) openCard(S.sel,true); }
 
 function renderWallet(){
+  const q=document.getElementById('qchip');
+  if(q){ q.style.display=S.pendingCount?'':'none'; q.innerHTML='Basket <b>'+S.pendingCount+'</b>';
+    q.onclick=()=>toast(S.pendingCount+' queued actions. The worker runs the basket at :49.'); }
   document.getElementById('w-bal').textContent=S.wallet.balance;
   document.getElementById('w-sub').textContent=S.wallet.spent+' used · £'+Number(S.wallet.cost_gbp||0).toFixed(2);
   document.querySelector('.wallet').title='Auto top-up below '+(S.tenant?S.tenant.credit_floor:50)+' credits';
@@ -243,7 +247,7 @@ function openCard(id,silent){
     </div>
     ${(l&&S.intentsByLead[l.id]&&S.intentsByLead[l.id].length)?`<div class="sec"><div class="sl">In progress</div>${S.intentsByLead[l.id].map(i=>`<div class="kv"><div class="l">${KLABEL[i.kind]||i.kind}</div><div class="v" style="color:var(--wc-yellow-d25)">Queued · worker runs at :49</div></div>`).join('')}</div>`:''}
     <div class="actions">
-      ${!l?`<button class="btn primary" onclick="createLead('${b.id}')">Create lead</button>`:''}
+      ${!l?`<button class="btn primary" onclick="createLead('${b.id}')">Mark of interest</button>`:''}
       <button class="btn" onclick="act('resolve_owner','${b.id}')">Find owner <b>· ${CR.resolve_owner} cr</b></button>
       <button class="btn" onclick="act('find_contacts','${b.id}')">Find contacts <b>· ${CR.find_contacts} cr</b></button>
       <button class="btn" onclick="openSV('${b.id}')">Door check <b>· ${CR.door_check} cr</b></button>
@@ -262,7 +266,7 @@ async function toggleCL(pid,val){ await sb.from('people').update({in_contact_lis
 async function createLead(bid){
   const {error}=await sb.from('leads').insert({tenant_id:S.tenant.id, building_id:bid});
   if(error){toast(error.message);return}
-  toast('Lead created.'); await refresh(); openCard(bid,true);
+  toast('Marked as of interest. Owner, contacts and door check build it into a lead.'); await refresh(); openCard(bid,true);
 }
 async function act(kind,bid){
   await queueAct(kind,bid);
@@ -512,7 +516,8 @@ function loadGoogle(){
 }
 window.gmReady=function(){
   const [s,w,n,e]=AREAS[S.area];
-  const m=new google.maps.Map(document.getElementById('map'),{center:{lat:(s+n)/2,lng:(w+e)/2},zoom:14,disableDefaultUI:true,zoomControl:true});
+  const m=new google.maps.Map(document.getElementById('map'),{center:{lat:(s+n)/2,lng:(w+e)/2},zoom:14,disableDefaultUI:true,zoomControl:true,
+    styles:[{featureType:'poi',stylers:[{visibility:'off'}]},{featureType:'transit',stylers:[{visibility:'off'}]}]});
   document.getElementById('drawnmap').style.display='none';
   window._gmap=m;
 };
@@ -523,3 +528,4 @@ function cycleArea(){
 }
 window.addEventListener('resize',()=>{drawBase();renderPins()});
 document.querySelectorAll('.modal-bg').forEach(m=>m.addEventListener('click',e=>{ if(e.target===m){ m.classList.remove('open'); if(m.id==='svmodal') svFor=null; } }));
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ document.querySelectorAll('.modal-bg.open').forEach(m=>{ m.classList.remove('open'); if(m.id==='svmodal') svFor=null; }); } });
