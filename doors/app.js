@@ -167,7 +167,7 @@ function renderPanel(){
   document.getElementById('p-title').textContent=vlabel(S.vert)+' · '+list.length;
   document.getElementById('p-stats').innerHTML=[
     ['Leads',leads.length,''],['Contacts',ppl.length,''],
-    ['Confirmed emails',ppl.filter(p=>p.email_status==='valid').length,''],
+    ['Valid emails',ppl.filter(p=>p.email_status==='valid').length,''],
     ['Contact list',ppl.filter(p=>p.in_contact_list).length,`style="cursor:pointer" onclick="openCL()" title="Open the contact list"`]
   ].map(([l,v,a])=>`<div class="s" ${a}><div class="l">${l}</div><div class="v">${v}</div></div>`).join('');
   const g=chainGroups(scoped());
@@ -235,6 +235,8 @@ function openCard(id,silent){
   const l=leadOf(b), ppl=peopleOf(b), c=document.getElementById('card');
   const st0=statusOf(b);
   const stChip = {withcontact:'<span class="pillf wc">With contact</span>',confirmed:'<span class="pillf lead">Confirmed</span>'}[st0]||'';
+  const own=(role,nm,src)=>nm?`<div class="orow"><span class="rolechip ${role==='owner'?'owner':role==='occupant'?'occ':'fm'}">${role==='owner'?'Owner':role==='occupant'?'Occupant':'Facilities company'}</span><div><div class="on">${esc(nm)}</div><div class="src">${esc(src||'')}</div></div></div>`
+    :`<div class="orow"><span class="rolechip ${role==='owner'?'owner':role==='occupant'?'occ':'fm'}">${role==='owner'?'Owner':role==='occupant'?'Occupant':'Facilities company'}</span><div class="on" style="color:var(--wc-text-3);font-weight:400">${role==='fm'?'Unknown':'Unresolved'}</div></div>`;
   const advisory = l&&l.owner_name&&l.occupant_name&&l.owner_name!==l.occupant_name
     ? '<div style="font-size:13px;margin-top:4px">The owner and the occupant are different companies. Start with the occupant’s facilities team.</div>' : '';
   const sv = b.lat&&GMAPS_KEY
@@ -367,14 +369,19 @@ function openSV(bid){
   if(b.lat&&window.google&&google.maps&&google.maps.StreetViewPanorama){
     box.innerHTML='';
     const target=new google.maps.LatLng(b.lat,b.lng);
+    /* official Google street imagery only: user photospheres register as outdoor and open inside shops */
+    const SRC=google.maps.StreetViewSource;
+    const req={location:target,radius:100};
+    if(SRC.GOOGLE){req.sources=[SRC.GOOGLE,SRC.OUTDOOR];}else{req.source=SRC.OUTDOOR;}
     new google.maps.StreetViewService().getPanorama(
-      {location:target,radius:100,source:google.maps.StreetViewSource.OUTDOOR},
+      req,
       (data,status)=>{
-        if(status==='OK'&&data&&data.location){
+        if(status==='OK'&&data&&data.location&&((data.copyright||'').indexOf('Google')>=0||SRC.GOOGLE)){
           const heading=(google.maps.geometry&&google.maps.geometry.spherical)
             ? google.maps.geometry.spherical.computeHeading(data.location.latLng,target) : 0;
           new google.maps.StreetViewPanorama(box,{pano:data.location.pano,pov:{heading,pitch:0},zoom:0.6,
             addressControl:false,motionTracking:false,fullscreenControl:true});
+          nearBySV(b,data.location.latLng);
         } else {
           box.innerHTML=`<img src="${svUrl(b,640,340)}" style="width:100%;height:100%;object-fit:cover">`;
         }
@@ -389,7 +396,38 @@ function openSV(bid){
   if(spin) spin.href='https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+b.lat+','+b.lng;
   document.getElementById('svmodal').classList.add('open');
 }
-function closeSV(){ document.getElementById('svmodal').classList.remove('open'); svFor=null; }
+function closeSV(){ document.getElementById('svmodal').classList.remove('open'); svFor=null; const n=document.getElementById('sv-near'); if(n)n.innerHTML=''; }
+/* spotted next door: Places names the businesses around the pano, one tap imports the one you saw */
+async function nearBySV(b,ll){
+  const box=document.getElementById('sv-near'); if(!box||!GMAPS_KEY) return;
+  box.innerHTML='';
+  try{
+    const r=await fetch('https://places.googleapis.com/v1/places:searchNearby',{method:'POST',
+      headers:{'Content-Type':'application/json','X-Goog-Api-Key':GMAPS_KEY,
+        'X-Goog-FieldMask':'places.id,places.displayName,places.formattedAddress,places.primaryTypeDisplayName'},
+      body:JSON.stringify({maxResultCount:6,locationRestriction:{circle:{center:{latitude:ll.lat(),longitude:ll.lng()},radius:45}}})});
+    const j=await r.json();
+    const have=new Set(S.buildings.map(x=>x.place_id));
+    const near=(j.places||[]).filter(p=>p.id!==b.place_id&&!have.has(p.id)&&p.displayName).slice(0,4);
+    if(!near.length) return;
+    box.innerHTML='<span style="font-size:12px;color:var(--wc-text-2)">Next door here:</span>'+near.map(p=>{
+      const nm=encodeURIComponent(p.displayName.text), ad=encodeURIComponent(p.formattedAddress||'');
+      const typ=p.primaryTypeDisplayName?' · '+esc(p.primaryTypeDisplayName.text):'';
+      return `<button class="tagbtn" style="font-size:12px;padding:3px 10px" onclick="addSpotted('${nm}','${ad}',this)">+ ${esc(p.displayName.text)}${typ}</button>`;
+    }).join('');
+  }catch(e){}
+}
+async function addSpotted(nmEnc,adEnc,btn){
+  const name=decodeURIComponent(nmEnc), addr=decodeURIComponent(adEnc);
+  if(btn){btn.disabled=true;btn.textContent='Adding…';}
+  const it=await intent('import',{query:name+', '+(addr||'Bristol, UK'),vertical:'imported'});
+  if(!it){toast('Import failed.');return}
+  const r=await sb.functions.invoke('drain',{body:{intent_id:it.id}}).catch(()=>null);
+  await spend('import',CR.import,'intent',it.id,name.slice(0,80));
+  toast(r&&r.data&&r.data.ok?name+' is on the map under Imported · 1 cr.':name+': the resolver found zero matches.');
+  if(btn){btn.textContent='Added ✓';}
+  await loadAll(); renderPins(); renderTabs(); renderVerts();
+}
 async function tagDoor(tag){
   try{
     const bid=svFor;
