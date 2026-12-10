@@ -24,7 +24,7 @@ function AREASOF(){ return CITIES[CITY].areas; }
 
 const S = {
   tenant: null, verts: [], buildings: [], leads: {}, people: {}, wallet: {balance:0, spent:0, cost_gbp:0},
-  vert: 'pharmacies', area: 'City centre', tab: 'all', q: '', sort: 'status',
+  vert: 'pharmacies', area: 'City centre', tab: 'all', q: '', sort: 'status', subtype: '',
   sel: null, openChains: {}, lastScan: null
 };
 /* credit ladder follows value: the door check rides cheap Google imagery, a revealed contact carries the most */
@@ -126,6 +126,7 @@ function chainGroups(list){
 }
 function inScope(b){
   if(b.vertical!==S.vert && S.vert!=='all') return false;
+  if(S.subtype && b.subtype!==S.subtype) return false;
   if(S.q && !(b.name+' '+(b.address||'')+' '+(b.parent_group||'')).toLowerCase().includes(S.q.toLowerCase())) return false;
   return true;
 }
@@ -159,7 +160,7 @@ function renderVerts(){
   const byV={}; S.buildings.forEach(b=>byV[b.vertical]=(byV[b.vertical]||0)+1);
   const vis=S.showAllVerts?S.verts:S.verts.slice(0,9), more=S.verts.length-9;
   document.getElementById('vchips').innerHTML=
-    vis.map(v=>`<button class="chip ${S.vert===v.slug?'active':''}" onclick="S.vert='${v.slug}';S.sel=null;closeCard();render()">${esc(v.label)} ${byV[v.slug]?`<b>${byV[v.slug]}</b>`:''}</button>`).join('')
+    vis.map(v=>`<button class="chip ${S.vert===v.slug?'active':''}" onclick="S.vert='${v.slug}';S.subtype='';S.sel=null;closeCard();render()">${esc(v.label)} ${byV[v.slug]?`<b>${byV[v.slug]}</b>`:''}</button>`).join('')
     +(more>0?`<button class="chip" onclick="S.showAllVerts=!S.showAllVerts;render()">${S.showAllVerts?'Fewer':'+ '+more+' more'}</button>`:'');
 }
 function renderScan(){
@@ -186,8 +187,14 @@ function renderPanel(){
   const subs=[['all','All'],['candidate','Candidates'],['confirmed','Confirmed'],['withcontact','With contact'],['chains','Chains'],['excluded','Excluded']];
   const counts={all:scoped().length,candidate:0,confirmed:0,withcontact:0,excluded:0,chains:Object.keys(g).length};
   scoped().forEach(b=>counts[statusOf(b)]++);
+  const base=S.buildings.filter(x=>(x.vertical===S.vert||S.vert==='all')&&(!S.q||(x.name+' '+(x.address||'')+' '+(x.parent_group||'')).toLowerCase().includes(S.q.toLowerCase())));
+  const stc={}; base.forEach(x=>{ if(x.subtype) stc[x.subtype]=(stc[x.subtype]||0)+1; });
+  window._subs=Object.keys(stc).sort((a2,b2)=>stc[b2]-stc[a2]).slice(0,10);
+  const stRow=window._subs.length>1
+    ? '<div class="subs" style="margin-top:4px">'+window._subs.map((t,i)=>`<button class="spill ${S.subtype===t?'active':''}" onclick="togSub(${i})">${esc(t)}<b>${stc[t]}</b></button>`).join('')+'</div>'
+    : '';
   document.getElementById('p-subs').innerHTML=subs.map(([k,l])=>
-    `<button class="spill ${S.tab===k?'active':''}" onclick="S.tab='${k}';render()">${l}<b>${counts[k]}</b></button>`).join('');
+    `<button class="spill ${S.tab===k?'active':''}" onclick="S.tab='${k}';render()">${l}<b>${counts[k]}</b></button>`).join('')+stRow;
 
   // rows: chains collapse
   let rows=''; const done=new Set();
@@ -233,10 +240,11 @@ function rowHTML(b,indent){
   const d=new Date((l?l.updated_at:b.created_at)).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
   return `<div class="row ${S.sel===b.id?'sel':''}" style="${indent?'padding-left:30px':''}" onclick="openCard('${b.id}')">
     <div class="r1"><span class="dot ${dotc}"></span><span class="nm">${esc(b.name)}</span><span class="dt">${d}</span></div>
-    <div class="meta">${esc(vlabel(b.vertical))}${l&&l.occupant_name?' · '+esc(l.occupant_name):''}</div>
+    <div class="meta">${esc(vlabel(b.vertical))}${b.subtype?' · '+esc(b.subtype):''}${l&&l.occupant_name?' · '+esc(l.occupant_name):''}</div>
     <div class="tags">${tags.join('')}</div></div>`;
 }
 function toggleChain(k){ S.openChains[k]=!S.openChains[k]; render(); }
+function togSub(i){ const t=(window._subs||[])[i]; S.subtype=(S.subtype===t?'':t); render(); }
 function toggleSort(){ S.sort=S.sort==='status'?'az':'status'; document.getElementById('sortbtn').textContent=S.sort==='status'?'Status':'A–Z'; render(); }
 
 /* ---------- card ---------- */
@@ -260,7 +268,7 @@ function openCard(id,silent){
     <button class="close" onclick="closeCard()">×</button>
     <div style="display:flex;align-items:flex-start;gap:10px;padding-right:24px">
       <h2 style="flex:1;padding-right:0">${esc(b.name)}</h2>
-      <span class="pillo" style="flex:none;margin-top:3px">${esc(vlabel(b.vertical))}</span>
+      <span class="pillo" style="flex:none;margin-top:3px">${esc(vlabel(b.vertical))}${b.subtype?' · '+esc(b.subtype):''}</span>
     </div>
     <div class="addr">${esc(b.address||'')}${b.address?'':esc(CITY)} <a class="maplink" href="${gmapLink}" target="_blank" rel="noopener" title="Open in Google Maps">Maps &#8599;</a></div>
     <div class="chips">${stChip}${l&&l.door_check?`<span class="pillo" style="border-color:var(--wc-dark);color:var(--wc-dark)">${DOORLBL[l.door_check]||esc(l.door_check)}</span>`:''}${l?`<span class="qbadge q${l.quality}" style="align-self:center">Quality ${l.quality}</span>`:''}</div>
@@ -400,6 +408,7 @@ let svFor=null;
 function openSV(bid,mode){
   svFor=bid; const b=S.buildings.find(x=>x.id===bid), l=leadOf(b);
   document.getElementById('sv-title').textContent='Door check · '+b.name;
+  const sva=document.getElementById('sv-addr'); if(sva)sva.textContent=b.address||'';
   const box=document.getElementById('sv-img');
   window._svAlt=null; window._svWant=mode||'out';
   segSV('out'); const vi=document.getElementById('sv-vinn'); if(vi)vi.style.opacity='.55';
@@ -528,7 +537,7 @@ async function tagDoor(tag){
     document.querySelectorAll('#sv-foot .tagbtn').forEach(x=>x.classList.toggle('on',x.dataset.tag===tag));
     if(tag==='Manual door visible'){
       await sb.from('buildings').update({excluded_reason:'out_of_scope'}).eq('id',bid);
-      toast('Recent manual door. The building leaves the live list.');
+      toast('Manual door confirmed. The building leaves the live list.');
     } else {
       if(b.excluded_reason==='out_of_scope') await sb.from('buildings').update({excluded_reason:null}).eq('id',bid);
       toast(tag==='Automatic door visible'?'Automatic door confirmed. A service lead: chase the people inside.'
@@ -707,19 +716,39 @@ function project(lat,lng){
   const [s,w,n,e]=AREASOF()[S.area]; const st=document.querySelector('.stage');
   return { x:(lng-w)/(e-w)*st.clientWidth, y:(1-(lat-s)/(n-s))*st.clientHeight };
 }
+function pinEl(b){
+  const stt=statusOf(b), cls={candidate:'D',confirmed:'lead',withcontact:'B',excluded:'x'}[stt];
+  const el=document.createElement('div');
+  el.className='pin '+(b.chain_key&&chainGroups(scoped())[b.chain_key]?'chain':cls)+(S.sel===b.id?' sel':'');
+  el.innerHTML='<i>'+pinIcon(b.vertical)+'</i>';
+  el.title=b.name;
+  el.onclick=(e)=>{e.stopPropagation();openCard(b.id)};
+  return el;
+}
+/* pins ride the map: each one is an overlay anchored to its coordinates, so panning carries them along */
 function renderPins(){
-  document.querySelectorAll('.pin').forEach(p=>p.remove());
+  (window._pinOvs||[]).forEach(o=>o.setMap(null)); window._pinOvs=[];
+  document.querySelectorAll('.stage>.pin').forEach(p=>p.remove());
+  const list=tabFiltered(scoped()).filter(b=>b.lat!=null);
+  if(window._gmap&&window.google&&google.maps&&google.maps.OverlayView){
+    list.forEach(b=>{
+      const ov=new google.maps.OverlayView();
+      ov.onAdd=function(){ this.el=pinEl(b); this.el.style.position='absolute'; this.getPanes().overlayMouseTarget.appendChild(this.el); };
+      ov.draw=function(){ const pr=this.getProjection(); if(!pr||!this.el) return;
+        const p=pr.fromLatLngToDivPixel(new google.maps.LatLng(b.lat,b.lng));
+        if(p){ this.el.style.left=p.x+'px'; this.el.style.top=p.y+'px'; } };
+      ov.onRemove=function(){ if(this.el){ this.el.remove(); this.el=null; } };
+      ov.setMap(window._gmap);
+      window._pinOvs.push(ov);
+    });
+    return;
+  }
   const st=document.querySelector('.stage');
-  tabFiltered(scoped()).forEach(b=>{
-    if(b.lat==null) return;
+  list.forEach(b=>{
     const {x,y}=project(b.lat,b.lng);
     if(x<0||y<0||x>st.clientWidth||y>st.clientHeight) return;
-    const stt=statusOf(b), cls={candidate:'D',confirmed:'lead',withcontact:'B',excluded:'x'}[stt];
-    const el=document.createElement('div');
-    el.className='pin '+(b.chain_key&&chainGroups(scoped())[b.chain_key]?'chain':cls)+(S.sel===b.id?' sel':'');
-    el.innerHTML='<i>'+pinIcon(b.vertical)+'</i>';
-    el.style.left=x+'px'; el.style.top=y+'px'; el.title=b.name;
-    el.onclick=()=>openCard(b.id);
+    const el=pinEl(b);
+    el.style.left=x+'px'; el.style.top=y+'px';
     st.appendChild(el);
   });
 }
@@ -734,6 +763,7 @@ window.gmReady=function(){
     styles:[{featureType:'poi',stylers:[{visibility:'off'}]},{featureType:'transit',stylers:[{visibility:'off'}]}]});
   document.getElementById('drawnmap').style.display='none';
   window._gmap=m;
+  renderPins();
 };
 function cycleArea(){
   const ks=Object.keys(AREASOF());S.area=ks[(ks.indexOf(S.area)+1)%ks.length];
