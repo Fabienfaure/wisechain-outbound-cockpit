@@ -504,12 +504,30 @@ function dropPerson(ev,key){
 /* ================= overlays ================= */
 let curSeq=null,curStep=0;
 function closeOv(){document.getElementById('ov').classList.remove('show')}
+/* sender guard: every campaign sends from the approved list (Fabien + Issa) and the chips prove it */
+function senderChips(s){
+  if(s.ch!=='email') return '';
+  if(!s.cid) return '<div class="assign" style="margin-top:6px"><span class="rc">Campaign pending in Instantly</span></div>';
+  if(!s.senders||!s.senders.length) return '<div class="assign" style="margin-top:6px"><span class="rc">Senders: first read comes with the next hourly pass</span></div>';
+  const allOk=s.senders.every(e=>APPROVED[e]&&APPROVED[e].active);
+  const head=allOk
+    ?'<span class="pill" style="border-color:var(--wc-green-d25);color:var(--wc-green-d50);font-weight:600">Senders \u2713 approved list</span>'
+    :'<span class="pill" style="border-color:var(--wc-red);color:var(--wc-red);font-weight:600">Senders: review</span>';
+  const chips=s.senders.map(e=>{
+    const a=APPROVED[e];
+    if(a&&a.active) return '<span class="pill" style="border-color:var(--wc-green-d25);color:var(--wc-green-d50)" title="Approved \u00b7 '+esc(a.owner)+'">'+esc(e)+'</span>';
+    if(a) return '<span class="pill" style="border-color:var(--wc-yellow-d25);color:var(--wc-yellow-d50)" title="Approved owner \u00b7 account paused in Instantly">'+esc(e)+'</span>';
+    return '<span class="pill" style="border-color:var(--wc-red);color:var(--wc-red)" title="Outside the approved sender list">'+esc(e)+'</span>';
+  }).join('');
+  const when=s.senders_at?'<span class="rc" title="Last read from Instantly">read '+esc(String(s.senders_at).slice(0,10))+'</span>':'';
+  return '<div class="assign" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:4px;align-items:center" onclick="event.stopPropagation()">'+head+chips+when+'</div>';
+}
 function openSeqList(){
   const box=document.getElementById('ovbox');
   box.innerHTML='<div class="ed-h"><span class="t">Sequences</span><button class="x" onclick="closeOv()" aria-label="Close">\u2715</button></div>'+
     '<div class="ed-body" style="padding:4px 0 16px">'+SEQS.map((s,i)=>'<div class="seqcard" onclick="openEd('+i+')">'+
       '<div class="sch"><span class="t">'+esc(s.title)+'</span><span class="'+(s.status.startsWith('LIVE')?'status-live':'status-draft')+'">'+esc(s.status)+'</span><span class="ch '+s.ch+'">'+(s.ch==='email'?'EMAIL':'LINKEDIN DM')+'</span></div>'+
-      '<div class="assign">'+s.assign.map(a=>'<span class="rc">'+esc(a)+'</span>').join('')+'</div></div>').join('')+
+      '<div class="assign">'+s.assign.map(a=>'<span class="rc">'+esc(a)+'</span>').join('')+'</div>'+senderChips(s)+'</div>').join('')+
     '<div class="ednote" style="padding:6px 18px 0">A sequence goes live after Fabien reads it and clicks Launch in Instantly.</div></div>';
   document.getElementById('ov').classList.add('show');
 }
@@ -521,7 +539,7 @@ function renderEd(){
   const s=curSeq,st=s.steps[curStep];
   let inner='';
   if(s.ch==='email'){
-    inner='<div class="mail"><div class="mrow"><span>From</span><b>'+esc(s.from)+'</b></div>'+
+    inner='<div class="mail"><div class="mrow"><span>From</span><b>'+esc(s.senders&&s.senders.length?s.senders.join(', '):s.from)+'</b></div>'+
       '<div class="mrow"><span>To</span><b>'+esc(s.to)+'</b></div>'+
       '<div class="msub" contenteditable="true" spellcheck="false">'+esc(st.subject)+'</div>'+
       '<div class="mbody" contenteditable="true" spellcheck="false">'+esc(st.body)+'</div></div>'+
@@ -589,15 +607,17 @@ async function fetchAll(table,cols){
   }
   return out;
 }
-let SEQROWS=[],STEPROWS=[];
+let SEQROWS=[],STEPROWS=[],APPROVED={};
 async function loadData(){
-  const [cos,ppl,seqs,steps]=await Promise.all([
+  const [cos,ppl,seqs,steps,appr]=await Promise.all([
     fetchAll('companies','id,name,parent_group,segment_name,play,hq_lat,hq_lng'),
     fetchAll('people','id,full_name,title,company_name,segment_name,play,country,scope,region,role_family,state,email,email_quality,phone,linkedin_url'),
-    fetchAll('sequences','id,use_case,name,channel,status,instantly_campaign_id'),
-    fetchAll('sequence_steps','id,sequence_id,step_no,timing,subject,body')
+    fetchAll('sequences','id,use_case,name,channel,status,instantly_campaign_id,senders,senders_ok,senders_checked_at'),
+    fetchAll('sequence_steps','id,sequence_id,step_no,timing,subject,body'),
+    fetchAll('approved_senders','email,owner_name,active')
   ]);
   SEQROWS=seqs; STEPROWS=steps;
+  APPROVED={}; (appr||[]).forEach(a=>{APPROVED[a.email]={owner:a.owner_name,active:a.active}});
   const byName={};
   cos.forEach(c=>{byName[c.name]={co:c.name,v:c.segment_name||'Unmapped',play:c.play||'ATLAS',pg:c.parent_group||null,lat:c.hq_lat,lng:c.hq_lng,n:0,byc:{},ppl:[]}});
   ppl.forEach(p=>{
@@ -614,6 +634,7 @@ function buildSeqs(){
   SEQROWS.forEach(s=>{
     const st=STEPROWS.filter(x=>x.sequence_id===s.id).sort((a,b)=>a.step_no-b.step_no);
     SEQS.push({id:s.id,title:s.name,ch:s.channel,status:s.status==='live'?'LIVE in Instantly':s.status,
+      cid:s.instantly_campaign_id,senders:s.senders||null,senders_ok:s.senders_ok,senders_at:s.senders_checked_at,
       assign:[s.use_case],from:'Fabien Faure <fabien@wisechainatlas.com>',to:s.channel==='email'?'to the assigned person':'LinkedIn after accept',
       steps:st.map(x=>({tab:'Step '+x.step_no+' \u00b7 '+x.timing,subject:x.subject,body:x.body,row:x}))});
   });
