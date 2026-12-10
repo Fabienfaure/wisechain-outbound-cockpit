@@ -612,11 +612,13 @@ async function runImport(){
   const lines=document.getElementById('im-lines').value.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,50);
   if(!lines.length){ toast('Paste at least one address.'); return; }
   const vert=document.getElementById('im-vert').value;
+  const ibEl=document.getElementById('im-ib'); const ib=!!(ibEl&&ibEl.checked);
   const btn=document.getElementById('im-run'); btn.disabled=true;
   let ok=0, miss=0;
   for(let i=0;i<lines.length;i++){
     btn.textContent='Resolving '+(i+1)+' of '+lines.length+'…';
-    const it=await intent('import',{query:lines[i],vertical:vert});
+    const payload={query:lines[i],vertical:vert}; if(ib)payload.mark='under_contract';
+    const it=await intent('import',payload);
     if(!it){ miss++; continue; }
     const r=await sb.functions.invoke('drain',{body:{intent_id:it.id}}).catch(()=>null);
     if(r&&r.data&&r.data.ok) ok++; else miss++;
@@ -624,8 +626,9 @@ async function runImport(){
   }
   btn.disabled=false; btn.textContent='Find these addresses';
   closeImport();
-  toast('Import done · '+ok+' on the map'+(miss?' · '+miss+' without a match':''));
-  if(vert!=='all') S.vert=vert;
+  if(ib){ if(ibEl)ibEl.checked=false; toast('Installed base loaded · '+ok+' sites under contract, excluded in the background'+(miss?' · '+miss+' without a match':'')+'. The map shows the accessible installed base.'); }
+  else toast('Import done · '+ok+' on the map'+(miss?' · '+miss+' without a match':''));
+  if(vert!=='all'&&!ib) S.vert=vert;
   await refresh();
 }
 
