@@ -231,6 +231,8 @@ a{color:var(--wc-blue-d50);text-decoration:none}
     <div class="pillbar">
       <div class="search">&#128269;<input id="q" placeholder="Business, address, brand or person" oninput="S.q=this.value;render()"></div>
       <div class="tabs" id="tabs"></div>
+      <button class="btn" style="padding:6px 11px;white-space:nowrap" onclick="openCL()">Contact list</button>
+      <button class="btn" style="padding:6px 11px;white-space:nowrap;margin-right:8px" onclick="openImport()">Import</button>
       <div class="wallet" title="">
         <div class="lbl">Credits left</div>
         <div class="num"><span class="dot"></span><span id="w-bal">—</span></div>
@@ -326,6 +328,21 @@ a{color:var(--wc-blue-d50);text-decoration:none}
     <div class="foot">
       <button class="btn" onclick="closePerson()">Close</button>
       <button class="btn primary" id="pm-enrich">Pull more from sources · 1 cr</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="immodal">
+  <div class="modal" style="width:640px">
+    <h3>Import addresses</h3>
+    <div style="padding:4px 24px 0;font-size:12.5px;color:var(--wc-text-2)">One per line: an address, or a company name with its city. Each line resolves to its building on the map, 1 credit per line, 50 lines per run.</div>
+    <div style="padding:12px 24px 0">
+      <textarea id="im-lines" rows="9" style="width:100%;border:1px solid var(--wc-border);background:var(--wc-surface-blue);border-radius:4px;padding:10px;font-family:var(--font-mono);font-size:12.5px" placeholder="25 Gloucester Rd, Bristol BS7 8AA&#10;Boots, Broadmead, Bristol&#10;Spire Bristol Hospital"></textarea>
+      <div style="margin-top:10px"><label style="font-size:12.5px">Category for these buildings</label><select id="im-vert" style="width:100%;border:1px solid var(--wc-border);background:var(--wc-surface-blue);border-radius:4px;padding:9px;font-size:13.5px"></select></div>
+    </div>
+    <div class="foot">
+      <button class="btn" onclick="closeImport()">Cancel</button>
+      <button class="btn primary" id="im-run" onclick="runImport()">Find these addresses</button>
     </div>
   </div>
 </div>
