@@ -16,7 +16,7 @@ const S = {
   vert: 'pharmacies', area: 'City centre', tab: 'all', q: '', sort: 'status',
   sel: null, openChains: {}, lastScan: null
 };
-const CR = { scan:5, resolve_owner:2, find_contacts:1, check_email:1, door_check:1 };
+const CR = { scan:5, resolve_owner:2, find_contacts:1, check_email:1, door_check:1, import:1 };
 const VGLYPH = { pharmacies:'✚', hospitals:'H', gyms:'G', hotels:'B', supermarkets:'S', schools:'E', offices:'O', care_homes:'C', dentists:'D', vets:'V' };
 const glyph = slug => VGLYPH[slug] || (vlabel(slug)[0]||'?').toUpperCase();
 const KLABEL = { resolve_owner:'Owner lookup', find_contacts:'Contact search', check_email:'Email check', door_check:'Door check' };
@@ -137,7 +137,7 @@ function renderPanel(){
   document.getElementById('p-title').textContent=vlabel(S.vert)+' · '+list.length;
   document.getElementById('p-stats').innerHTML=[
     ['Leads',leads.length,''],['Contacts',ppl.length,''],
-    ['Valid emails',ppl.filter(p=>p.email_status==='valid').length,''],
+    ['Confirmed emails',ppl.filter(p=>p.email_status==='valid').length,''],
     ['Contact list',ppl.filter(p=>p.in_contact_list).length,`style="cursor:pointer" onclick="openCL()" title="Open the contact list"`]
   ].map(([l,v,a])=>`<div class="s" ${a}><div class="l">${l}</div><div class="v">${v}</div></div>`).join('');
   const g=chainGroups(scoped());
@@ -183,7 +183,7 @@ function rowHTML(b,indent){
   const tags=[];
   if(l&&l.owner_name) tags.push('<span class="tagp blue">Owner known</span>'); else if(!b.excluded_reason) tags.push('<span class="tagp mut">Owner unknown</span>');
   if(ppl.length){const v=ppl.find(p=>p.email_status==='valid');const r=ppl.find(p=>p.email_status==='risky');
-    tags.push(`<span class="tagp ${v?'ok':(r?'warn':'mut')}">${ppl.length} contact${ppl.length>1?'s':''}${v?' · Valid':(r?' · Catch-all':'')}</span>`);}
+    tags.push(`<span class="tagp ${v?'ok':(r?'warn':'mut')}">${ppl.length} contact${ppl.length>1?'s':''}${v?' · Confirmed':(r?' · Assumed':'')}</span>`);}
   if(l&&l.credits_spent) tags.push(`<span class="tagp cr">${l.credits_spent} credits</span>`);
   if(l) tags.push(`<span class="qbadge q${l.quality}">${l.quality}</span>`);
   if(b.excluded_reason) tags.push(`<span class="tagp mut">${{under_contract:'Already served by record',closed:'Closed',duplicate:'Duplicate',out_of_scope:'Out of scope'}[b.excluded_reason]}</span>`);
@@ -237,7 +237,7 @@ function openCard(id,silent){
     <div class="sec"><div class="sl">Contacts</div>
       ${ppl.length? ppl.map(p=>`<div class="prow"><div>
           <div class="pn" style="cursor:pointer;color:var(--wc-blue-d50)" onclick="openPerson('${p.id}');event.stopPropagation()">${esc(p.full_name)}</div><div class="pt">${esc(p.title||'')} · ${esc(p.source||'')}</div>
-          ${p.email?`<div class="pe">${maskEmail(p.email)} <span class="estat ${p.email_status}">${estLabel(p.email_status)}</span></div>`:''}
+          ${p.email?`<div class="pe">${esc(p.email)} <span class="estat ${p.email_status}">${estLabel(p.email_status)}</span></div>`:''}
         </div><div class="right"><button class="clbtn ${p.in_contact_list?'in':''}" onclick="${p.in_contact_list?'openCL()':`toggleCL('${p.id}',true)`};event.stopPropagation()">${p.in_contact_list?'Added · View list':'Add to contact list'}</button></div></div>`).join('')
        : '<div class="empty">No contact on file for this building yet.</div>'}
     </div>
@@ -254,7 +254,7 @@ function openCard(id,silent){
 }
 function maskEmail(e){ const [u,d]=e.split('@'); return (u[0]||'')+'•••••@'+d; }
 function cap(s){ return s[0].toUpperCase()+s.slice(1); }
-function estLabel(s){ return {valid:'Valid',risky:'Catch-all',invalid:'Invalid',unchecked:'To check'}[s]||cap(s||''); }
+function estLabel(s){ return {valid:'Confirmed',risky:'Assumed',invalid:'Invalid',unchecked:'To check'}[s]||cap(s||''); }
 function svUrl(b,w,h){ return `https://maps.googleapis.com/maps/api/streetview?size=${w}x${h}&location=${b.lat},${b.lng}&source=outdoor&key=${GMAPS_KEY}`; }
 async function toggleCL(pid,val){ await sb.from('people').update({in_contact_list:val}).eq('id',pid); await refresh(); if(S.sel) openCard(S.sel,true); }
 
@@ -334,7 +334,7 @@ function openCL(){
     <div class="prow"><div>
       <div class="pn" style="cursor:pointer;color:var(--wc-blue-d50)" onclick="openPerson('${p.id}')">${esc(p.full_name)}</div>
       <div class="pt">${esc(p.title||'')} · ${esc(b.name)}</div>
-      ${p.email?`<div class="pe">${maskEmail(p.email)} <span class="estat ${p.email_status}">${estLabel(p.email_status)}</span></div>`:'<div class="pe" style="color:var(--wc-text-3)">No email yet</div>'}
+      ${p.email?`<div class="pe">${esc(p.email)} <span class="estat ${p.email_status}">${estLabel(p.email_status)}</span></div>`:'<div class="pe" style="color:var(--wc-text-3)">No email yet</div>'}
     </div><div class="right">
       ${p.email&&p.email_status!=='valid'?`<button class="clbtn" onclick="verifyOneCL('${b.id}')">Verify · 1 cr</button>`:''}
       ${p.email?'':`<button class="clbtn" onclick="enrichOneCL('${b.id}')">Enrich · 1 cr</button>`}
@@ -364,7 +364,7 @@ function openPerson(pid){
     <div class="kv"><div class="l">Title</div><div class="v">${esc(p.title||'Unknown')}</div></div>
     <div class="kv"><div class="l">Building</div><div class="v">${esc(b.name)}</div></div>
     <div class="kv"><div class="l">Side</div><div class="v">${cap(p.side||'occupant')}</div></div>
-    <div class="kv"><div class="l">Email</div><div class="v">${p.email?maskEmail(p.email):'None on file'} ${p.email?`<span class="estat ${p.email_status}">${estLabel(p.email_status)}</span>`:''}</div></div>
+    <div class="kv"><div class="l">Email</div><div class="v">${p.email?esc(p.email):'None on file'} ${p.email?`<span class="estat ${p.email_status}">${estLabel(p.email_status)}</span>`:''}</div></div>
     <div class="kv"><div class="l">Phone</div><div class="v">${p.phone?esc(p.phone):'None on file'}</div></div>
     <div class="kv"><div class="l">Source</div><div class="v">${esc(p.source||'')}</div></div>
     <div class="kv"><div class="l">Contact list</div><div class="v">${p.in_contact_list?'In the list':'Off the list'}</div></div>`;
@@ -373,6 +373,34 @@ function openPerson(pid){
   document.getElementById('pmodal').classList.add('open');
 }
 function closePerson(){ document.getElementById('pmodal').classList.remove('open'); }
+
+/* ---------- import addresses ---------- */
+function openImport(){
+  const sel=document.getElementById('im-vert');
+  sel.innerHTML=S.verts.map(v=>`<option value="${v.slug}" ${v.slug==='imported'?'selected':''}>${esc(v.label)}</option>`).join('');
+  document.getElementById('immodal').classList.add('open');
+}
+function closeImport(){ document.getElementById('immodal').classList.remove('open'); }
+async function runImport(){
+  const lines=document.getElementById('im-lines').value.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,50);
+  if(!lines.length){ toast('Paste at least one address.'); return; }
+  const vert=document.getElementById('im-vert').value;
+  const btn=document.getElementById('im-run'); btn.disabled=true;
+  let ok=0, miss=0;
+  for(let i=0;i<lines.length;i++){
+    btn.textContent='Resolving '+(i+1)+' of '+lines.length+'…';
+    const it=await intent('import',{query:lines[i],vertical:vert});
+    if(!it){ miss++; continue; }
+    const r=await sb.functions.invoke('drain',{body:{intent_id:it.id}}).catch(()=>null);
+    if(r&&r.data&&r.data.ok) ok++; else miss++;
+    await spend('import',CR.import,'intent',it.id,lines[i].slice(0,80));
+  }
+  btn.disabled=false; btn.textContent='Find these addresses';
+  closeImport();
+  toast('Import done · '+ok+' on the map'+(miss?' · '+miss+' without a match':''));
+  if(vert!=='all') S.vert=vert;
+  await refresh();
+}
 
 /* ---------- sources ---------- */
 const PUR={building:'Building discovery',owner:'Owner sources',people:'Resolution engines · people at the company',imagery:'Door imagery'};
