@@ -1,7 +1,7 @@
 /* ATLAS DOORS — Lead finder. Cockpit DNA, ATLAS grammar. */
 const SB_URL = 'https://eecffqtgogdbwgcbfstw.supabase.co';
 const SB_KEY = 'sb_publishable_kk_5pzbhCNyu5hWutPMwwg_hEd4ALcT';
-const GMAPS_KEY = localStorage.getItem('doors_gmaps_key') || ''; // set once the Google key exists
+let GMAPS_KEY = localStorage.getItem('doors_gmaps_key') || ''; // tenant row overrides once the Google key is in
 const sb = supabase.createClient(SB_URL, SB_KEY);
 
 // Bristol areas: drawn-map bounding boxes [latS,lngW,latN,lngE]
@@ -39,7 +39,7 @@ async function doSignup(){
 sb.auth.getSession().then(({data})=>{ if(data.session){document.getElementById('login').style.display='none'; boot();} });
 
 /* ---------- data ---------- */
-async function boot(){ drawBase(); await loadAll(); render(); }
+async function boot(){ drawBase(); await loadAll(); if(GMAPS_KEY&&!window._gmap){document.getElementById('mapnote').style.display='none'; loadGoogle();} render(); }
 async function loadAll(){
   const [t,v,b,l,p,w,sc] = await Promise.all([
     sb.from('tenants').select('*').limit(1).single(),
@@ -51,6 +51,7 @@ async function loadAll(){
     sb.from('scans').select('*').order('created_at',{ascending:false}).limit(1)
   ]);
   S.tenant=t.data; S.verts=v.data||[]; S.buildings=b.data||[];
+  if(S.tenant&&S.tenant.gmaps_browser_key) GMAPS_KEY=S.tenant.gmaps_browser_key;
   S.leads={}; (l.data||[]).forEach(x=>S.leads[x.building_id]=x);
   S.people={}; (p.data||[]).forEach(x=>{(S.people[x.lead_id]=S.people[x.lead_id]||[]).push(x)});
   if(w.data&&w.data[0]) S.wallet=w.data[0];
@@ -62,7 +63,8 @@ async function spend(action, credits, refType, refId, note){
   await sb.from('credit_ledger').insert({tenant_id:S.tenant.id, action, credits:-credits, ref_type:refType, ref_id:refId||null, note:note||null});
 }
 async function intent(kind, payload){
-  await sb.from('intents').insert({tenant_id:S.tenant.id, kind, payload, created_by:'app'});
+  const {data}=await sb.from('intents').insert({tenant_id:S.tenant.id, kind, payload, created_by:'app'}).select().single();
+  return data;
 }
 
 /* ---------- derived ---------- */
@@ -196,7 +198,7 @@ function openCard(id,silent){
   const own=(role,nm,src)=>nm?`<div class="orow"><span class="rolechip ${role==='owner'?'owner':role==='occupant'?'occ':'fm'}">${role==='owner'?'Owner':role==='occupant'?'Occupant':'FM provider'}</span><div><div class="on">${esc(nm)}</div><div class="src">${esc(src||'')}</div></div></div>`
     :`<div class="orow"><span class="rolechip ${role==='owner'?'owner':role==='occupant'?'occ':'fm'}">${role==='owner'?'Owner':role==='occupant'?'Occupant':'FM provider'}</span><div class="on" style="color:var(--wc-text-3);font-weight:400">${role==='fm'?'Unknown':'Unresolved'}</div></div>`;
   const advisory = l&&l.owner_name&&l.occupant_name&&l.owner_name!==l.occupant_name
-    ? '<div style="font-size:13px;margin-top:4px">The owner and the occupant are different companies. Start with the occupant&rsquo;s facilities team.</div>' : '';
+    ? '<div style="font-size:13px;margin-top:4px">The owner and the occupant are different companies. Start with the occupant’s facilities team.</div>' : '';
   const sv = b.lat&&GMAPS_KEY
     ? `<img src="https://maps.googleapis.com/maps/api/streetview?size=300x210&location=${b.lat},${b.lng}&key=${GMAPS_KEY}">`
     : 'Street View image';
@@ -270,9 +272,14 @@ async function scanView(){
   const bounds=AREAS[S.area];
   const {data,error}=await sb.from('scans').insert({tenant_id:S.tenant.id,vertical:S.vert,bounds:{area:S.area,box:bounds},tiles:8}).select().single();
   if(error){toast(error.message);return}
-  await intent('scan',{scan_id:data.id,vertical:S.vert,bounds});
+  const it=await intent('scan',{scan_id:data.id,vertical:S.vert,bounds});
   await spend('scan',CR.scan,'scan',data.id);
-  toast(GMAPS_KEY?'Scan queued · 8 tiles.':'Scan queued. Live harvest starts once the Google Maps key is in.');
+  toast('Scanning this view · 8 tiles…');
+  if(it){
+    const r=await sb.functions.invoke('drain',{body:{intent_id:it.id}}).catch(e=>({error:e}));
+    if(r&&r.data&&r.data.ok) toast('Scan done · '+(r.data.found||0)+' buildings harvested.');
+    else toast('Scan queued. Live harvest starts once the Google Maps key is in.');
+  }
   await refresh();
 }
 function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.style.display='block'; clearTimeout(t._h); t._h=setTimeout(()=>t.style.display='none',3500); }
@@ -349,5 +356,9 @@ window.gmReady=function(){
   document.getElementById('drawnmap').style.display='none';
   window._gmap=m;
 };
-function cycleArea(){const ks=Object.keys(AREAS);S.area=ks[(ks.indexOf(S.area)+1)%ks.length];drawBase();render();}
+function cycleArea(){
+  const ks=Object.keys(AREAS);S.area=ks[(ks.indexOf(S.area)+1)%ks.length];
+  if(window._gmap){const [s,w,n,e]=AREAS[S.area];window._gmap.setCenter({lat:(s+n)/2,lng:(w+e)/2});}
+  drawBase();render();
+}
 window.addEventListener('resize',()=>{drawBase();renderPins()});
