@@ -4,12 +4,23 @@ const SB_KEY = 'sb_publishable_kk_5pzbhCNyu5hWutPMwwg_hEd4ALcT';
 let GMAPS_KEY = localStorage.getItem('doors_gmaps_key') || ''; // tenant row overrides once the Google key is in
 const sb = supabase.createClient(SB_URL, SB_KEY);
 
-// Bristol areas: drawn-map bounding boxes [latS,lngW,latN,lngE]
-const AREAS = {
-  'City centre': [51.4425, -2.6150, 51.4680, -2.5680],
-  'Clifton':     [51.4530, -2.6330, 51.4720, -2.6020],
-  'Bedminster':  [51.4310, -2.6180, 51.4460, -2.5760]
+// Cities and their drawn-map bounding boxes [latS,lngW,latN,lngE]; the city chip cycles them
+const CITIES = {
+  'Bristol': {country:'United Kingdom', areas:{
+    'City centre': [51.4425, -2.6150, 51.4680, -2.5680],
+    'Clifton':     [51.4530, -2.6330, 51.4720, -2.6020],
+    'Bedminster':  [51.4310, -2.6180, 51.4460, -2.5760]}},
+  'The Hague': {country:'Netherlands', areas:{
+    'City centre':  [52.0660, 4.2900, 52.0885, 4.3330],
+    'Scheveningen': [52.0950, 4.2550, 52.1180, 4.3010],
+    'Binckhorst':   [52.0590, 4.3250, 52.0760, 4.3560]}},
+  'Malmö': {country:'Sweden', areas:{
+    'City centre':    [55.5930, 12.9800, 55.6130, 13.0280],
+    'Västra Hamnen': [55.6090, 12.9680, 55.6230, 12.9990],
+    'Triangeln':      [55.5850, 12.9900, 55.6010, 13.0130]}}
 };
+let CITY='Bristol';
+function AREASOF(){ return CITIES[CITY].areas; }
 
 const S = {
   tenant: null, verts: [], buildings: [], leads: {}, people: {}, wallet: {balance:0, spent:0, cost_gbp:0},
@@ -244,14 +255,14 @@ function openCard(id,silent){
     ? `<img src="${svUrl(b,300,210)}" style="cursor:zoom-in" onclick="openSV('${b.id}')" title="Open the door check">`
     : 'Street View image';
   const doorNote = l&&l.door_check ? `<div class="kv"><div class="l">Door check</div><div class="v">${esc(l.door_check)} <span class="src" style="font-weight:400;color:var(--wc-text-2)">· ${new Date(l.door_check_at).toLocaleDateString('en-GB')}</span></div></div>`:'';
-  const gmapLink='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(b.name+' '+(b.address||'Bristol'))+(b.place_id&&b.place_id.startsWith('ChIJ')?'&query_place_id='+b.place_id:'');
+  const gmapLink='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(b.name+' '+(b.address||CITY))+(b.place_id&&b.place_id.startsWith('ChIJ')?'&query_place_id='+b.place_id:'');
   c.innerHTML=`
     <button class="close" onclick="closeCard()">×</button>
     <div style="display:flex;align-items:flex-start;gap:10px;padding-right:24px">
       <h2 style="flex:1;padding-right:0">${esc(b.name)}</h2>
       <span class="pillo" style="flex:none;margin-top:3px">${esc(vlabel(b.vertical))}</span>
     </div>
-    <div class="addr">${esc(b.address||'')}${b.address?'':'Bristol'} <a class="maplink" href="${gmapLink}" target="_blank" rel="noopener" title="Open in Google Maps">Maps &#8599;</a></div>
+    <div class="addr">${esc(b.address||'')}${b.address?'':esc(CITY)} <a class="maplink" href="${gmapLink}" target="_blank" rel="noopener" title="Open in Google Maps">Maps &#8599;</a></div>
     <div class="chips">${stChip}${l&&l.door_check?`<span class="pillo" style="border-color:var(--wc-dark);color:var(--wc-dark)">${DOORLBL[l.door_check]||esc(l.door_check)}</span>`:''}${l?`<span class="qbadge q${l.quality}" style="align-self:center">Quality ${l.quality}</span>`:''}</div>
     ${stepsHTML(b,l,ppl)}
     ${actionRow(b,l,ppl)}
@@ -484,7 +495,7 @@ async function nearBySV(b,ll){
 async function addSpotted(nmEnc,adEnc,pid,btn){
   const name=decodeURIComponent(nmEnc), addr=decodeURIComponent(adEnc);
   if(btn){btn.disabled=true;btn.textContent='Adding…';}
-  const it=await intent('import',{query:name+', '+(addr||'Bristol, UK'),vertical:'imported'});
+  const it=await intent('import',{query:name+', '+(addr||CITY+', '+CITIES[CITY].country),vertical:'imported'});
   if(!it){toast('Import failed.');return}
   const r=await sb.functions.invoke('drain',{body:{intent_id:it.id}}).catch(()=>null);
   await spend('import',CR.import,'intent',it.id,name.slice(0,80));
@@ -635,7 +646,7 @@ async function cycleSource(slug,cur){
 }
 function closeSources(){ document.getElementById('srcmodal').classList.remove('open'); }
 async function scanView(){
-  const bounds=AREAS[S.area];
+  const bounds=AREASOF()[S.area];
   const {data,error}=await sb.from('scans').insert({tenant_id:S.tenant.id,vertical:S.vert,bounds:{area:S.area,box:bounds},tiles:8}).select().single();
   if(error){toast(error.message);return}
   const it=await intent('scan',{scan_id:data.id,vertical:S.vert,bounds});
@@ -656,7 +667,7 @@ function openIB(bid){
   ibFor=bid; const b=S.buildings.find(x=>x.id===bid), l=leadOf(b), ppl=peopleOf(b);
   document.getElementById('ib-name').value=b.name;
   document.getElementById('ib-co').value=l.occupant_name||l.owner_name||'';
-  document.getElementById('ib-addr').value=(b.address||'')+', Bristol';
+  document.getElementById('ib-addr').value=(b.address||'')+', '+CITY;
   document.getElementById('ib-ct').value=ppl[0]?ppl[0].full_name:'';
   document.getElementById('ibmodal').classList.add('open');
 }
@@ -693,7 +704,7 @@ function drawBase(){
   if(GMAPS_KEY){ document.getElementById('mapnote').style.display='none'; loadGoogle(); }
 }
 function project(lat,lng){
-  const [s,w,n,e]=AREAS[S.area]; const st=document.querySelector('.stage');
+  const [s,w,n,e]=AREASOF()[S.area]; const st=document.querySelector('.stage');
   return { x:(lng-w)/(e-w)*st.clientWidth, y:(1-(lat-s)/(n-s))*st.clientHeight };
 }
 function renderPins(){
@@ -718,16 +729,24 @@ function loadGoogle(){
   document.head.appendChild(s);
 }
 window.gmReady=function(){
-  const [s,w,n,e]=AREAS[S.area];
+  const [s,w,n,e]=AREASOF()[S.area];
   const m=new google.maps.Map(document.getElementById('map'),{center:{lat:(s+n)/2,lng:(w+e)/2},zoom:14,disableDefaultUI:true,zoomControl:true,
     styles:[{featureType:'poi',stylers:[{visibility:'off'}]},{featureType:'transit',stylers:[{visibility:'off'}]}]});
   document.getElementById('drawnmap').style.display='none';
   window._gmap=m;
 };
 function cycleArea(){
-  const ks=Object.keys(AREAS);S.area=ks[(ks.indexOf(S.area)+1)%ks.length];
-  if(window._gmap){const [s,w,n,e]=AREAS[S.area];window._gmap.setCenter({lat:(s+n)/2,lng:(w+e)/2});}
+  const ks=Object.keys(AREASOF());S.area=ks[(ks.indexOf(S.area)+1)%ks.length];
+  if(window._gmap){const [s,w,n,e]=AREASOF()[S.area];window._gmap.setCenter({lat:(s+n)/2,lng:(w+e)/2});}
   drawBase();render();
+}
+function cycleCity(){
+  const ks=Object.keys(CITIES); CITY=ks[(ks.indexOf(CITY)+1)%ks.length];
+  S.area='City centre'; S.sel=null; closeCard();
+  const cc=document.getElementById('citychip'); if(cc)cc.firstChild.textContent=CITY+' ';
+  const cn=document.getElementById('ctrychip'); if(cn)cn.firstChild.textContent=CITIES[CITY].country+' ';
+  if(window._gmap){const [s,w,n,e]=AREASOF()[S.area];window._gmap.setCenter({lat:(s+n)/2,lng:(w+e)/2});}
+  drawBase(); render();
 }
 window.addEventListener('resize',()=>{drawBase();renderPins()});
 /* a pano sweep that ends outside the frame keeps the popup open: the backdrop closes only when the press started on it */
