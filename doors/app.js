@@ -16,7 +16,8 @@ const S = {
   vert: 'pharmacies', area: 'City centre', tab: 'all', q: '', sort: 'status',
   sel: null, openChains: {}, lastScan: null
 };
-const CR = { scan:5, resolve_owner:2, find_contacts:1, check_email:1, door_check:1, import:1 };
+/* credit ladder follows value: the door check rides cheap Google imagery, a revealed contact carries the most */
+const CR = { scan:5, resolve_owner:2, find_contacts:3, check_email:1, door_check:1, import:1 };
 const VGLYPH = { hospitals:'H', clinics:'GP', pharmacies:'✚', elder_care:'EC', schools:'SC', universities:'UN', hotels:'HT', supermarkets:'SM', shopping_centres:'MC', gyms:'GY', banks:'BK', government:'GV', police_fire:'PF', transport:'TR', car_dealers:'CD', logistics:'LG', offices:'OF', imported:'IM' };
 const glyph = slug => VGLYPH[slug] || (vlabel(slug)[0]||'?').toUpperCase();
 const KLABEL = { resolve_owner:'Owner lookup', find_contacts:'Contact search', check_email:'Email check', door_check:'Door check' };
@@ -253,17 +254,18 @@ function openCard(id,silent){
     <div class="addr">${esc(b.address||'')}${b.address?'':'Bristol'} <a class="maplink" href="${gmapLink}" target="_blank" rel="noopener" title="Open in Google Maps">Maps &#8599;</a></div>
     <div class="chips">${stChip}${l&&l.door_check?`<span class="pillo" style="border-color:var(--wc-dark);color:var(--wc-dark)">${DOORLBL[l.door_check]||esc(l.door_check)}</span>`:''}${l?`<span class="qbadge q${l.quality}" style="align-self:center">Quality ${l.quality}</span>`:''}</div>
     ${stepsHTML(b,l,ppl)}
+    ${actionRow(b,l,ppl)}
     <div class="sv">
       <div style="flex:none"><div class="img">${sv}</div>
         <div style="display:flex;gap:5px;margin-top:5px;justify-content:center">
           <button class="clbtn" style="margin:0;padding:3px 9px" onclick="openSV('${b.id}','out')">Street</button>
           <button class="clbtn" style="margin:0;padding:3px 9px" onclick="openSV('${b.id}','inn')">Inside</button>
         </div></div>
-      <div class="statrow">
-        <div class="s"><div class="l">Owner</div><div class="v">${l&&l.owner_name?1:0}</div></div>
-        <div class="s"><div class="l">Occupant</div><div class="v">${l&&l.occupant_name?1:0}</div></div>
-        <div class="s"><div class="l">Contacts</div><div class="v">${ppl.length}</div></div>
-        <div class="s"><div class="l">Credits</div><div class="v">${l?l.credits_spent:0}</div></div>
+      <div style="flex:1;display:flex;gap:16px;flex-wrap:wrap;align-items:center">
+        <div class="s"><div class="l" style="font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--wc-text-2)">Owner</div><div class="v" style="font-family:var(--font-mono);font-weight:700;font-size:19px;color:var(--wc-blue-d50)">${l&&l.owner_name?1:0}</div></div>
+        <div class="s"><div class="l" style="font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--wc-text-2)">Occupant</div><div class="v" style="font-family:var(--font-mono);font-weight:700;font-size:19px;color:var(--wc-blue-d50)">${l&&l.occupant_name?1:0}</div></div>
+        <div class="s"><div class="l" style="font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--wc-text-2)">Contacts</div><div class="v" style="font-family:var(--font-mono);font-weight:700;font-size:19px;color:var(--wc-blue-d50)">${ppl.length}</div></div>
+        <div class="s"><div class="l" style="font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--wc-text-2)">Credits</div><div class="v" style="font-family:var(--font-mono);font-weight:700;font-size:19px;color:var(--wc-blue-d50)">${l?l.credits_spent:0}</div></div>
       </div>
     </div>
     <div class="sec"><div class="sl">Ownership</div>
@@ -286,10 +288,7 @@ function openCard(id,silent){
     ${(l&&S.intentsByLead[l.id]&&S.intentsByLead[l.id].length)?`<div class="sec"><div class="sl">In progress</div>${S.intentsByLead[l.id].map(i=>`<div class="kv"><div class="l">${KLABEL[i.kind]||i.kind}</div><div class="v" style="color:var(--wc-yellow-d25)">Queued · worker runs at :49</div></div>`).join('')}</div>`:''}
     ${b.excluded_reason?'':`<div class="callout">${nextHint(l,ppl)}</div>`}
     <div class="actions">
-      ${!l?`<button class="btn primary" onclick="createLead('${b.id}')">Mark of interest</button>`:''}
-      <button class="btn" onclick="act('resolve_owner','${b.id}')">Find owner <b>· ${CR.resolve_owner} cr</b></button>
-      <button class="btn" onclick="act('find_contacts','${b.id}')">Find contacts <b>· ${CR.find_contacts} cr</b></button>
-      <button class="btn" onclick="openSV('${b.id}')">Door check <b>· ${CR.door_check} cr</b></button>
+      ${!l?`<button class="btn" onclick="createLead('${b.id}')">Mark of interest</button>`:''}
       ${l&&(l.quality==='A'||l.quality==='B')&&l.owner_name&&l.door_check?`<button class="btn primary" onclick="openIB('${b.id}')">Move to Installed base</button>`:''}
       ${b.excluded_reason?'':`<button class="btn" style="border-color:transparent;color:var(--wc-red)" onclick="discardB('${b.id}')">${b.vertical==='imported'&&!l?'Remove':'Discard'}</button>`}
     </div>`;
@@ -299,15 +298,27 @@ function openCard(id,silent){
 function nextHint(l,ppl){
   const door=l&&l.door_check;
   if(!door) return 'First: Door check · 1 cr. Street View settles most doors in seconds.';
-  if(MODERNISE(door)&&!ppl.length) return 'Modernisation play: Find contacts · 1 cr and pitch the new installation.';
-  if(door==='No door visible from the street'&&!ppl.length) return 'The category keeps the hope alive. Find contacts · 1 cr, then confirm the door by call.';
+  if(MODERNISE(door)&&!ppl.length) return 'Modernisation play: Find contacts · '+CR.find_contacts+' cr and pitch the new installation.';
+  if(door==='No door visible from the street'&&!ppl.length) return 'The category keeps the hope alive. Find contacts · '+CR.find_contacts+' cr, then confirm the door by call.';
   if(!l.owner_name) return 'Next: Find owner · 2 cr settles who signs the contract.';
-  if(!ppl.length) return 'Next: Find contacts · 1 cr puts a person on the lead.';
+  if(!ppl.length) return 'Next: Find contacts · '+CR.find_contacts+' cr puts a person on the lead.';
   if(l.quality==='A'||l.quality==='B') return 'Ready: move it to the Installed base.';
   return 'Next: verify the emails to lift the grade.';
 }
-function ownCell(lbl,nm,src){
-  return `<div><div class="l">${lbl}</div><div class="on" ${nm?'':'style="color:var(--wc-text-3);font-weight:400"'}>${nm?esc(nm):'Unresolved'}</div>${src?`<div class="src">${esc(src)}</div>`:''}</div>`;
+/* the four moves of the sales desk, in process order; each click buys the next piece of certainty */
+function actionRow(b,l,ppl){
+  const pend=(l&&S.intentsByLead[l.id])?S.intentsByLead[l.id].map(i=>i.kind):[];
+  const steps=[
+    {n:1,lbl:'Door check',cr:CR.door_check,done:!!(l&&l.door_check),q:false,go:`openSV('${b.id}')`},
+    {n:2,lbl:'Occupant',cr:CR.resolve_owner,done:!!(l&&l.occupant_name),q:pend.indexOf('resolve_owner')>=0,go:`act('resolve_owner','${b.id}')`},
+    {n:3,lbl:'Owner',cr:CR.resolve_owner,done:!!(l&&l.owner_name),q:pend.indexOf('resolve_owner')>=0,go:`act('resolve_owner','${b.id}')`},
+    {n:4,lbl:'Contacts',cr:CR.find_contacts,done:ppl.length>0,q:pend.indexOf('find_contacts')>=0,go:`act('find_contacts','${b.id}')`}
+  ];
+  return '<div class="steprow">'+steps.map(s=>{
+    if(s.done) return `<button class="stepb done" ${s.n===1?`onclick="openSV('${b.id}')"`:''}>${s.n} · ${esc(s.lbl)}<span>Done ✓</span></button>`;
+    if(s.q) return `<button class="stepb queued" disabled>${s.n} · ${esc(s.lbl)}<span>Queued</span></button>`;
+    return `<button class="stepb" onclick="${s.go}">${s.n} · ${esc(s.lbl)}<span>${s.cr} cr</span></button>`;
+  }).join('')+'</div>';
 }
 function stepsHTML(b,l,ppl){
   const door=l&&l.door_check;
@@ -530,7 +541,7 @@ function openCL(){
       ${p.email?`<div class="pe">${esc(p.email)} <span class="estat ${p.email_status}">${estLabel(p.email_status)}</span></div>`:'<div class="pe" style="color:var(--wc-text-3)">No email yet</div>'}
     </div><div class="right">
       ${p.email&&p.email_status!=='valid'?`<button class="clbtn" onclick="verifyOneCL('${b.id}')">Verify · 1 cr</button>`:''}
-      ${p.email?'':`<button class="clbtn" onclick="enrichOneCL('${b.id}')">Enrich · 1 cr</button>`}
+      ${p.email?'':`<button class="clbtn" onclick="enrichOneCL('${b.id}')">Enrich · ${CR.find_contacts} cr</button>`}
       <button class="clbtn" onclick="toggleCL('${p.id}',false);openCL()">Remove</button>
     </div></div>`).join('')
     :'<div class="empty">The contact list is empty. Add people from a building card.</div>';
