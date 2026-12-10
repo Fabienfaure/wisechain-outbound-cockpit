@@ -7,6 +7,9 @@ let REGION_OF={};
 const REGION_ORDER=['Europe','North America','Africa','Middle East','Asia','Other'];
 const REGION_FALLBACK={'Canada':'North America','Mexico':'North America','United States':'North America','Japan':'Asia','China':'Asia','Iceland':'Europe'};
 function regionOf(cn){return REGION_OF[cn]||REGION_FALLBACK[cn]||'Other'}
+/* clean region separator: every country listing runs Europe first, then the rest of REGION_ORDER */
+function regSep(r,meta){return '<div style="display:flex;align-items:center;gap:12px;margin:22px 2px 10px"><span style="font-family:var(--font-display);font-weight:700;font-size:12.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--wc-dark)">'+esc(r)+'</span><span class="n">'+meta+'</span><span style="flex:1;height:1px;background:var(--wc-border)"></span></div>'}
+function groupRegions(ents){const g={};ents.forEach(e=>{(g[regionOf(e[0])]=g[regionOf(e[0])]||[]).push(e)});const ord=REGION_ORDER.concat(Object.keys(g).filter(r=>REGION_ORDER.indexOf(r)<0));return ord.filter(r=>g[r]).map(r=>[r,g[r]])}
 /* China sits outside the target scope; its tiles stay off every country view */
 const SKIPC=new Set(['China']);
 let FAVS={vertical:new Set(),country:new Set()}, focusMode=localStorage.getItem('wc_focus')==='1', UID=null;
@@ -306,23 +309,29 @@ function vertPage(v){
     const s=byC[k]=byC[k]||{ppl:0,cos:new Set(),seq:0};
     s.ppl++; s.cos.add(c.co); if(INSEQ.includes(p.st))s.seq++;
   })});
-  let L='<div class="secttl">'+esc(v)+' \u2014 countries <span class="n">one tile per country</span></div><div class="grid">';
-  sortEnt(Object.entries(byC),s=>s.ppl).forEach(([cn,s])=>{
-    L+='<div class="tile" role="button" tabindex="0" onclick="go({cn:\''+cn.replace(/'/g,"\\'")+'\'})"><div class="tt">'+esc(cn)+'</div>'+
-       '<div class="nums"><b>'+s.cos.size+'</b> companies</div>'+
-       '<div class="nums"><b>'+s.ppl+'</b> people</div>'+
-       (s.seq?'<div class="mot">'+s.seq+' in a sequence</div>':'<div class="nums" style="color:var(--wc-text-3)">zero contact</div>')+'</div>';
+  let L='<div class="secttl">'+esc(v)+' \u2014 countries <span class="n">grouped by region</span></div>';
+  groupRegions(sortEnt(Object.entries(byC),s=>s.ppl)).forEach(([r,ents])=>{
+    L+=regSep(r,ents.length+(ents.length===1?' country':' countries'))+'<div class="grid">';
+    ents.forEach(([cn,s])=>{
+      L+='<div class="tile" role="button" tabindex="0" onclick="go({cn:\''+cn.replace(/'/g,"\\'")+'\'})"><div class="tt">'+esc(cn)+'</div>'+
+         '<div class="nums"><b>'+s.cos.size+'</b> companies</div>'+
+         '<div class="nums"><b>'+s.ppl+'</b> people</div>'+
+         (s.seq?'<div class="mot">'+s.seq+' in a sequence</div>':'<div class="nums" style="color:var(--wc-text-3)">zero contact</div>')+'</div>';
+    });
+    L+='</div>';
   });
   const unk=cos.reduce((a,c)=>a+(c.byc['Unknown']?Object.values(c.byc['Unknown']).reduce((x,y)=>x+y,0):0),0);
   if(unk){
-    L+='<div class="tile ghost" role="button" tabindex="0" style="cursor:pointer" onclick="go({cn:\'Unknown\'})"><div class="tt">No country yet</div><div class="nums"><b>'+unk+'</b> people to place</div><div class="nums" style="color:var(--wc-text-3)">drag each onto a country on its brand page</div></div>';
+    L+='<div class="grid" style="margin-top:10px"><div class="tile ghost" role="button" tabindex="0" style="cursor:pointer" onclick="go({cn:\'Unknown\'})"><div class="tt">No country yet</div><div class="nums"><b>'+unk+'</b> people to place</div><div class="nums" style="color:var(--wc-text-3)">drag each onto a country on its brand page</div></div></div>';
   }
-  L+='</div>';
-  const empty=TARGET.filter(t=>!byC[t]);
+  const empty=TARGET.filter(t=>!byC[t]&&!SKIPC.has(t));
   if(empty.length){
-    L+='<div class="secttl warn">No coverage <span class="n">'+empty.length+' target countries</span></div><div class="grid">';
-    empty.forEach(cn=>{L+='<div class="tile ghost"><div class="tt">'+esc(cn)+'</div><button class="rsrch" onclick="openResearch(\''+v.replace(/'/g,"\\'")+'\',\''+cn.replace(/'/g,"\\'")+'\')">\u26a1 Research</button></div>'});
-    L+='</div>';
+    L+='<div class="secttl warn" style="margin-top:20px">No coverage <span class="n">'+empty.length+' target countries</span></div>';
+    groupRegions(empty.map(cn=>[cn,null])).forEach(([r,ents])=>{
+      L+=regSep(r,ents.length+(ents.length===1?' country':' countries'))+'<div class="grid">';
+      ents.forEach(([cn])=>{L+='<div class="tile ghost"><div class="tt">'+esc(cn)+'</div><button class="rsrch" onclick="openResearch(\''+v.replace(/'/g,"\\'")+'\',\''+cn.replace(/'/g,"\\'")+'\')">\u26a1 Research</button></div>'});
+      L+='</div>';
+    });
   }
   let R='<div class="secttl">Brands <span class="n">names \u00b7 footprint, every brand we hold</span></div><div class="colist">';
   cos.sort((a,b)=>sortMode==='az'?a.co.localeCompare(b.co):b.n-a.n).forEach(c=>{
@@ -363,7 +372,7 @@ function tilesCountryAll(){
       if(sortMode==='az'||!sa||!sb)return a.localeCompare(b);
       return sb.ppl-sa.ppl;
     });
-    h+='<div class="secttl" style="margin-top:14px">'+esc(r)+' <span class="n">'+ent.length+(ent.length===1?' country':' countries')+'</span></div><div class="grid">';
+    h+=regSep(r,ent.length+(ent.length===1?' country':' countries'))+'<div class="grid">';
     ent.forEach(([cn,s])=>{
       if(s){
         h+='<div class="tile" style="position:relative" role="button" tabindex="0" onclick="axis=\'cn\';go({cn:\''+cn.replace(/'/g,"\\'")+'\'})">'+favStar('country',cn)+'<div class="tt">'+esc(cn)+'</div>'+
