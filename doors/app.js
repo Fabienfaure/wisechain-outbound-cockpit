@@ -17,6 +17,9 @@ const S = {
   sel: null, openChains: {}, lastScan: null
 };
 const CR = { scan:5, resolve_owner:2, find_contacts:1, check_email:1, door_check:1 };
+const VGLYPH = { pharmacies:'✚', hospitals:'H', gyms:'G', hotels:'B', supermarkets:'S', schools:'E', offices:'O', care_homes:'C', dentists:'D', vets:'V' };
+const glyph = slug => VGLYPH[slug] || (vlabel(slug)[0]||'?').toUpperCase();
+const KLABEL = { resolve_owner:'Owner lookup', find_contacts:'Contact search', check_email:'Email check', door_check:'Door check' };
 const fmt = n => (n==null?'—':n);
 const esc = s => (s||'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -41,15 +44,17 @@ sb.auth.getSession().then(({data})=>{ if(data.session){document.getElementById('
 /* ---------- data ---------- */
 async function boot(){ drawBase(); await loadAll(); if(GMAPS_KEY&&!window._gmap){document.getElementById('mapnote').style.display='none'; loadGoogle();} render(); }
 async function loadAll(){
-  const [t,v,b,l,p,w,sc] = await Promise.all([
+  const [t,v,b,l,p,w,sc,iq] = await Promise.all([
     sb.from('tenants').select('*').limit(1).single(),
     sb.from('verticals').select('*').order('sort'),
     sb.from('buildings').select('*'),
     sb.from('leads').select('*'),
     sb.from('people').select('*'),
     sb.from('wallet').select('*').limit(1),
-    sb.from('scans').select('*').order('created_at',{ascending:false}).limit(1)
+    sb.from('scans').select('*').order('created_at',{ascending:false}).limit(1),
+    sb.from('intents').select('*').in('status',['pending','running'])
   ]);
+  S.intentsByLead={}; (iq.data||[]).forEach(x=>{const lid=x.payload&&x.payload.lead_id; if(lid)(S.intentsByLead[lid]=S.intentsByLead[lid]||[]).push(x);});
   S.tenant=t.data; S.verts=v.data||[]; S.buildings=b.data||[];
   if(S.tenant&&S.tenant.gmaps_browser_key) GMAPS_KEY=S.tenant.gmaps_browser_key;
   S.leads={}; (l.data||[]).forEach(x=>S.leads[x.building_id]=x);
@@ -110,10 +115,10 @@ function renderTabs(){
 }
 function renderVerts(){
   const byV={}; S.buildings.forEach(b=>byV[b.vertical]=(byV[b.vertical]||0)+1);
-  const vis=S.verts.slice(0,9), more=S.verts.length-vis.length;
+  const vis=S.showAllVerts?S.verts:S.verts.slice(0,9), more=S.verts.length-9;
   document.getElementById('vchips').innerHTML=
     vis.map(v=>`<button class="chip ${S.vert===v.slug?'active':''}" onclick="S.vert='${v.slug}';S.sel=null;closeCard();render()">${esc(v.label)} ${byV[v.slug]?`<b>${byV[v.slug]}</b>`:''}</button>`).join('')
-    +(more>0?`<button class="chip">+ ${more} more</button>`:'');
+    +(more>0?`<button class="chip" onclick="S.showAllVerts=!S.showAllVerts;render()">${S.showAllVerts?'Fewer':'+ '+more+' more'}</button>`:'');
 }
 function renderScan(){
   const btn=document.getElementById('scanbtn');
@@ -131,10 +136,10 @@ function renderPanel(){
   const ppl=list.flatMap(peopleOf);
   document.getElementById('p-title').textContent=vlabel(S.vert)+' · '+list.length;
   document.getElementById('p-stats').innerHTML=[
-    ['Leads',leads.length],['Contacts',ppl.length],
-    ['Valid emails',ppl.filter(p=>p.email_status==='valid').length],
-    ['Contact list',ppl.filter(p=>p.in_contact_list).length]
-  ].map(([l,v])=>`<div class="s"><div class="l">${l}</div><div class="v">${v}</div></div>`).join('');
+    ['Leads',leads.length,''],['Contacts',ppl.length,''],
+    ['Valid emails',ppl.filter(p=>p.email_status==='valid').length,''],
+    ['Contact list',ppl.filter(p=>p.in_contact_list).length,`style="cursor:pointer" onclick="openCL()" title="Open the contact list"`]
+  ].map(([l,v,a])=>`<div class="s" ${a}><div class="l">${l}</div><div class="v">${v}</div></div>`).join('');
   const g=chainGroups(scoped());
   const subs=[['all','All'],['found','Found'],['lead','Leads'],['withcontact','With contact'],['chains','Chains'],['excluded','Excluded']];
   const counts={all:scoped().length,found:0,lead:0,withcontact:0,excluded:0,chains:Object.keys(g).length};
@@ -166,6 +171,10 @@ function renderPanel(){
   const bb=document.getElementById('bulkbtn');
   bb.innerHTML=`Find owners · ${unowned.length} buildings <b>${unowned.length*CR.resolve_owner} credits</b>`;
   bb.disabled=unowned.length===0;
+  const nocontact=list.filter(b=>!b.excluded_reason&&peopleOf(b).length===0);
+  const bb2=document.getElementById('bulkbtn2');
+  bb2.innerHTML=`Find contacts · ${nocontact.length} <b>${nocontact.length*CR.find_contacts} cr</b>`;
+  bb2.disabled=nocontact.length===0;
   document.getElementById('p-note').textContent = GMAPS_KEY?'':'Sample data until the first live scan.';
 }
 function rowHTML(b,indent){
@@ -195,12 +204,12 @@ function openCard(id,silent){
   S.sel=id;
   const l=leadOf(b), ppl=peopleOf(b), c=document.getElementById('card');
   const stChip = b.excluded_reason?'' : !l?'' : (l.quality==='A'||l.quality==='B')?'<span class="pillf wc">With contact</span>':'<span class="pillf lead">Lead</span>';
-  const own=(role,nm,src)=>nm?`<div class="orow"><span class="rolechip ${role==='owner'?'owner':role==='occupant'?'occ':'fm'}">${role==='owner'?'Owner':role==='occupant'?'Occupant':'FM provider'}</span><div><div class="on">${esc(nm)}</div><div class="src">${esc(src||'')}</div></div></div>`
-    :`<div class="orow"><span class="rolechip ${role==='owner'?'owner':role==='occupant'?'occ':'fm'}">${role==='owner'?'Owner':role==='occupant'?'Occupant':'FM provider'}</span><div class="on" style="color:var(--wc-text-3);font-weight:400">${role==='fm'?'Unknown':'Unresolved'}</div></div>`;
+  const own=(role,nm,src)=>nm?`<div class="orow"><span class="rolechip ${role==='owner'?'owner':role==='occupant'?'occ':'fm'}">${role==='owner'?'Owner':role==='occupant'?'Occupant':'Facilities company'}</span><div><div class="on">${esc(nm)}</div><div class="src">${esc(src||'')}</div></div></div>`
+    :`<div class="orow"><span class="rolechip ${role==='owner'?'owner':role==='occupant'?'occ':'fm'}">${role==='owner'?'Owner':role==='occupant'?'Occupant':'Facilities company'}</span><div class="on" style="color:var(--wc-text-3);font-weight:400">${role==='fm'?'Unknown':'Unresolved'}</div></div>`;
   const advisory = l&&l.owner_name&&l.occupant_name&&l.owner_name!==l.occupant_name
     ? '<div style="font-size:13px;margin-top:4px">The owner and the occupant are different companies. Start with the occupant’s facilities team.</div>' : '';
   const sv = b.lat&&GMAPS_KEY
-    ? `<img src="https://maps.googleapis.com/maps/api/streetview?size=300x210&location=${b.lat},${b.lng}&key=${GMAPS_KEY}">`
+    ? `<img src="https://maps.googleapis.com/maps/api/streetview?size=300x210&location=${b.lat},${b.lng}&key=${GMAPS_KEY}" style="cursor:zoom-in" onclick="openSV('${b.id}')" title="Open the door check">`
     : 'Street View image';
   const doorNote = l&&l.door_check ? `<div class="kv"><div class="l">Door check</div><div class="v">${esc(l.door_check)} <span class="src" style="font-weight:400;color:var(--wc-text-2)">· ${new Date(l.door_check_at).toLocaleDateString('en-GB')}</span></div></div>`:'';
   c.innerHTML=`
@@ -222,29 +231,30 @@ function openCard(id,silent){
       ${own('occupant',l&&l.occupant_name,l&&l.occupant_source)}
       ${own('fm',l&&l.fm_name,'')}
       ${advisory}
-      <div class="kv"><div class="l">Contract signer</div><div class="v">${l&&l.decision_side?({owner:'Owner',occupant:'Occupant',fm:'FM provider'})[l.decision_side]:'To determine'}</div></div>
+      <div class="kv"><div class="l">Contract signer</div><div class="v">${l&&l.decision_side?({owner:'Owner',occupant:'Occupant',fm:'Facilities company'})[l.decision_side]:'To determine'}</div></div>
       ${doorNote}
     </div>
     <div class="sec"><div class="sl">Contacts</div>
       ${ppl.length? ppl.map(p=>`<div class="prow"><div>
-          <div class="pn">${esc(p.full_name)}</div><div class="pt">${esc(p.title||'')} · ${esc(p.source||'')}</div>
+          <div class="pn" style="cursor:pointer;color:var(--wc-blue-d50)" onclick="openPerson('${p.id}');event.stopPropagation()">${esc(p.full_name)}</div><div class="pt">${esc(p.title||'')} · ${esc(p.source||'')}</div>
           ${p.email?`<div class="pe">${maskEmail(p.email)} <span class="estat ${p.email_status}">${cap(p.email_status)}</span></div>`:''}
-        </div><div class="right"><button class="clbtn ${p.in_contact_list?'in':''}" onclick="toggleCL('${p.id}',${!p.in_contact_list});event.stopPropagation()">${p.in_contact_list?'In contact list':'Add to contact list'}</button></div></div>`).join('')
+        </div><div class="right"><button class="clbtn ${p.in_contact_list?'in':''}" onclick="${p.in_contact_list?'openCL()':`toggleCL('${p.id}',true)`};event.stopPropagation()">${p.in_contact_list?'Added · View list':'Add to contact list'}</button></div></div>`).join('')
        : '<div class="empty">No contact on file for this building yet.</div>'}
     </div>
+    ${(l&&S.intentsByLead[l.id]&&S.intentsByLead[l.id].length)?`<div class="sec"><div class="sl">In progress</div>${S.intentsByLead[l.id].map(i=>`<div class="kv"><div class="l">${KLABEL[i.kind]||i.kind}</div><div class="v" style="color:var(--wc-yellow-d25)">Queued · worker runs at :49</div></div>`).join('')}</div>`:''}
     <div class="actions">
       ${!l?`<button class="btn primary" onclick="createLead('${b.id}')">Create lead</button>`:''}
       <button class="btn" onclick="act('resolve_owner','${b.id}')">Find owner <b>· ${CR.resolve_owner} cr</b></button>
       <button class="btn" onclick="act('find_contacts','${b.id}')">Find contacts <b>· ${CR.find_contacts} cr</b></button>
-      <button class="btn" onclick="act('door_check','${b.id}')">Door check <b>· ${CR.door_check} cr</b></button>
-      ${l&&(l.quality==='A'||l.quality==='B')?`<button class="btn primary" onclick="openIB('${b.id}')">Move to Installed base</button>`:''}
+      <button class="btn" onclick="openSV('${b.id}')">Door check <b>· ${CR.door_check} cr</b></button>
+      ${l&&(l.quality==='A'||l.quality==='B')&&l.owner_name&&l.door_check?`<button class="btn primary" onclick="openIB('${b.id}')">Move to Installed base</button>`:''}
     </div>`;
   c.classList.add('open');
   if(!silent) renderPanel(), renderPins();
 }
 function maskEmail(e){ const [u,d]=e.split('@'); return (u[0]||'')+'•••••@'+d; }
 function cap(s){ return s[0].toUpperCase()+s.slice(1); }
-async function toggleCL(pid,val){ await sb.from('people').update({in_contact_list:val}).eq('id',pid); await refresh(); openCard(S.sel,true); }
+async function toggleCL(pid,val){ await sb.from('people').update({in_contact_list:val}).eq('id',pid); await refresh(); if(S.sel) openCard(S.sel,true); }
 
 /* ---------- actions ---------- */
 async function createLead(bid){
@@ -253,21 +263,97 @@ async function createLead(bid){
   toast('Lead created.'); await refresh(); openCard(bid,true);
 }
 async function act(kind,bid){
+  await queueAct(kind,bid);
+  toast({resolve_owner:'Owner lookup queued. The worker answers at :49.',
+         find_contacts:'Contact search queued across the source waterfall. Answers at :49.'}[kind]||'Queued.');
+  await refresh(); openCard(bid,true);
+}
+async function bulkFindOwners(){
+  const list=tabFiltered(scoped()).filter(b=>{const l=leadOf(b);return !b.excluded_reason&&(!l||!l.owner_name);});
+  for(const b of list){ await queueAct('resolve_owner', b.id); }
+  toast('Owner lookups queued for '+list.length+' buildings. The worker answers at :49.');
+  await refresh();
+}
+async function bulkFindContacts(){
+  const list=tabFiltered(scoped()).filter(b=>!b.excluded_reason&&peopleOf(b).length===0);
+  for(const b of list){ await queueAct('find_contacts', b.id); }
+  toast('Contact searches queued for '+list.length+' buildings. The worker answers at :49.');
+  await refresh();
+}
+async function queueAct(kind,bid){
   let l=leadOf(S.buildings.find(x=>x.id===bid));
   if(!l){ await sb.from('leads').insert({tenant_id:S.tenant.id, building_id:bid}); await loadAll(); l=S.leads[bid]; }
   await intent(kind,{building_id:bid,lead_id:l.id});
   await spend(kind,CR[kind],'lead',l.id);
   await sb.from('leads').update({credits_spent:l.credits_spent+CR[kind]}).eq('id',l.id);
-  toast({resolve_owner:'Owner lookup queued. The worker answers within the hour.',
-         find_contacts:'Contact search queued across the source waterfall.',
-         door_check:'Door check queued. The result lands on this card.'}[kind]);
+}
+
+/* ---------- door check overlay ---------- */
+let svFor=null;
+function openSV(bid){
+  svFor=bid; const b=S.buildings.find(x=>x.id===bid);
+  document.getElementById('sv-title').textContent='Door check · '+b.name;
+  document.getElementById('sv-img').innerHTML = b.lat&&GMAPS_KEY
+    ? `<img src="https://maps.googleapis.com/maps/api/streetview?size=640x340&location=${b.lat},${b.lng}&key=${GMAPS_KEY}" style="width:100%;height:100%;object-fit:cover">`
+    : 'Street View turns on with the Google Maps key.';
+  document.getElementById('svmodal').classList.add('open');
+}
+function closeSV(){ document.getElementById('svmodal').classList.remove('open'); svFor=null; }
+async function tagDoor(tag){
+  const bid=svFor; let l=leadOf(S.buildings.find(x=>x.id===bid));
+  if(!l){ await sb.from('leads').insert({tenant_id:S.tenant.id, building_id:bid}); await loadAll(); l=S.leads[bid]; }
+  await sb.from('leads').update({door_check:tag, door_check_at:new Date().toISOString(), credits_spent:l.credits_spent+CR.door_check}).eq('id',l.id);
+  await sb.from('intents').update({status:'done',result:tag,processed_by:'app',processed_at:new Date().toISOString()}).eq('kind','door_check').eq('status','pending').filter('payload->>lead_id','eq',l.id);
+  await spend('door_check',CR.door_check,'lead',l.id,tag);
+  closeSV(); toast('Door check saved · '+tag);
   await refresh(); openCard(bid,true);
 }
-async function bulkFindOwners(){
-  const list=tabFiltered(scoped()).filter(b=>{const l=leadOf(b);return !b.excluded_reason&&(!l||!l.owner_name);});
-  for(const b of list){ await act('resolve_owner', b.id); }
-  toast('Owner lookups queued for '+list.length+' buildings.');
+
+/* ---------- contact list + person card ---------- */
+function openCL(){
+  const rows=[];
+  S.buildings.forEach(b=>peopleOf(b).forEach(p=>{ if(p.in_contact_list) rows.push([p,b]); }));
+  document.getElementById('cl-sub').textContent=rows.length+' contacts picked for outreach across this workspace.';
+  document.getElementById('cl-rows').innerHTML=rows.length?rows.map(([p,b])=>`
+    <div class="prow"><div>
+      <div class="pn" style="cursor:pointer;color:var(--wc-blue-d50)" onclick="openPerson('${p.id}')">${esc(p.full_name)}</div>
+      <div class="pt">${esc(p.title||'')} · ${esc(b.name)}</div>
+      ${p.email?`<div class="pe">${maskEmail(p.email)} <span class="estat ${p.email_status}">${cap(p.email_status)}</span></div>`:''}
+    </div><div class="right"><button class="clbtn" onclick="toggleCL('${p.id}',false);openCL()">Remove</button></div></div>`).join('')
+    :'<div class="empty">The contact list is empty. Add people from a building card.</div>';
+  document.getElementById('clmodal').classList.add('open');
 }
+function closeCL(){ document.getElementById('clmodal').classList.remove('open'); }
+function personById(pid){ for(const b of S.buildings){ const p=peopleOf(b).find(x=>x.id===pid); if(p) return [p,b]; } return [null,null]; }
+function openPerson(pid){
+  const [p,b]=personById(pid); if(!p) return;
+  document.getElementById('pm-name').textContent=p.full_name;
+  document.getElementById('pm-body').innerHTML=`
+    <div class="kv"><div class="l">Title</div><div class="v">${esc(p.title||'Unknown')}</div></div>
+    <div class="kv"><div class="l">Building</div><div class="v">${esc(b.name)}</div></div>
+    <div class="kv"><div class="l">Side</div><div class="v">${cap(p.side||'occupant')}</div></div>
+    <div class="kv"><div class="l">Email</div><div class="v">${p.email?maskEmail(p.email):'None on file'} ${p.email?`<span class="estat ${p.email_status}">${cap(p.email_status)}</span>`:''}</div></div>
+    <div class="kv"><div class="l">Phone</div><div class="v">${p.phone?esc(p.phone):'None on file'}</div></div>
+    <div class="kv"><div class="l">Source</div><div class="v">${esc(p.source||'')}</div></div>
+    <div class="kv"><div class="l">Contact list</div><div class="v">${p.in_contact_list?'In the list':'Off the list'}</div></div>`;
+  const btn=document.getElementById('pm-enrich');
+  btn.onclick=async()=>{ await queueAct('find_contacts', b.id); toast('Source pull queued for '+p.full_name.split(' ')[0]+"'s company. Answers at :49."); closePerson(); };
+  document.getElementById('pmodal').classList.add('open');
+}
+function closePerson(){ document.getElementById('pmodal').classList.remove('open'); }
+
+/* ---------- sources ---------- */
+async function openSources(){
+  const {data}=await sb.from('sources').select('*').order('status').order('label');
+  document.getElementById('src-rows').innerHTML=(data||[]).map(s=>`
+    <div class="prow"><div>
+      <div class="pn">${esc(s.label)}</div>
+      <div class="pt">${esc(s.kind||'')} · ${esc(s.country||'all countries')}${s.unit_cost?' · ~£'+s.unit_cost+' per hit':''}</div>
+    </div><div class="right"><span class="tagp ${s.status==='wired'?'ok':'mut'}">${s.status==='wired'?'Wired':cap(s.status||'candidate')}</span></div></div>`).join('')
+    ||'<div class="empty">The source inventory loads after the research run.</div>';
+  document.getElementById('srcmodal').classList.add('open');
+}
+function closeSources(){ document.getElementById('srcmodal').classList.remove('open'); }
 async function scanView(){
   const bounds=AREAS[S.area];
   const {data,error}=await sb.from('scans').insert({tenant_id:S.tenant.id,vertical:S.vert,bounds:{area:S.area,box:bounds},tiles:8}).select().single();
@@ -340,6 +426,7 @@ function renderPins(){
     const stt=statusOf(b), cls={found:'D',lead:'lead',withcontact:'B',excluded:'x'}[stt];
     const el=document.createElement('div');
     el.className='pin '+(b.chain_key&&chainGroups(scoped())[b.chain_key]?'chain':cls)+(S.sel===b.id?' sel':'');
+    el.innerHTML='<i>'+glyph(b.vertical)+'</i>';
     el.style.left=x+'px'; el.style.top=y+'px'; el.title=b.name;
     el.onclick=()=>openCard(b.id);
     st.appendChild(el);

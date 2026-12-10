@@ -166,12 +166,14 @@ a{color:var(--wc-blue-d50);text-decoration:none}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid var(--wc-border)}
 
 /* ---------- legend ---------- */
-.legend{position:absolute;right:14px;bottom:14px;background:rgba(255,255,255,.95);border-radius:999px;box-shadow:var(--shadow-subtle);padding:8px 16px;display:flex;gap:14px;font-size:12.5px;font-family:var(--font-display);z-index:17;align-items:center}
+.legend{position:absolute;left:14px;bottom:14px;background:rgba(255,255,255,.95);border-radius:999px;box-shadow:var(--shadow-subtle);padding:8px 16px;display:flex;gap:14px;font-size:12.5px;font-family:var(--font-display);z-index:17;align-items:center}
 .legend .li{display:flex;align-items:center;gap:6px}
 
 /* ---------- pins ---------- */
-.pin{position:absolute;width:14px;height:14px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);transform:translate(-50%,-50%);cursor:pointer;z-index:10}
-.pin.sel{width:22px;height:22px;border-width:3px;z-index:11}
+.pin{position:absolute;width:26px;height:26px;border-radius:50% 50% 50% 0;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);transform:translate(-50%,-100%) rotate(-45deg);transform-origin:center;cursor:pointer;z-index:10}
+.pin i{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;transform:rotate(45deg);color:#fff;font-style:normal;font-size:12px;font-family:var(--font-display);font-weight:700}
+.pin.sel{width:34px;height:34px;z-index:11}
+.pin.sel i{font-size:15px}
 .pin.D{background:var(--wc-blue)}.pin.lead{background:var(--wc-turq)}.pin.B,.pin.A{background:var(--wc-green-d25)}
 .pin.x{background:#9ca3af}.pin.chain{background:var(--wc-dark)}
 
@@ -257,6 +259,8 @@ a{color:var(--wc-blue-d50);text-decoration:none}
       <div class="rows" id="rows"></div>
       <div class="panel-f">
         <button class="btn primary" id="bulkbtn" onclick="bulkFindOwners()">Find owners</button>
+        <button class="btn" id="bulkbtn2" onclick="bulkFindContacts()">Find contacts</button>
+        <button class="btn" onclick="openSources()">Sources</button>
         <span class="note" id="p-note"></span>
       </div>
     </div>
@@ -289,6 +293,49 @@ a{color:var(--wc-blue-d50);text-decoration:none}
       <button class="btn" onclick="closeIB()">Cancel</button>
       <button class="btn primary" onclick="confirmIB()">Create site</button>
     </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="svmodal">
+  <div class="modal" style="width:680px">
+    <h3 id="sv-title">Door check</h3>
+    <div style="padding:6px 24px 0;font-size:12.5px;color:var(--wc-text-2)">Street View is a visual check. Tag what you see; the tag becomes the record.</div>
+    <div style="padding:12px 24px"><div id="sv-img" style="width:100%;height:340px;background:var(--wc-bg);border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:var(--wc-text-3)"></div></div>
+    <div class="foot">
+      <button class="btn" onclick="closeSV()">Cancel</button>
+      <button class="btn" onclick="tagDoor('Automatic door visible')">Automatic door</button>
+      <button class="btn" onclick="tagDoor('Manual door visible')">Manual door</button>
+      <button class="btn" onclick="tagDoor('No door visible from the street')">No door visible</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="clmodal">
+  <div class="modal" style="width:640px">
+    <h3>Contact list</h3>
+    <div style="padding:4px 24px 0;font-size:12.5px;color:var(--wc-text-2)" id="cl-sub"></div>
+    <div id="cl-rows" style="padding:10px 24px;max-height:420px;overflow:auto"></div>
+    <div class="foot"><button class="btn" onclick="closeCL()">Close</button></div>
+  </div>
+</div>
+
+<div class="modal-bg" id="pmodal">
+  <div class="modal" style="width:520px">
+    <h3 id="pm-name">Contact</h3>
+    <div id="pm-body" style="padding:8px 24px"></div>
+    <div class="foot">
+      <button class="btn" onclick="closePerson()">Close</button>
+      <button class="btn primary" id="pm-enrich">Pull more from sources · 1 cr</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="srcmodal">
+  <div class="modal" style="width:640px">
+    <h3>Sources · United Kingdom</h3>
+    <div style="padding:4px 24px 0;font-size:12.5px;color:var(--wc-text-2)">Every name in DOORS carries the source that produced it. Wired sources run today; candidates are in review.</div>
+    <div id="src-rows" style="padding:10px 24px;max-height:420px;overflow:auto"></div>
+    <div class="foot"><button class="btn" onclick="closeSources()">Close</button></div>
   </div>
 </div>
 
