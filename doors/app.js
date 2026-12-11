@@ -381,7 +381,7 @@ function openCard(id,silent){
     if(l&&l.atlas_site_id){
       foot=`<span class="fnote">In Installed base · <a href="#" onclick="openIBList();return false" style="color:var(--wc-blue-d50);font-weight:600">${l.atlas_site_id} ›</a></span>`;
     } else {
-      const ib=(doorGood&&l&&l.occupant_name ? `<span class="fnote"></span><button class="btn primary" onclick="openIB('${b.id}')">Move to Installed base</button>` : '<span class="fnote"></span>');
+      const ib=(doorGood&&l&&l.occupant_name ? `<span class="fnote"></span><button class="btn primary" onclick="openIB('${b.id}')">Save lead for activation</button>` : '<span class="fnote"></span>');
       foot=disc+ib;
     }
   }
@@ -559,7 +559,7 @@ function openIBList(){
           <div class="tt">${esc(l.occupant_name||'')} · ${l.atlas_site_id}</div>
           <div class="tt">${DOORLBL[l.door_check]||''}${l.door_subtype?' · '+esc(l.door_subtype):''}</div>
         </div></div>`).join('')
-    : '<div class="empty">Zero sites so far. Move to Installed base files the first one.</div>';
+    : '<div class="empty">Zero sites so far. Save lead for activation files the first one.</div>';
   const btn=document.getElementById('pm-enrich'); btn.style.display='none';
   document.getElementById('pmodal').classList.add('open');
 }
@@ -998,10 +998,11 @@ async function scanView(){
 }
 function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.style.display='block'; clearTimeout(t._h); t._h=setTimeout(()=>t.style.display='none',3500); }
 
-/* ---------- Move to Installed base ---------- */
+/* ---------- Save lead to Activation ---------- */
 let ibFor=null;
 function openIB(bid){
   ibFor=bid; const b=S.buildings.find(x=>x.id===bid), l=leadOf(b), ppl=peopleOf(b);
+  const ih=document.querySelector('#ibmodal h3'); if(ih) ih.textContent='Save lead to Activation';
   document.getElementById('ib-name').value=b.name;
   document.getElementById('ib-co').value=l.occupant_name||l.owner_name||'';
   document.getElementById('ib-addr').value=(b.address||'')+', '+CITY;
@@ -1015,7 +1016,7 @@ async function confirmIB(){
   await sb.from('leads').update({state:'handed_over',atlas_site_id:siteId}).eq('id',l.id);
   const it=await intent('move_to_ib',{lead_id:l.id,site_name:document.getElementById('ib-name').value,company:document.getElementById('ib-co').value,door_view:l.door_view||null,door_image:(l.door_view&&l.door_view.pano)?dvUrl(l.door_view,640,400):svUrl(b,640,400)});
   if(it) sb.functions.invoke('drain',{body:{intent_id:it.id}}).catch(()=>null);
-  closeIB(); toast('Site created in Installed base · '+siteId);
+  closeIB(); toast('Lead saved · site '+siteId+' created');
   await refresh(); openCard(ibFor,true);
 }
 
