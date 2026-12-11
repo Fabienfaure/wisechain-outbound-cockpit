@@ -136,7 +136,10 @@ async function doSignup(){
 sb.auth.getSession().then(({data})=>{ if(data.session){document.getElementById('login').style.display='none'; boot();} });
 
 /* ---------- data ---------- */
-async function boot(){ const _pl=document.querySelector('.panel-h > div'); if(_pl){_pl.style.fontSize='11.5px';_pl.style.letterSpacing='.1em';_pl.style.color='#cdd3dc';_pl.style.marginBottom='4px';} drawBase(); await loadAll(); if(GMAPS_KEY&&!window._gmap){document.getElementById('mapnote').style.display='none'; loadGoogle();} render(); }
+async function boot(){
+  const cb=document.querySelector('.crumbbar');
+  if(cb){ cb.innerHTML=cb.innerHTML.replace('Installed base','<a href="#" onclick="openIBList();return false" style="color:inherit">Installed base</a>'); }
+  const _pl=document.querySelector('.panel-h > div'); if(_pl){_pl.style.fontSize='11.5px';_pl.style.letterSpacing='.1em';_pl.style.color='#cdd3dc';_pl.style.marginBottom='4px';} drawBase(); await loadAll(); if(GMAPS_KEY&&!window._gmap){document.getElementById('mapnote').style.display='none'; loadGoogle();} render(); }
 async function loadAll(){
   const [t,v,b,l,p,w,sc,iq] = await Promise.all([
     sb.from('tenants').select('*').limit(1).single(),
@@ -203,7 +206,7 @@ function render(){ renderWallet(); renderTabs(); renderVerts(); renderScan(); re
 
 function renderWallet(){
   const q=document.getElementById('qchip');
-  if(q){ q.style.display=S.pendingCount?'':'none'; q.innerHTML='Basket <b>'+S.pendingCount+'</b>';
+  if(q){ q.style.display=S.pendingCount?'':'none'; q.innerHTML='In progress <b>'+S.pendingCount+'</b>';
     q.onclick=openBasket; }
   document.getElementById('w-bal').textContent=S.wallet.balance;
   document.getElementById('w-sub').textContent=S.wallet.spent+' used · £'+Number(S.wallet.cost_gbp||0).toFixed(2);
@@ -436,7 +439,7 @@ function openCatPick(bid){
     '<div class="mnote">Category labels in this vertical</div>'+
     opts.map((s,i)=>`<div class="cand ${s===b.subtype?'sel':''}" onclick="saveCat(${i})"><div style="flex:1"><div class="nm">${esc(s)}</div><div class="tt">${esc(vlabel(b.vertical))}</div></div>${s===b.subtype?'<span class="tt">current</span>':''}</div>`).join('')+
     '<div class="cand" onclick="saveCatAsk()"><div style="flex:1"><div class="nm">Other…</div><div class="tt">Type the label</div></div></div>';
-  const btn=document.getElementById('pm-enrich'); btn.textContent='Close'; btn.onclick=closePerson;
+  const btn=document.getElementById('pm-enrich'); btn.style.display='none';
   document.getElementById('pmodal').classList.add('open');
 }
 async function saveCat(i){
@@ -459,7 +462,7 @@ function openOccPick(bid){
   document.getElementById('pm-body').innerHTML=
     '<div class="mnote">AI match: name, address, register entry</div>'+
     cands.map((cd,i)=>`<div class="cand ${cd.name===l.occupant_name?'sel':''}" onclick="pickOcc(${i})"><div style="flex:1"><div class="nm">${esc(cd.name)}</div><div class="tt">${esc(cd.source||'')}</div></div><div class="match"><div class="n">${cd.score!=null?cd.score+'%':''}</div><div class="t">AI match</div></div></div>`).join('');
-  const btn=document.getElementById('pm-enrich'); btn.textContent='Close'; btn.onclick=closePerson;
+  const btn=document.getElementById('pm-enrich'); btn.style.display='none';
   document.getElementById('pmodal').classList.add('open');
 }
 async function pickOcc(i){
@@ -477,7 +480,7 @@ function openSrcInfo(bid){
     kv('Occupant',esc(l.occupant_name||'N/A'))+kv('Found by',esc(l.occupant_source||'unrecorded'))+
     kv('Owner',esc(l.owner_name||'N/A'))+(l.owner_source?kv('Found by',esc(l.owner_source)):'')+
     kv('Contract signer',l.decision_side?({owner:'Owner',occupant:'Occupant',fm:'Facilities company'})[l.decision_side]:'To determine');
-  const btn=document.getElementById('pm-enrich'); btn.textContent='Close'; btn.onclick=closePerson;
+  const btn=document.getElementById('pm-enrich'); btn.style.display='none';
   document.getElementById('pmodal').classList.add('open');
 }
 /* the basket: every check in progress, across the map */
@@ -486,13 +489,32 @@ function openBasket(){
   const items=(S.pendingIntents||[]).map(it=>{
     const bid=it.payload&&it.payload.building_id;
     const b=bid?S.buildings.find(x=>x.id===bid):null;
-    return {k:KL[it.kind]||it.kind,n:b?b.name:(it.payload&&it.payload.query)||vlabel((it.payload&&it.payload.vertical)||'')||'',t:String(it.created_at||'').slice(11,16),bid:bid};
+    const nm=b?b.name:(it.payload&&(it.payload.site_name||it.payload.query))||vlabel((it.payload&&it.payload.vertical)||'')||'';
+    const tt=it.created_at?new Date(it.created_at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'';
+    return {k:KL[it.kind]||it.kind,n:nm,t:tt,bid:bid};
   });
   document.getElementById('pm-name').textContent='In progress · '+items.length;
   document.getElementById('pm-body').innerHTML=items.length
     ? items.map(x=>`<div class="kv" ${x.bid?`style="cursor:pointer" onclick="closePerson();openCard('${x.bid}')"`:''}><div class="l">${x.k}</div><div class="v"><i class="spinb"></i>${esc(x.n)} <span style="color:var(--wc-text-3);font-weight:400">· ${x.t}</span></div></div>`).join('')
     : '<div class="empty">The basket is empty.</div>';
-  const btn=document.getElementById('pm-enrich'); btn.textContent='Close'; btn.onclick=closePerson;
+  const btn=document.getElementById('pm-enrich'); btn.style.display='none';
+  document.getElementById('pmodal').classList.add('open');
+}
+/* the installed base: every handed-over site, with its tagged frame; a row reopens the building */
+function openIBList(){
+  const rows=[];
+  S.buildings.forEach(b=>{ const l=leadOf(b); if(l&&l.atlas_site_id) rows.push([b,l]); });
+  document.getElementById('pm-name').textContent='Installed base · '+rows.length+' sites';
+  document.getElementById('pm-body').innerHTML=rows.length
+    ? rows.map(([b,l])=>`<div class="cand" onclick="closePerson();openCard('${b.id}')">
+        <img src="${svUrl(b,96,64)}" style="width:96px;height:64px;object-fit:cover;border-radius:4px;flex:none">
+        <div style="flex:1;min-width:0">
+          <div class="nm">${esc(b.name)}</div>
+          <div class="tt">${esc(l.occupant_name||'')} · ${l.atlas_site_id}</div>
+          <div class="tt">${DOORLBL[l.door_check]||''}${l.door_subtype?' · '+esc(l.door_subtype):''}</div>
+        </div></div>`).join('')
+    : '<div class="empty">Zero sites so far. Move to Installed base files the first one.</div>';
+  const btn=document.getElementById('pm-enrich'); btn.style.display='none';
   document.getElementById('pmodal').classList.add('open');
 }
 async function reopenB(bid){
@@ -824,6 +846,7 @@ function openPerson(pid){
     <div class="kv"><div class="l">Source</div><div class="v">${esc(p.source||'')}</div></div>
     <div class="kv"><div class="l">Contact list</div><div class="v">${p.in_contact_list?'In the list':'Off the list'}</div></div>`;
   const btn=document.getElementById('pm-enrich');
+  btn.style.display='';
   btn.textContent='Pull more from sources · 3 cr';
   btn.onclick=async()=>{ await queueAct('find_contacts', b.id); toast('Source pull running…'); closePerson(); };
   document.getElementById('pmodal').classList.add('open');
@@ -843,6 +866,7 @@ function openProof(pid){
     kv('Building',esc(b.name))+
     (isSample?'<div class="callout">Sample data from the first build.</div>':'');
   const btn=document.getElementById('pm-enrich');
+  btn.style.display='';
   btn.textContent='Re-verify this email · 1 cr';
   btn.onclick=async()=>{ await queueAct('check_email', b.id); toast('Verification running…'); closePerson(); };
   document.getElementById('pmodal').classList.add('open');
@@ -940,7 +964,8 @@ async function confirmIB(){
   const b=S.buildings.find(x=>x.id===ibFor), l=leadOf(b);
   const siteId='SITE-'+b.id.slice(0,8).toUpperCase();
   await sb.from('leads').update({state:'handed_over',atlas_site_id:siteId}).eq('id',l.id);
-  await intent('move_to_ib',{lead_id:l.id,site_name:document.getElementById('ib-name').value,company:document.getElementById('ib-co').value,door_view:l.door_view||null,door_image:(l.door_view&&l.door_view.pano)?dvUrl(l.door_view,640,400):svUrl(b,640,400)});
+  const it=await intent('move_to_ib',{lead_id:l.id,site_name:document.getElementById('ib-name').value,company:document.getElementById('ib-co').value,door_view:l.door_view||null,door_image:(l.door_view&&l.door_view.pano)?dvUrl(l.door_view,640,400):svUrl(b,640,400)});
+  if(it) sb.functions.invoke('drain',{body:{intent_id:it.id}}).catch(()=>null);
   closeIB(); toast('Site created in Installed base · '+siteId);
   await refresh(); openCard(ibFor,true);
 }
