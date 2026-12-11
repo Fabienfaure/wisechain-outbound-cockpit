@@ -148,7 +148,7 @@ async function loadAll(){
     sb.from('scans').select('*').order('created_at',{ascending:false}).limit(1),
     sb.from('intents').select('*').in('status',['pending','running'])
   ]);
-  S.intentsByLead={}; S.pendingCount=(iq.data||[]).length;
+  S.intentsByLead={}; S.pendingIntents=iq.data||[]; S.pendingCount=(iq.data||[]).length;
   (iq.data||[]).forEach(x=>{const lid=x.payload&&x.payload.lead_id; if(lid)(S.intentsByLead[lid]=S.intentsByLead[lid]||[]).push(x);});
   S.tenant=t.data; S.verts=v.data||[]; S.buildings=b.data||[];
   if(S.tenant&&S.tenant.gmaps_browser_key) GMAPS_KEY=S.tenant.gmaps_browser_key;
@@ -168,6 +168,7 @@ async function intent(kind, payload){
 }
 
 /* ---------- derived ---------- */
+function inCountry(b){ return !b.country || b.country===CITIES[CITY].country; }
 function leadOf(b){ return S.leads[b.id]; }
 function peopleOf(b){ const l=leadOf(b); return l?(S.people[l.id]||[]):[]; }
 function statusOf(b){
@@ -184,6 +185,7 @@ function chainGroups(list){
   return Object.fromEntries(Object.entries(g).filter(([k,v])=>v.length>1));
 }
 function inScope(b){
+  if(!inCountry(b)) return false;
   if(b.vertical!==S.vert && S.vert!=='all') return false;
   if(S.subtype){ if(S.subtype==='__none'){ if(b.subtype) return false; } else if(b.subtype!==S.subtype) return false; }
   if(S.q && !(b.name+' '+(b.address||'')+' '+(b.parent_group||'')).toLowerCase().includes(S.q.toLowerCase())) return false;
@@ -202,7 +204,7 @@ function render(){ renderWallet(); renderTabs(); renderVerts(); renderScan(); re
 function renderWallet(){
   const q=document.getElementById('qchip');
   if(q){ q.style.display=S.pendingCount?'':'none'; q.innerHTML='Basket <b>'+S.pendingCount+'</b>';
-    q.onclick=()=>toast(S.pendingCount+' actions in flight. The machine works through the basket in the background.'); }
+    q.onclick=openBasket; }
   document.getElementById('w-bal').textContent=S.wallet.balance;
   document.getElementById('w-sub').textContent=S.wallet.spent+' used · £'+Number(S.wallet.cost_gbp||0).toFixed(2);
   document.querySelector('.wallet').title='Auto top-up below '+(S.tenant?S.tenant.credit_floor:50)+' credits';
@@ -216,10 +218,10 @@ function renderTabs(){
     `<button class="tab ${S.tab===k?'active':''}" onclick="S.tab='${k}';render()">${l} <b>${counts[k]}</b></button>`).join('');
 }
 function renderVerts(){
-  const byV={}; S.buildings.forEach(b=>byV[b.vertical]=(byV[b.vertical]||0)+1);
+  const byV={}; S.buildings.filter(inCountry).forEach(b=>byV[b.vertical]=(byV[b.vertical]||0)+1);
   if(!S.showVerts){
     /* collapsed: the kept category leads the row, its subcategories follow, one chip reopens the full list */
-    const base=S.buildings.filter(x=>x.vertical===S.vert&&!x.excluded_reason);
+    const base=S.buildings.filter(x=>inCountry(x)&&x.vertical===S.vert&&!x.excluded_reason);
     const stc={}; base.forEach(x=>{ if(x.subtype) stc[x.subtype]=(stc[x.subtype]||0)+1; });
     window._subsTop=Object.keys(stc).sort((a2,b2)=>stc[b2]-stc[a2]);
     const none=base.filter(x=>!x.subtype).length;
@@ -242,7 +244,7 @@ function renderScan(){
   btn.innerHTML=`Scan view · ${esc(vlabel(S.vert))} · <b>${CR.scan} credits</b>`;
   btn.disabled=false;
   document.getElementById('lastscan').textContent=S.lastScan?
-    ('Last scan · '+vlabel(S.lastScan.vertical)+' · '+new Date(S.lastScan.created_at).toLocaleDateString('en-GB',{day:'numeric',month:'short'})):'The first scan starts the map.';
+    ('Last scan · '+vlabel(S.lastScan.vertical)+' · '+new Date(S.lastScan.created_at).toLocaleDateString('en-GB',{day:'numeric',month:'short'})):'Zero scans so far.';
   document.getElementById('areachip').firstChild.textContent=S.area+' ';
 }
 function vlabel(slug){ const v=S.verts.find(x=>x.slug===slug); return v?v.label:slug; }
@@ -282,7 +284,7 @@ function renderPanel(){
     }
     rows+=rowHTML(b,false);
   }
-  document.getElementById('rows').innerHTML=rows||'<div class="row"><div class="meta">The scan has found no buildings in this slice yet.</div></div>';
+  document.getElementById('rows').innerHTML=rows||'<div class="row"><div class="meta">No buildings in this view.</div></div>';
 
   const unowned=list.filter(b=>{const l=leadOf(b);return !b.excluded_reason&&(!l||(!l.owner_name));});
   const bb=document.getElementById('bulkbtn');
@@ -418,20 +420,20 @@ function checkTable(b,l,ppl){
   } else if(l&&l.occupant_name){
     rows.push(row('cur','Contact',`Run · ${CR.find_contacts} cr ›`,`<div class="v">Find contacts</div>`,`act('find_contacts','${b.id}')`));
   } else {
-    rows.push(row('later','Contact',`${CR.find_contacts} cr`,`<div class="v">Find contacts</div>`,`toast('A named occupier unlocks the contact search.')`));
+    rows.push(row('later','Contact',`${CR.find_contacts} cr`,`<div class="v">Find contacts</div>`,`toast('Needs a named occupier first.')`));
   }
   return `<div class="checks">${rows.join('')}</div>`;
 }
 /* category correction: the pill opens this picker */
 function openCatPick(bid){
   const b=S.buildings.find(x=>x.id===bid); if(!b) return;
-  const subs={}; S.buildings.forEach(x=>{ if(x.vertical===b.vertical&&x.subtype) subs[x.subtype]=(subs[x.subtype]||0)+1; });
+  const subs={}; S.buildings.forEach(x=>{ if(inCountry(x)&&x.vertical===b.vertical&&x.subtype) subs[x.subtype]=(subs[x.subtype]||0)+1; });
   const opts=Object.keys(subs).sort((a2,b2)=>subs[b2]-subs[a2]).slice(0,8);
   if(b.subtype&&opts.indexOf(b.subtype)<0) opts.unshift(b.subtype);
   window._catFor=bid; window._catOpts=opts;
   document.getElementById('pm-name').textContent='Correct the category · '+b.name;
   document.getElementById('pm-body').innerHTML=
-    '<div class="mnote">Pick the label that fits what this site is. The AI pass scores new sites in the background.</div>'+
+    '<div class="mnote">Category labels in this vertical</div>'+
     opts.map((s,i)=>`<div class="cand ${s===b.subtype?'sel':''}" onclick="saveCat(${i})"><div style="flex:1"><div class="nm">${esc(s)}</div><div class="tt">${esc(vlabel(b.vertical))}</div></div>${s===b.subtype?'<span class="tt">current</span>':''}</div>`).join('')+
     '<div class="cand" onclick="saveCatAsk()"><div style="flex:1"><div class="nm">Other…</div><div class="tt">Type the label</div></div></div>';
   const btn=document.getElementById('pm-enrich'); btn.textContent='Close'; btn.onclick=closePerson;
@@ -455,7 +457,7 @@ function openOccPick(bid){
   window._occFor=bid;
   document.getElementById('pm-name').textContent='Pick the occupant · '+b.name;
   document.getElementById('pm-body').innerHTML=
-    '<div class="mnote">Sources returned different companies. AI match weighs name, address and register entry.</div>'+
+    '<div class="mnote">AI match: name, address, register entry</div>'+
     cands.map((cd,i)=>`<div class="cand ${cd.name===l.occupant_name?'sel':''}" onclick="pickOcc(${i})"><div style="flex:1"><div class="nm">${esc(cd.name)}</div><div class="tt">${esc(cd.source||'')}</div></div><div class="match"><div class="n">${cd.score!=null?cd.score+'%':''}</div><div class="t">AI match</div></div></div>`).join('');
   const btn=document.getElementById('pm-enrich'); btn.textContent='Close'; btn.onclick=closePerson;
   document.getElementById('pmodal').classList.add('open');
@@ -478,9 +480,24 @@ function openSrcInfo(bid){
   const btn=document.getElementById('pm-enrich'); btn.textContent='Close'; btn.onclick=closePerson;
   document.getElementById('pmodal').classList.add('open');
 }
+/* the basket: every check in progress, across the map */
+function openBasket(){
+  const KL={resolve_owner:'Occupier & owner',find_contacts:'Contact search',check_email:'Email check',door_check:'Door check',scan:'Map scan',import:'Import',rebase:'Rebase',move_to_ib:'Installed base'};
+  const items=(S.pendingIntents||[]).map(it=>{
+    const bid=it.payload&&it.payload.building_id;
+    const b=bid?S.buildings.find(x=>x.id===bid):null;
+    return {k:KL[it.kind]||it.kind,n:b?b.name:(it.payload&&it.payload.query)||vlabel((it.payload&&it.payload.vertical)||'')||'',t:String(it.created_at||'').slice(11,16),bid:bid};
+  });
+  document.getElementById('pm-name').textContent='In progress · '+items.length;
+  document.getElementById('pm-body').innerHTML=items.length
+    ? items.map(x=>`<div class="kv" ${x.bid?`style="cursor:pointer" onclick="closePerson();openCard('${x.bid}')"`:''}><div class="l">${x.k}</div><div class="v"><i class="spinb"></i>${esc(x.n)} <span style="color:var(--wc-text-3);font-weight:400">· ${x.t}</span></div></div>`).join('')
+    : '<div class="empty">The basket is empty.</div>';
+  const btn=document.getElementById('pm-enrich'); btn.textContent='Close'; btn.onclick=closePerson;
+  document.getElementById('pmodal').classList.add('open');
+}
 async function reopenB(bid){
   await sb.from('buildings').update({excluded_reason:null}).eq('id',bid);
-  toast('Reopened. The building is live again.');
+  toast('Reopened.');
   await refresh(); openCard(bid,true);
 }
 async function discardB(bid){
@@ -488,10 +505,10 @@ async function discardB(bid){
   /* a fresh import with zero work on it leaves the database; a worked building keeps its trail under Excluded */
   if(b&&b.vertical==='imported'&&!leadOf(b)){
     const d=await sb.from('buildings').delete().eq('id',bid);
-    if(!d.error){ toast('Removed. The mistaken add leaves the map.'); closeSV(); closeCard(); await refresh(); return; }
+    if(!d.error){ toast('Removed.'); closeSV(); closeCard(); await refresh(); return; }
   }
   await sb.from('buildings').update({excluded_reason:'out_of_scope'}).eq('id',bid);
-  toast('Building discarded. It sits under Excluded with its spend.');
+  toast('Moved to Excluded.');
   closeCard(); await refresh();
 }
 function maskEmail(e){ const [u,d]=e.split('@'); return (u[0]||'')+'•••••@'+d; }
@@ -528,11 +545,11 @@ async function toggleCL(pid,val){ await sb.from('people').update({in_contact_lis
 async function createLead(bid){
   const {error}=await sb.from('leads').insert({tenant_id:S.tenant.id, building_id:bid});
   if(error){toast(error.message);return}
-  toast('Marked as of interest. Owner, contacts and door check build it into a lead.'); await refresh(); openCard(bid,true);
+  toast('Marked as of interest.'); await refresh(); openCard(bid,true);
 }
 async function act(kind,bid){
   const it=await queueAct(kind,bid);
-  toast({resolve_owner:'Resolving now · the occupant lands in seconds, the owner research runs on.',
+  toast({resolve_owner:'Identifying occupier & owner…',
          find_contacts:'Contact search running…'}[kind]||'Running…');
   await refresh(); openCard(bid,true);
   if(it){
@@ -543,13 +560,13 @@ async function act(kind,bid){
 async function bulkFindOwners(){
   const list=tabFiltered(scoped()).filter(b=>{const l=leadOf(b);return !b.excluded_reason&&(!l||!l.owner_name);});
   for(const b of list){ await queueAct('resolve_owner', b.id); }
-  toast('Owner research running for '+list.length+' buildings in the background.');
+  toast('Occupier & owner · '+list.length+' buildings running…');
   await refresh();
 }
 async function bulkFindContacts(){
   const list=tabFiltered(scoped()).filter(b=>{const l2=leadOf(b);return !b.excluded_reason&&l2&&l2.occupant_name&&peopleOf(b).length===0;});
   for(const b of list){ await queueAct('find_contacts', b.id); }
-  toast('Contact searches running for '+list.length+' buildings in the background.');
+  toast('Contact search · '+list.length+' buildings running…');
   await refresh();
 }
 async function queueAct(kind,bid){
@@ -632,7 +649,7 @@ function probeInside(box,target,outPano,outHeading){
       const vi=document.getElementById('sv-vinn'); if(vi)vi.style.opacity='1';
       if(window._svWant==='inn') flipSV();
     } else if(window._svWant==='inn'){
-      toast('Zero interior spheres for this building. The street view stays.');
+      toast('Interior view unavailable here.');
     }
   });
 }
@@ -643,7 +660,7 @@ function segSV(mode){
 }
 function svView(mode){
   const a=window._svAlt;
-  if(mode==='inn'&&!a){ toast('Zero interior spheres for this building.'); return; }
+  if(mode==='inn'&&!a){ toast('Interior view unavailable here.'); return; }
   if(a&&a.cur!==mode) flipSV(); else segSV(mode);
 }
 function flipSV(){
@@ -694,9 +711,9 @@ async function addSpotted(nmEnc,adEnc,pid,btn){
   if(nb){
     openCard(nb.id,true);
     openSV(nb.id);
-    toast(name+' is on the map · 1 cr · the door check moved in front of it. Remove on its card reverts a mistake.');
+    toast(name+' added · 1 credit');
   } else {
-    toast(r&&r.data&&r.data.ok?name+' is on the map under Imported · 1 cr.':name+': the resolver found zero matches.');
+    toast(r&&r.data&&r.data.ok?name+' added · 1 credit':name+': zero matches');
     if(btn){btn.textContent='Added ✓';}
   }
 }
@@ -721,15 +738,14 @@ async function tagDoor(tag){
     if(u.error){ toast('Door check failed: '+u.error.message); return; }
     await sb.from('intents').update({status:'done',result:tag,processed_by:'app',processed_at:new Date().toISOString()}).eq('kind','door_check').eq('status','pending').eq('payload->>lead_id',l.id);
     await spend('door_check',CR.door_check,'lead',l.id,tag);
-    document.querySelectorAll('#sv-foot .tagbtn').forEach(x=>x.classList.toggle('on',x.dataset.tag===tag));
     if(tag==='Manual door visible'){
       await sb.from('buildings').update({excluded_reason:'out_of_scope'}).eq('id',bid);
-      toast('Closed. The building leaves the live list.');
+      toast('Closed · moved to Excluded.');
     } else {
       if(b.excluded_reason==='out_of_scope') await sb.from('buildings').update({excluded_reason:null}).eq('id',bid);
-      toast(tag==='Automatic door visible'?'Automatic door confirmed. A service lead: chase the people inside.'
-        :MODERNISE(tag)?'Old frame confirmed. A modernisation lead: call and pitch the new installation.'
-        :'Door type open. The category keeps it live; confirm by call.');
+      toast(tag==='Automatic door visible'?'Automatic door · service lead'
+        :MODERNISE(tag)?'Frame door · modernisation lead'
+        :'Saved · confirm by call');
     }
     setTimeout(async()=>{ closeSV(); await refresh(); openCard(bid,true); }, 900);
   }catch(e){ toast('Door check failed: '+e.message); }
@@ -743,7 +759,7 @@ function clRows(){
 }
 function openCL(){
   const rows=clRows();
-  document.getElementById('cl-sub').textContent=rows.length+' contacts picked for outreach. Enrich and verify from here; a name opens the full card.';
+  document.getElementById('cl-sub').textContent=rows.length+' contacts selected for outreach';
   document.getElementById('cl-rows').innerHTML=rows.length?rows.map(([p,b])=>`
     <div class="prow"><div>
       <div class="pn" style="cursor:pointer;color:var(--wc-blue-d50)" onclick="openPerson('${p.id}')">${esc(p.full_name)}</div>
@@ -760,13 +776,13 @@ function openCL(){
   vb.innerHTML='Verify all emails · '+n+' <b>'+n+' cr</b>'; vb.disabled=n===0;
   document.getElementById('clmodal').classList.add('open');
 }
-async function verifyOneCL(bid){ await queueAct('check_email',bid); toast('Verification running in the background.'); openCL(); }
-async function enrichOneCL(bid){ await queueAct('find_contacts',bid); toast('Enrichment running in the background.'); openCL(); }
+async function verifyOneCL(bid){ await queueAct('check_email',bid); toast('Verification running…'); openCL(); }
+async function enrichOneCL(bid){ await queueAct('find_contacts',bid); toast('Enrichment running…'); openCL(); }
 async function verifyAllCL(){
   const rows=clRows().filter(([p])=>p.email&&p.email_status!=='valid');
   const seen=new Set();
   for(const [p,b] of rows){ if(seen.has(b.id)) continue; seen.add(b.id); await queueAct('check_email',b.id); }
-  toast('Verification running for '+rows.length+' emails in the background.');
+  toast('Verifying '+rows.length+' emails…');
   await loadAll(); openCL();
 }
 function closeCL(){ document.getElementById('clmodal').classList.remove('open'); }
@@ -784,7 +800,7 @@ function openPerson(pid){
     <div class="kv"><div class="l">Contact list</div><div class="v">${p.in_contact_list?'In the list':'Off the list'}</div></div>`;
   const btn=document.getElementById('pm-enrich');
   btn.textContent='Pull more from sources · 3 cr';
-  btn.onclick=async()=>{ await queueAct('find_contacts', b.id); toast('Source pull running for '+p.full_name.split(' ')[0]+"'s company in the background."); closePerson(); };
+  btn.onclick=async()=>{ await queueAct('find_contacts', b.id); toast('Source pull running…'); closePerson(); };
   document.getElementById('pmodal').classList.add('open');
 }
 function closePerson(){ document.getElementById('pmodal').classList.remove('open'); }
@@ -797,13 +813,13 @@ function openProof(pid){
   document.getElementById('pm-body').innerHTML=
     kv('Verdict','<span class="estat '+p.email_status+'">'+estLabel(p.email_status)+'</span>')+
     kv('Found by',esc(p.source||'unrecorded')+(p.source_ref?' · '+(/^https?:/.test(p.source_ref)?'<a href="'+esc(p.source_ref)+'" target="_blank" rel="noopener">'+esc(p.source_ref.replace(/^https?:\/\//,'').slice(0,46))+'</a>':esc(p.source_ref)):''))+
-    kv('Email check',p.verifier?esc(p.verifier)+' · '+String(p.verified_at||'').slice(0,10):'The check trail for this row is empty. Re-verify to stamp it.')+
+    kv('Email check',p.verifier?esc(p.verifier)+' · '+String(p.verified_at||'').slice(0,10):'Unchecked')+
     kv('Added',String(p.created_at||'').slice(0,10))+
     kv('Building',esc(b.name))+
-    (isSample?'<div class="callout">Sample row from the first build. The name and email are placeholders; replace it with a real reveal via Find contacts.</div>':'');
+    (isSample?'<div class="callout">Sample data from the first build.</div>':'');
   const btn=document.getElementById('pm-enrich');
   btn.textContent='Re-verify this email · 1 cr';
-  btn.onclick=async()=>{ await queueAct('check_email', b.id); toast('Re-verification running. The verifier and date get stamped on this row.'); closePerson(); };
+  btn.onclick=async()=>{ await queueAct('check_email', b.id); toast('Verification running…'); closePerson(); };
   document.getElementById('pmodal').classList.add('open');
 }
 
@@ -832,8 +848,8 @@ async function runImport(){
   }
   btn.disabled=false; btn.textContent='Find these addresses';
   closeImport();
-  if(ib){ if(ibEl)ibEl.checked=false; toast('Installed base loaded · '+ok+' sites under contract, excluded in the background'+(miss?' · '+miss+' without a match':'')+'. The map shows the accessible installed base.'); }
-  else toast('Import done · '+ok+' on the map'+(miss?' · '+miss+' without a match':''));
+  if(ib){ if(ibEl)ibEl.checked=false; toast('Installed base loaded · '+ok+' under contract · excluded'+(miss?' · '+miss+' without a match':'')); }
+  else toast('Import done · '+ok+' added'+(miss?' · '+miss+' without a match':''));
   if(vert!=='all'&&!ib) S.vert=vert;
   await refresh();
 }
@@ -877,8 +893,8 @@ async function scanView(){
   toast('Scanning this view · 8 tiles…');
   if(it){
     const r=await sb.functions.invoke('drain',{body:{intent_id:it.id}}).catch(e=>({error:e}));
-    if(r&&r.data&&r.data.ok) toast('Scan done · '+(r.data.found||0)+' buildings harvested.');
-    else toast('Scan queued. Live harvest starts once the Google Maps key is in.');
+    if(r&&r.data&&r.data.ok) toast('Scan done · '+(r.data.found||0)+' buildings');
+    else toast('Scan queued.');
   }
   await refresh();
 }
