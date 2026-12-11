@@ -61,11 +61,12 @@ const esc = s => (s||'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt
 /* spinner: visible work the moment a step starts */
 document.head.insertAdjacentHTML('beforeend','<style>'+
 '.checks{flex:1;border:1px solid var(--wc-border);border-radius:6px;overflow:hidden;min-width:0}'+
-'.step{display:flex;align-items:center;gap:10px;padding:9px 12px;border-top:1px solid var(--wc-border-soft);position:relative}'+
+'.step{display:block;padding:7px 12px 9px 14px;border-top:1px solid var(--wc-border-soft);position:relative}'+
+'.shead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:1px}'+
 '.step:first-child{border-top:0}'+
 '.step::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--wc-border)}'+
-'.step .lbl{font-family:var(--font-display),"IBM Plex Sans",sans-serif;font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--wc-text-2);width:72px;flex:none}'+
-'.step .val{flex:1;min-width:0}'+
+'.step .lbl{font-family:var(--font-display),"IBM Plex Sans",sans-serif;font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--wc-text-2)}'+
+'.step .val{min-width:0}'+
 '.step .val .v{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
 '.step .val .s{font-size:10.5px;color:var(--wc-text-2);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
 '.step .val .s:hover{color:var(--wc-blue-d50)}'+
@@ -321,10 +322,11 @@ function openCard(id,silent){
     foot=`<span class="fnote">${exl[b.excluded_reason]||'Excluded'}</span><button class="btn" onclick="reopenB('${b.id}')">Reopen</button>`;
   } else {
     const doorGood=!!(l&&(l.door_check==='Automatic door visible'||MODERNISE(l.door_check)));
+    const disc=`<button class="btn" style="border-color:transparent;color:var(--wc-red)" onclick="discardB('${b.id}')">${b.vertical==='imported'&&!l?'Remove':'Discard'}</button>`;
     const ib=(l&&l.atlas_site_id)
       ? `<span class="fnote">In Installed base · ${l.atlas_site_id}</span>`
       : (doorGood&&l&&l.occupant_name ? `<span class="fnote"></span><button class="btn primary" onclick="openIB('${b.id}')">Move to Installed base</button>` : '<span class="fnote"></span>');
-    foot=ib+`<button class="btn" style="border-color:transparent;color:var(--wc-red)" onclick="discardB('${b.id}')">${b.vertical==='imported'&&!l?'Remove':'Discard'}</button>`;
+    foot=disc+ib;
   }
   c.innerHTML=`
     <button class="close" onclick="closeCard()">×</button>
@@ -369,42 +371,43 @@ function leadType(l){
   return {lbl:'Service · confirm by call',cls:''};
 }
 function fmtD(x){ return x?new Date(x).toLocaleDateString('en-GB',{day:'numeric',month:'short'}):''; }
-/* the check table: each row is the check, the click and the result; the left bar carries the progress */
+/* the check table: each row carries its header top left, then the result and its source */
 function checkTable(b,l,ppl){
   const pend=(l&&S.intentsByLead[l.id])?S.intentsByLead[l.id].map(i=>i.kind):[];
   const d=l&&l.door_check;
+  const row=(cls,hdr,go,body,click)=>`<div class="step ${cls}"${click?` onclick="${click}" style="cursor:pointer"`:''}><div class="shead"><span class="lbl">${hdr}</span>${go?`<span class="go">${go}</span>`:''}</div><div class="val">${body}</div></div>`;
   const rows=[];
   if(d){
     const cls=d==='Manual door visible'?'out':(MODERNISE(d)?'mod':'done');
-    rows.push(`<div class="step ${cls}" onclick="openSV('${b.id}')" style="cursor:pointer"><span class="lbl">Door</span><div class="val"><div class="v">${DOORLBL[d]||esc(d)}${l.door_subtype?' · '+esc(l.door_subtype):''}</div><div class="s">Street View · ${fmtD(l.door_check_at)}</div></div></div>`);
+    rows.push(row(cls,'Door presence','',`<div class="v">${DOORLBL[d]||esc(d)}${l.door_subtype?' · '+esc(l.door_subtype):''}</div><div class="s">Street View · ${fmtD(l.door_check_at)}</div>`,`openSV('${b.id}')`));
   } else {
-    rows.push(`<div class="step cur" onclick="openSV('${b.id}')"><span class="lbl">Door</span><div class="val"><div class="v">Check the door</div></div><span class="go">Run · ${CR.door_check} cr ›</span></div>`);
+    rows.push(row('cur','Door presence',`Run · ${CR.door_check} cr ›`,`<div class="v">Check the door</div>`,`openSV('${b.id}')`));
   }
   const cands=(l&&l.occupant_candidates)||[];
   if(pend.indexOf('resolve_owner')>=0){
-    rows.push(`<div class="step run"><span class="lbl">Occ · Owner</span><div class="val"><div class="v"><i class="spinb"></i>Identifying…</div></div></div>`);
+    rows.push(row('run','Occupier · Owner','',`<div class="v"><i class="spinb"></i>Identifying…</div>`));
   } else if(l&&l.occupant_name){
-    const extra=(l.owner_name?' · owner '+esc(l.owner_name):'')+(l.decision_side?' · signs: '+({owner:'owner',occupant:'occupant',fm:'facilities'})[l.decision_side]:'');
+    const extra=(l.owner_name?' · owner '+esc(l.owner_name):'')+(l.decision_side?' · signs: '+({owner:'owner',occupant:'occupier',fm:'facilities'})[l.decision_side]:'');
     const hits=cands.length>1?`<div class="s" style="color:var(--wc-yellow-d25)" onclick="openOccPick('${b.id}');event.stopPropagation()">${cands.length} hits · review the pick ›</div>`:'';
-    rows.push(`<div class="step done"><span class="lbl">Occ · Owner</span><div class="val"><div class="v">${esc(l.occupant_name)}</div><div class="s" onclick="openSrcInfo('${b.id}')">${esc((l.occupant_source||'').split(' · ')[0]||'')}${extra}</div>${hits}</div></div>`);
+    rows.push(row('done','Occupier · Owner','',`<div class="v">${esc(l.occupant_name)}</div><div class="s" onclick="openSrcInfo('${b.id}')">${esc((l.occupant_source||'').split(' · ')[0]||'')}${extra}</div>${hits}`));
   } else if(!d){
-    rows.push(`<div class="step later"><span class="lbl">Occ · Owner</span><div class="val"><div class="v">Identify occupant &amp; owner</div></div><span class="go">${CR.resolve_owner} cr</span></div>`);
+    rows.push(row('later','Occupier · Owner',`${CR.resolve_owner} cr`,`<div class="v">Identify occupier &amp; owner</div>`));
   } else if(d==='Manual door visible'){
-    rows.push(`<div class="step later"><span class="lbl">Occ · Owner</span><div class="val"><div class="v">—</div></div></div>`);
+    rows.push(row('later','Occupier · Owner','',`<div class="v">—</div>`));
   } else {
-    rows.push(`<div class="step cur" onclick="act('resolve_owner','${b.id}')"><span class="lbl">Occ · Owner</span><div class="val"><div class="v">Identify occupant &amp; owner</div></div><span class="go">Run · ${CR.resolve_owner} cr ›</span></div>`);
+    rows.push(row('cur','Occupier · Owner',`Run · ${CR.resolve_owner} cr ›`,`<div class="v">Identify occupier &amp; owner</div>`,`act('resolve_owner','${b.id}')`));
   }
   if(pend.indexOf('find_contacts')>=0){
-    rows.push(`<div class="step run"><span class="lbl">Contact</span><div class="val"><div class="v"><i class="spinb"></i>Searching…</div></div></div>`);
+    rows.push(row('run','Contact','',`<div class="v"><i class="spinb"></i>Searching…</div>`));
   } else if(ppl.length){
     const p=ppl[0];
-    rows.push(`<div class="step done"><span class="lbl">Contact</span><div class="val"><div class="v">${esc(p.full_name)}${p.email?`<span class="estat ${p.email_status}" style="margin-left:6px" onclick="openProof('${p.id}');event.stopPropagation()">${estLabel(p.email_status)}</span>`:''}</div><div class="s" onclick="openProof('${p.id}')">${esc(p.source||'')} · ${fmtD(p.created_at)}${ppl.length>1?' · '+ppl.length+' people below':''}</div></div></div>`);
+    rows.push(row('done','Contact','',`<div class="v">${esc(p.full_name)}${p.email?`<span class="estat ${p.email_status}" style="margin-left:6px" onclick="openProof('${p.id}');event.stopPropagation()">${estLabel(p.email_status)}</span>`:''}</div><div class="s" onclick="openProof('${p.id}')">${esc(p.source||'')} · ${fmtD(p.created_at)}${ppl.length>1?' · '+ppl.length+' people below':''}</div>`));
   } else if(d==='Manual door visible'){
-    rows.push(`<div class="step later"><span class="lbl">Contact</span><div class="val"><div class="v">—</div></div></div>`);
+    rows.push(row('later','Contact','',`<div class="v">—</div>`));
   } else if(l&&l.occupant_name){
-    rows.push(`<div class="step cur" onclick="act('find_contacts','${b.id}')"><span class="lbl">Contact</span><div class="val"><div class="v">Find contacts</div></div><span class="go">Run · ${CR.find_contacts} cr ›</span></div>`);
+    rows.push(row('cur','Contact',`Run · ${CR.find_contacts} cr ›`,`<div class="v">Find contacts</div>`,`act('find_contacts','${b.id}')`));
   } else {
-    rows.push(`<div class="step later" onclick="toast('A named occupant unlocks the contact search.')"><span class="lbl">Contact</span><div class="val"><div class="v">Find contacts</div></div><span class="go">${CR.find_contacts} cr</span></div>`);
+    rows.push(row('later','Contact',`${CR.find_contacts} cr`,`<div class="v">Find contacts</div>`,`toast('A named occupier unlocks the contact search.')`));
   }
   return `<div class="checks">${rows.join('')}</div>`;
 }
@@ -482,7 +485,7 @@ async function discardB(bid){
 }
 function maskEmail(e){ const [u,d]=e.split('@'); return (u[0]||'')+'•••••@'+d; }
 function cap(s){ return s[0].toUpperCase()+s.slice(1); }
-function estLabel(s){ return {valid:'Verified',risky:'Estimated',invalid:'Invalid',unchecked:'To verify'}[s]||cap(s||''); }
+function estLabel(s){ return {valid:'Email verified',risky:'Email not verified',invalid:'Invalid',unchecked:'Email not verified'}[s]||cap(s||''); }
 /* one pano per building: the resolver below picks it once, and thumbnail + popup render the same frame */
 function svUrl(b,w,h){
   const c=(window._svCache||{})[b.id];
@@ -769,7 +772,7 @@ function openProof(pid){
   const isSample=(p.source||'').indexOf('sample')===0;
   document.getElementById('pm-body').innerHTML=
     kv('Verdict','<span class="estat '+p.email_status+'">'+estLabel(p.email_status)+'</span>')+
-    kv('Found by',esc(p.source||'unrecorded')+(p.source_ref?' · '+esc(p.source_ref):''))+
+    kv('Found by',esc(p.source||'unrecorded')+(p.source_ref?' · '+(/^https?:/.test(p.source_ref)?'<a href="'+esc(p.source_ref)+'" target="_blank" rel="noopener">'+esc(p.source_ref.replace(/^https?:\/\//,'').slice(0,46))+'</a>':esc(p.source_ref)):''))+
     kv('Email check',p.verifier?esc(p.verifier)+' · '+String(p.verified_at||'').slice(0,10):'The check trail for this row is empty. Re-verify to stamp it.')+
     kv('Added',String(p.created_at||'').slice(0,10))+
     kv('Building',esc(b.name))+
