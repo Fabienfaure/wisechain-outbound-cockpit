@@ -128,6 +128,12 @@ document.head.insertAdjacentHTML('beforeend','<style>'+
 '.clist{max-height:158px;overflow-y:auto;padding-right:3px}'+
 '.clist::-webkit-scrollbar{width:5px}'+
 '.clist::-webkit-scrollbar-thumb{background:var(--wc-border);border-radius:3px}'+
+'.pillbar .search{position:relative}'+
+'.qsug{display:none;position:absolute;top:40px;left:-1px;width:330px;background:#fff;border:1px solid var(--wc-border);border-radius:8px;box-shadow:var(--shadow-medium);z-index:40;overflow:hidden}'+
+'.qsug .qrow{padding:9px 13px;cursor:pointer;display:flex;flex-direction:column;gap:1px}'+
+'.qsug .qrow:hover{background:var(--wc-surface-blue)}'+
+'.qsug .qrow b{font-family:var(--font-display);font-size:13px;color:var(--wc-text)}'+
+'.qsug .qrow span{font-size:11.5px;color:var(--wc-text-2)}'+
 '</style>');
 document.head.insertAdjacentHTML('beforeend','<style>@keyframes wcspin{to{transform:rotate(360deg)}}.spinb{display:inline-block;width:11px;height:11px;border:2px solid var(--wc-yellow-d25);border-top-color:transparent;border-radius:50%;animation:wcspin .7s linear infinite;vertical-align:-1px;margin-right:5px}</style>');
 
@@ -1135,10 +1141,109 @@ window.gmReady=function(){
   m.addListener('zoom_changed',()=>{ clearTimeout(window._zcT); window._zcT=setTimeout(renderPins,150); });
   renderPins();
 };
-function cycleArea(){
-  const ks=Object.keys(AREASOF());S.area=ks[(ks.indexOf(S.area)+1)%ks.length];
-  if(window._gmap){const [s,w,n,e]=AREASOF()[S.area];window._gmap.setCenter({lat:(s+n)/2,lng:(w+e)/2});}
-  drawBase();render();
+/* the search box works like Google: live place suggestions, one click flies the map there */
+function applyPlace(p){
+  let ctry=''; (p.addressComponents||[]).forEach(c=>{ if((c.types||[]).indexOf('country')>=0) ctry=c.longText||c.shortText||''; });
+  const name=(p.displayName&&p.displayName.text)||'Map view';
+  const lat=p.location.latitude, lng=p.location.longitude;
+  let box=[lat-0.02,lng-0.02,lat+0.02,lng+0.02];
+  if(p.viewport&&p.viewport.low) box=[p.viewport.low.latitude,p.viewport.low.longitude,p.viewport.high.latitude,p.viewport.high.longitude];
+  CITIES[name]={country:ctry||CITIES[CITY].country, areas:{'Map view':box}};
+  CITY=name; S.area='Map view'; S.sel=null; S.brand=''; S.subtype=''; S.q='';
+  const qi=document.getElementById('q'); if(qi) qi.value='';
+  const qs=document.getElementById('qsug'); if(qs){qs.style.display='none';qs.innerHTML='';}
+  const cc=document.getElementById('citychip'); if(cc)cc.firstChild.textContent=name+' ';
+  const cn=document.getElementById('ctrychip'); if(cn)cn.firstChild.textContent=CITIES[name].country+' ';
+  closeCard();
+  if(window._gmap){
+    if(p.viewport&&p.viewport.low&&google.maps.LatLngBounds){
+      window._gmap.fitBounds(new google.maps.LatLngBounds({lat:box[0],lng:box[1]},{lat:box[2],lng:box[3]}));
+    } else { window._gmap.setCenter({lat:lat,lng:lng}); window._gmap.setZoom(14); }
+  }
+  drawBase(); render();
+  toast(name+' · '+CITIES[name].country+' — Scan view harvests this area.');
+}
+/* smart queries: a category word plus a place in one line — 'pharmacies lyon', 'apotheek den haag', 'hotels leiden' */
+const VSYN={
+  pharmacies:['pharmacy','pharmacies','apotheek','apotheken','pharmacie','apotek','chemist','chemists','drogist','drogisterij'],
+  hospitals:['hospital','hospitals','ziekenhuis','ziekenhuizen','hopital','hôpital','sjukhus'],
+  clinics:['clinic','clinics','kliniek','huisarts','huisartsen','gp'],
+  hotels:['hotel','hotels','hotell'],
+  supermarkets:['supermarket','supermarkets','supermarkt','supermarkten','supermarché','grocery','groceries'],
+  schools:['school','schools','scholen','école','ecoles','skola'],
+  universities:['university','universities','universiteit','université'],
+  gyms:['gym','gyms','sportschool','fitness'],
+  banks:['bank','banks','banken'],
+  offices:['office','offices','kantoor','kantoren'],
+  logistics:['warehouse','warehouses','logistics','magazijn'],
+  car_dealers:['dealership','dealerships','car dealer','autodealer'],
+  elder_care:['care home','care homes','elder care','verzorgingshuis','woonzorg'],
+  shopping_centres:['mall','malls','shopping centre','shopping center','winkelcentrum'],
+  transport:['station','stations'],
+  government:['town hall','city hall','gemeente']
+};
+function matchVert(q){
+  const ql=' '+q.toLowerCase().replace(/[,]/g,' ').replace(/\s+/g,' ').trim()+' ';
+  let best=null;
+  S.verts.forEach(v=>{
+    if(v.slug==='imported') return;
+    const words=[v.label.toLowerCase()].concat(VSYN[v.slug]||[]);
+    words.forEach(w=>{ if(ql.indexOf(' '+w+' ')>=0&&(!best||w.length>best.w.length)) best={slug:v.slug,w:w}; });
+  });
+  return best;
+}
+async function goPlace(q){
+  q=(q||'').trim(); if(!q) return;
+  if(!GMAPS_KEY){ toast('Place search turns on with the Google Maps key.'); return; }
+  const m=matchVert(q);
+  let placeQ=q;
+  if(m){
+    placeQ=(' '+q.toLowerCase().replace(/[,]/g,' ').replace(/\s+/g,' ')+' ').replace(' '+m.w+' ',' ').trim();
+    S.vert=m.slug; S.subtype=''; S.brand='';
+    if(!placeQ){ render(); toast(vlabel(m.slug)+' selected · Scan view harvests this area.'); return; }
+  }
+  toast('Locating '+placeQ+'…');
+  try{
+    const r=await fetch('https://places.googleapis.com/v1/places:searchText',{method:'POST',
+      headers:{'Content-Type':'application/json','X-Goog-Api-Key':GMAPS_KEY,
+        'X-Goog-FieldMask':'places.id,places.displayName,places.location,places.viewport,places.addressComponents'},
+      body:JSON.stringify({textQuery:placeQ,pageSize:1})});
+    const j=await r.json(); const p=(j.places||[])[0];
+    if(p&&p.location){ applyPlace(p); if(m) toast(CITY+' · '+vlabel(m.slug)+' — Scan view harvests them here.'); }
+    else toast('Zero places match "'+placeQ+'".');
+  }catch(e){ toast('Place search failed: '+e.message); }
+}
+let _qsT=null;
+function qSuggest(q){
+  clearTimeout(_qsT);
+  const box=document.getElementById('qsug'); if(!box) return;
+  q=(q||'').trim();
+  if(q.length<3||!GMAPS_KEY){ box.style.display='none'; box.innerHTML=''; return; }
+  _qsT=setTimeout(async()=>{
+    try{
+      const r=await fetch('https://places.googleapis.com/v1/places:autocomplete',{method:'POST',
+        headers:{'Content-Type':'application/json','X-Goog-Api-Key':GMAPS_KEY},
+        body:JSON.stringify({input:q})});
+      const j=await r.json();
+      const sugs=(j.suggestions||[]).map(x=>x.placePrediction).filter(Boolean).slice(0,5);
+      if(!sugs.length){ box.style.display='none'; box.innerHTML=''; return; }
+      window._qsugs=sugs;
+      box.innerHTML=sugs.map((p,i)=>`<div class="qrow" onmousedown="pickPlace(${i})"><b>${esc((p.structuredFormat&&p.structuredFormat.mainText&&p.structuredFormat.mainText.text)||(p.text&&p.text.text)||'')}</b><span>${esc((p.structuredFormat&&p.structuredFormat.secondaryText&&p.structuredFormat.secondaryText.text)||'')}</span></div>`).join('');
+      box.style.display='block';
+    }catch(e){ box.style.display='none'; }
+  },280);
+}
+function pickPlace(i){
+  const p=(window._qsugs||[])[i]; if(!p) return;
+  const box=document.getElementById('qsug'); if(box){box.style.display='none';box.innerHTML='';}
+  goPlaceId(p.placeId);
+}
+async function goPlaceId(pid){
+  try{
+    const r=await fetch('https://places.googleapis.com/v1/places/'+pid,{headers:{'X-Goog-Api-Key':GMAPS_KEY,'X-Goog-FieldMask':'id,displayName,location,viewport,addressComponents'}});
+    const p=await r.json();
+    if(p&&p.location) applyPlace(p); else toast('Place lookup failed.');
+  }catch(e){ toast('Place lookup failed: '+e.message); }
 }
 function cycleCity(){
   const ks=Object.keys(CITIES); CITY=ks[(ks.indexOf(CITY)+1)%ks.length];
@@ -1147,6 +1252,11 @@ function cycleCity(){
   const cn=document.getElementById('ctrychip'); if(cn)cn.firstChild.textContent=CITIES[CITY].country+' ';
   if(window._gmap){const [s,w,n,e]=AREASOF()[S.area];window._gmap.setCenter({lat:(s+n)/2,lng:(w+e)/2});}
   drawBase(); render();
+}
+function cycleArea(){
+  const ks=Object.keys(AREASOF());S.area=ks[(ks.indexOf(S.area)+1)%ks.length];
+  if(window._gmap){const [s,w,n,e]=AREASOF()[S.area];window._gmap.setCenter({lat:(s+n)/2,lng:(w+e)/2});}
+  drawBase();render();
 }
 window.addEventListener('resize',()=>{drawBase();renderPins()});
 /* a pano sweep that ends outside the frame keeps the popup open: the backdrop closes only when the press started on it */
