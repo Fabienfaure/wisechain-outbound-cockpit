@@ -182,7 +182,7 @@ function handedB(b){ const l=S.leads[b.id]; return !!(l&&l.atlas_site_id); }
 function peopleOf(b){ const l=leadOf(b); return l?(S.people[l.id]||[]):[]; }
 /* the lead contact: title relevance decides who fronts the card */
 function pRank(p){const t=(p.title||'').toLowerCase();let s=0;
-  if(/facilit/.test(t))s+=50; if(/estate/.test(t))s+=42; if(/propert/.test(t))s+=40;
+  if(/facilit/.test(t))s+=50; if(/propert/.test(t))s+=44; if(/estate/.test(t))s+=40;
   if(/operation/.test(t))s+=30; if(/superintendent|owner|practice manager|general manager/.test(t))s+=28;
   if(/head of|director/.test(t))s+=10; if(/manager/.test(t))s+=5;
   if(p.email)s+=15; if(p.email_status==='valid')s+=10;
