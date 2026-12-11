@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DOORS card redesign — mockups v3</title>
+<title>DOORS card redesign — mockups v4</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Open+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{
---wc-blue:#58BEEF;--wc-blue-l80:#dcf2fc;--wc-blue-l60:#b9e5f9;--wc-blue-d25:#129ede;--wc-blue-d50:#0C6994;
+--wc-blue:#58BEEF;--wc-blue-l80:#dcf2fc;--wc-blue-d25:#129ede;--wc-blue-d50:#0C6994;
 --wc-dark:#2D323E;--wc-yellow:#FBB24C;--wc-yellow-l80:#fef0db;--wc-yellow-d25:#f08e05;--wc-yellow-d50:#a05f04;
---wc-red:#D93235;--wc-red-l80:#f7d6d7;--wc-red-d25:#a91f22;--wc-red-d50:#711517;
+--wc-red:#D93235;--wc-red-l80:#f7d6d7;--wc-red-d50:#711517;
 --wc-green:#00cc00;--wc-green-l80:#c2ffc2;--wc-green-d25:#009900;--wc-green-d50:#006600;
 --wc-text:#1a1a1a;--wc-text-2:#6c757d;--wc-text-3:#9ca3af;
 --wc-border:#e1e4e8;--wc-border-soft:#f1f3f5;--wc-bg:#f8f9fa;--wc-surface:#ffffff;
@@ -27,169 +27,174 @@ h1{font-family:var(--font-display);font-size:20px;margin:0 0 4px}
 .hd{display:flex;align-items:flex-start;gap:10px}
 .hd h2{font-family:var(--font-display);font-size:19px;margin:0;flex:1;line-height:1.25}
 .pillo{display:inline-block;border:1px solid var(--wc-border);border-radius:999px;padding:3px 11px;font-size:12px;color:var(--wc-text-2);white-space:nowrap;background:var(--wc-surface)}
-.addr{font-size:13px;color:var(--wc-text-2);margin:4px 0 0}
+.addr{font-size:13px;color:var(--wc-text-2);margin:4px 0 14px}
 .addr a{color:var(--wc-blue-d50);text-decoration:none;font-size:12px;margin-left:6px}
 
-/* ---- path: 3 stages, data inside, breadcrumb arrows ---- */
-.path{display:flex;height:58px;margin:16px 0 0}
-.st{flex:1;display:flex;flex-direction:column;justify-content:center;gap:1px;padding:0 8px 0 24px;position:relative;background:var(--wc-border-soft);color:var(--wc-text-3)}
-.st:first-child{padding-left:14px;border-radius:6px 0 0 6px}
-.st:last-child{border-radius:0 6px 6px 0}
-.st::before{content:'';position:absolute;right:-16px;top:0;z-index:1;border-top:29px solid transparent;border-bottom:29px solid transparent;border-left:13px solid var(--wc-surface)}
-.st::after{content:'';position:absolute;right:-13px;top:0;z-index:2;border-top:29px solid transparent;border-bottom:29px solid transparent;border-left:13px solid var(--wc-border-soft)}
-.st:last-child::before,.st:last-child::after{display:none}
-.st .sl{font-family:var(--font-display);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;opacity:.85}
-.st .sv{font-family:var(--font-display);font-size:13px;font-weight:600;color:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.st .ss{font-size:10px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
-.st.done{background:var(--wc-green-l80);color:var(--wc-green-d50)}.st.done::after{border-left-color:var(--wc-green-l80)}
-.st.cur{background:var(--wc-dark);color:#fff}.st.cur::after{border-left-color:var(--wc-dark)}
-.st.out{background:var(--wc-red-l80);color:var(--wc-red-d50)}.st.out::after{border-left-color:var(--wc-red-l80)}
-.st.mod{background:var(--wc-blue-l80);color:var(--wc-blue-d50)}.st.mod::after{border-left-color:var(--wc-blue-l80)}
-.st.vok{background:var(--wc-green-l80);color:var(--wc-green-d50)}.st.vok::after{border-left-color:var(--wc-green-l80)}
-.st.vwait{background:var(--wc-yellow-l80);color:var(--wc-yellow-d50)}.st.vwait::after{border-left-color:var(--wc-yellow-l80)}
-
-/* ---- one-row action ---- */
-.actrow{display:flex;align-items:center;gap:10px;margin:12px 0 0}
-.actrow .nx{font-size:13.5px}
-.actrow .nx b{font-family:var(--font-display);font-weight:600}
-.runb{font-family:var(--font-display);font-weight:600;font-size:13px;background:var(--wc-dark);color:#fff;border:0;border-radius:4px;padding:8px 20px;cursor:pointer;margin-left:auto}
-.runb.ghost{background:var(--wc-surface);color:var(--wc-text);border:1px solid var(--wc-border)}
-.crn{font-size:12px;color:var(--wc-text-2);white-space:nowrap}
-.actnote{font-size:12px;color:var(--wc-text-2);margin:6px 0 0}
-
-/* ---- photo + meta ---- */
-.shot{display:flex;gap:14px;margin:16px 0 0}
-.ph{width:150px;height:104px;border-radius:6px;background:linear-gradient(135deg,#d8d4c8,#ece9e0);flex:none;position:relative}
+/* ---- photo + check table side by side ---- */
+.body2{display:flex;gap:14px;align-items:flex-start}
+.phcol{flex:none;width:150px}
+.ph{width:150px;height:118px;border-radius:6px;background:linear-gradient(135deg,#d8d4c8,#ece9e0);position:relative}
 .ph .cap{position:absolute;left:0;right:0;bottom:0;background:rgba(45,50,62,.82);color:#fff;font-size:10px;padding:3px 8px;border-radius:0 0 6px 6px}
 .vb{display:flex;gap:6px;margin-top:6px;justify-content:center}
 .vb button{font-family:var(--font-display);font-size:11.5px;border:1px solid var(--wc-border);background:var(--wc-surface);border-radius:4px;padding:3px 10px;cursor:pointer;color:var(--wc-text)}
-.meta{flex:1;display:flex;flex-direction:column;gap:8px;justify-content:center}
-.kv .l{font-family:var(--font-display);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--wc-text-2)}
-.kv .v{font-size:13.5px;font-weight:600;font-family:var(--font-display)}
-.kv .v.na{color:var(--wc-text-3);font-weight:400}
-.src{font-size:11px;color:var(--wc-text-2);cursor:pointer}
-.src:hover{color:var(--wc-blue-d50)}
 
-/* ---- contacts ---- */
+/* the check table: each row is bar + check + result + action in one */
+.checks{flex:1;border:1px solid var(--wc-border);border-radius:6px;overflow:hidden}
+.step{display:flex;align-items:center;gap:10px;padding:9px 12px;border-top:1px solid var(--wc-border-soft);position:relative}
+.step:first-child{border-top:0}
+.step::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--wc-border)}
+.step .lbl{font-family:var(--font-display);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--wc-text-2);width:74px;flex:none}
+.step .val{flex:1;min-width:0}
+.step .val .v{font-family:var(--font-display);font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.step .val .s{font-size:10.5px;color:var(--wc-text-2);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.step .val .s:hover{color:var(--wc-blue-d50)}
+.step .go{flex:none;font-family:var(--font-display);font-size:12px;font-weight:600;color:var(--wc-text-3);white-space:nowrap}
+.step.done::before{background:var(--wc-green)}
+.step.cur{cursor:pointer}
+.step.cur::before{background:var(--wc-dark)}
+.step.cur:hover{background:var(--wc-bg)}
+.step.cur .val .v{color:var(--wc-text)}
+.step.cur .go{color:var(--wc-blue-d50)}
+.step.later .val .v{color:var(--wc-text-3);font-weight:400}
+.step.out::before{background:var(--wc-red)}
+.step.out .val .v{color:var(--wc-red-d50)}
+.step.mod::before{background:var(--wc-blue-d25)}
+.step.mod .val .v{color:var(--wc-blue-d50)}
+.step.wait::before{background:var(--wc-yellow)}
+.step.run::before{background:var(--wc-yellow)}
+.spin{display:inline-block;width:10px;height:10px;border:2px solid var(--wc-yellow-d25);border-top-color:transparent;border-radius:50%;vertical-align:-1px;animation:sp .7s linear infinite;margin-right:5px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.estat{display:inline-block;border-radius:999px;padding:0 8px;font-size:10.5px;font-weight:600;font-family:var(--font-display);border:1px solid;margin-left:6px;vertical-align:1px}
+.estat.ok{border-color:var(--wc-green-d25);color:var(--wc-green-d50)}
+.estat.wait{border-color:var(--wc-yellow-d25);color:var(--wc-yellow-d50)}
+
+/* footer line under the table */
+.foot{display:flex;align-items:center;gap:10px;margin:12px 0 0}
+.foot .note{font-size:12.5px;color:var(--wc-text-2);flex:1}
+.runb{font-family:var(--font-display);font-weight:600;font-size:13px;background:var(--wc-dark);color:#fff;border:0;border-radius:4px;padding:8px 18px;cursor:pointer}
+.runb.ghost{background:var(--wc-surface);color:var(--wc-text);border:1px solid var(--wc-border)}
+
+/* contacts */
 .sec{border-top:1px solid var(--wc-border-soft);margin:16px 0 0;padding:12px 0 0}
 .sec .sl2{font-family:var(--font-display);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--wc-text-2);margin:0 0 8px}
 .crow{display:flex;align-items:center;gap:10px;padding:7px 0}
 .crow .nm{font-family:var(--font-display);font-weight:600;font-size:13.5px}
 .crow .tt{font-size:12px;color:var(--wc-text-2)}
-.estat{display:inline-block;border-radius:999px;padding:1px 9px;font-size:11px;font-weight:600;font-family:var(--font-display);border:1px solid;cursor:pointer}
-.estat.ok{border-color:var(--wc-green-d25);color:var(--wc-green-d50)}
-.estat.wait{border-color:var(--wc-yellow-d25);color:var(--wc-yellow-d50)}
+.crow .estat{cursor:pointer}
+.clb{font-family:var(--font-display);font-size:11.5px;border:1px solid var(--wc-border);background:var(--wc-surface);border-radius:4px;padding:4px 10px;cursor:pointer}
 .empty{font-size:13px;color:var(--wc-text-3)}
 
-/* ---- modal mock ---- */
-.modal{border:1px solid var(--wc-border);border-radius:8px;max-width:420px;margin:0 auto;background:var(--wc-surface);box-shadow:0 20px 60px rgba(0,0,0,.12)}
-.modal .mh{font-family:var(--font-display);font-weight:600;font-size:15px;padding:14px 18px;border-bottom:1px solid var(--wc-border-soft)}
-.modal .mb{padding:14px 18px;display:flex;flex-direction:column;gap:10px}
-.fld label{display:block;font-size:11.5px;color:var(--wc-text-2);margin:0 0 3px;font-family:var(--font-display)}
-.fld input{width:100%;border:1px solid var(--wc-border);border-radius:4px;padding:7px 10px;font-size:13px;font-family:var(--font-body)}
-.chk{display:flex;gap:8px;align-items:center;font-size:13px}
-.modal .mf{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:1px solid var(--wc-border-soft);background:var(--wc-bg);border-radius:0 0 8px 8px}
-
-/* ---- legend ---- */
+/* legend */
 table{width:100%;border-collapse:collapse;font-size:12.5px}
 td{padding:7px 10px;border-top:1px solid var(--wc-border-soft);vertical-align:top}
-td:first-child{font-family:var(--font-display);font-weight:600;white-space:nowrap;width:160px}
+td:first-child{font-family:var(--font-display);font-weight:600;white-space:nowrap;width:150px}
 </style>
 </head>
 <body>
 <div class="wrap">
-<h1>DOORS card — mockups v3</h1>
-<p class="sub">Three stages. The data lives inside the path. Sources sit under their value and open the proof popup.</p>
+<h1>DOORS card — mockups v4</h1>
+<p class="sub">One mini table of checks. A row is the check, the click and the result. The left bar carries the progress.</p>
 
-<!-- A: mid-path -->
+<!-- A: fresh candidate -->
 <div class="mock">
-<div class="mlabel">A · Door confirmed, occupant next</div>
+<div class="mlabel">A · Fresh candidate · every check open</div>
+<div class="hd"><h2>Sainsbury's Local</h2><span class="pillo">Supermarkets</span></div>
+<div class="addr">Unit 1, Dovetail, New Kingsley Rd, Bristol BS2 0GG <a href="#">Maps ↗</a></div>
+<div class="body2">
+  <div class="phcol"><div class="ph"><div class="cap">New Kingsley Rd · entrance</div></div>
+    <div class="vb"><button>Street</button><button>Inside</button></div></div>
+  <div class="checks">
+    <div class="step cur"><span class="lbl">Door</span><div class="val"><div class="v">Check the door</div></div><span class="go">Run · 1 cr ›</span></div>
+    <div class="step later"><span class="lbl">Occ · Owner</span><div class="val"><div class="v">Identify occupant &amp; owner</div></div><span class="go">2 cr</span></div>
+    <div class="step later"><span class="lbl">Contact</span><div class="val"><div class="v">Find contacts</div></div><span class="go">3 cr</span></div>
+  </div>
+</div>
+<div class="foot"><span class="note">0 credits on this lead · added 11 Dec · Map scan</span></div>
+<div class="sec"><div class="sl2">Contacts</div><div class="empty">No contacts yet.</div></div>
+</div>
+
+<!-- B: mid, one check running -->
+<div class="mock">
+<div class="mlabel">B · Door done · occupant check running</div>
 <div class="hd"><h2>Lawrence Hill Health Centre</h2><span class="pillo">Pharmacies · Pharmacy</span></div>
 <div class="addr">89 Hassell Dr, Bristol BS2 0AN <a href="#">Maps ↗</a></div>
-<div class="path">
-  <div class="st done"><span class="sl">Door</span><span class="sv">Automatic</span><span class="ss">Street View · 11 Dec</span></div>
-  <div class="st cur"><span class="sl">Occupant · Owner</span><span class="sv">N/A</span></div>
-  <div class="st"><span class="sl">Contact</span><span class="sv">N/A</span></div>
-</div>
-<div class="actrow"><span class="nx">Next: <b>Identify occupant &amp; owner</b></span><button class="runb">Run</button><span class="crn">2 credits</span></div>
-<div class="shot">
-  <div><div class="ph"><div class="cap">89 Hassell Dr · entrance</div></div>
-  <div class="vb"><button>Street</button><button>Inside</button></div></div>
-  <div class="meta">
-    <div class="kv"><div class="l">Credits on this lead</div><div class="v">1</div></div>
-    <div class="kv"><div class="l">Added</div><div class="v" style="font-weight:400">11 Dec · Map scan</div></div>
+<div class="body2">
+  <div class="phcol"><div class="ph"><div class="cap">89 Hassell Dr · entrance</div></div>
+    <div class="vb"><button>Street</button><button>Inside</button></div></div>
+  <div class="checks">
+    <div class="step done"><span class="lbl">Door</span><div class="val"><div class="v">Automatic</div><div class="s">Street View · 11 Dec</div></div></div>
+    <div class="step run"><span class="lbl">Occ · Owner</span><div class="val"><div class="v"><span class="spin"></span>Identifying…</div></div></div>
+    <div class="step later"><span class="lbl">Contact</span><div class="val"><div class="v">Find contacts</div></div><span class="go">3 cr</span></div>
   </div>
 </div>
-<div class="sec"><div class="sl2">Contacts</div><div class="empty">Contacts appear after the occupant is identified.</div></div>
+<div class="foot"><span class="note">1 credit on this lead</span></div>
 </div>
 
-<!-- B: complete -->
+<!-- C: complete, ready for IB -->
 <div class="mock">
-<div class="mlabel">B · Ready for the installed base</div>
+<div class="mlabel">C · Complete · ready for the installed base</div>
 <div class="hd"><h2>Boots — Bedminster</h2><span class="pillo">Pharmacies · Pharmacy</span></div>
 <div class="addr">31 East St, Bristol BS3 4HH <a href="#">Maps ↗</a></div>
-<div class="path">
-  <div class="st done"><span class="sl">Door</span><span class="sv">Automatic</span><span class="ss">Street View · 9 Dec</span></div>
-  <div class="st done"><span class="sl">Occupant · Owner</span><span class="sv">Boots UK Ltd</span><span class="ss">Google listing · owner: Boots Properties plc</span></div>
-  <div class="st vok"><span class="sl">Contact</span><span class="sv">Tricia Marsh</span><span class="ss">Lusha · email Verified</span></div>
-</div>
-<div class="actrow"><span class="nx">Path complete</span><button class="runb">Move to Installed base</button></div>
-<div class="actnote">Creates the site and adds the contact to the contact list.</div>
-<div class="sec"><div class="sl2">Contacts</div>
-  <div class="crow"><div style="flex:1"><div class="nm">Tricia Marsh</div><div class="tt">Store manager · t.marsh@boots.co.uk</div></div><span class="estat ok">Verified</span></div>
-  <div class="crow"><div style="flex:1"><div class="nm">Natalija Skuke</div><div class="tt">Area facilities · n.skuke@boots.co.uk</div></div><span class="estat wait">To verify</span></div>
-</div>
-</div>
-
-<!-- C: occupant known, zero contacts -->
-<div class="mock">
-<div class="mlabel">C · Occupant named, zero contacts · classic outreach</div>
-<div class="hd"><h2>Spire Bristol Hospital</h2><span class="pillo">Hospitals · Private</span></div>
-<div class="path">
-  <div class="st done"><span class="sl">Door</span><span class="sv">Automatic</span><span class="ss">Street View · 10 Dec</span></div>
-  <div class="st done"><span class="sl">Occupant · Owner</span><span class="sv">Spire Healthcare</span><span class="ss">Google listing · 10 Dec</span></div>
-  <div class="st cur"><span class="sl">Contact</span><span class="sv">N/A</span></div>
-</div>
-<div class="actrow"><span class="nx">Next: <b>Find contacts</b></span><button class="runb">Run</button><span class="crn">3 credits</span></div>
-<div class="actrow" style="margin-top:8px"><span class="nx" style="color:var(--wc-text-2);font-size:12.5px">A named occupant qualifies the site on its own.</span><button class="runb ghost">Move to Installed base</button></div>
-</div>
-
-<!-- D: ruled out -->
-<div class="mock">
-<div class="mlabel">D · Manual door</div>
-<div class="hd"><h2>Corner Chemist</h2><span class="pillo">Pharmacies · Pharmacy</span></div>
-<div class="path">
-  <div class="st out"><span class="sl">Door</span><span class="sv">Manual</span><span class="ss">Street View · 10 Dec</span></div>
-  <div class="st"><span class="sl">Occupant · Owner</span><span class="sv">N/A</span></div>
-  <div class="st"><span class="sl">Contact</span><span class="sv">N/A</span></div>
-</div>
-<div class="actrow"><span class="nx" style="color:var(--wc-text-2)">Filed under Excluded</span><button class="runb ghost">Reopen</button></div>
-</div>
-
-<!-- E: modernisation -->
-<div class="mock">
-<div class="mlabel">E · Wood frame · modernisation</div>
-<div class="hd"><h2>Harbour Pharmacy</h2><span class="pillo">Pharmacies · Pharmacy</span></div>
-<div class="path">
-  <div class="st mod"><span class="sl">Door</span><span class="sv">Wood frame</span><span class="ss">Street View · 10 Dec</span></div>
-  <div class="st cur"><span class="sl">Occupant · Owner</span><span class="sv">N/A</span></div>
-  <div class="st"><span class="sl">Contact</span><span class="sv">N/A</span></div>
-</div>
-<div class="actrow"><span class="nx">Next: <b>Identify occupant &amp; owner</b></span><button class="runb">Run</button><span class="crn">2 credits</span></div>
-</div>
-
-<!-- F: move-to-IB modal -->
-<div class="mock" style="background:var(--wc-bg)">
-<div class="mlabel">F · Move to Installed base · confirmation</div>
-<div class="modal">
-  <div class="mh">Create site in Installed base</div>
-  <div class="mb">
-    <div class="fld"><label>Site name</label><input value="Boots — Bedminster"></div>
-    <div class="fld"><label>Company</label><input value="Boots UK Ltd"></div>
-    <div class="fld"><label>Address</label><input value="31 East St, Bristol BS3 4HH"></div>
-    <div class="chk"><input type="checkbox" checked id="c1"><label for="c1" style="margin:0;font-size:13px;color:var(--wc-text)">Add Tricia Marsh to the contact list</label></div>
+<div class="body2">
+  <div class="phcol"><div class="ph"><div class="cap">31 East St · entrance</div></div>
+    <div class="vb"><button>Street</button><button>Inside</button></div></div>
+  <div class="checks">
+    <div class="step done"><span class="lbl">Door</span><div class="val"><div class="v">Automatic</div><div class="s">Street View · 9 Dec</div></div></div>
+    <div class="step done"><span class="lbl">Occ · Owner</span><div class="val"><div class="v">Boots UK Ltd</div><div class="s">Google listing · owner Boots Properties plc · signs: occupant</div></div></div>
+    <div class="step done"><span class="lbl">Contact</span><div class="val"><div class="v">Tricia Marsh<span class="estat ok">Verified</span></div><div class="s">Lusha · 11 Dec</div></div></div>
   </div>
-  <div class="mf"><button class="runb ghost">Cancel</button><button class="runb">Create site</button></div>
+</div>
+<div class="foot"><span class="note">6 credits on this lead</span><button class="runb">Move to Installed base</button></div>
+<div class="sec"><div class="sl2">Contacts</div>
+  <div class="crow"><div style="flex:1"><div class="nm">Tricia Marsh</div><div class="tt">Store manager · t.marsh@boots.co.uk</div></div><span class="estat ok">Verified</span><button class="clb">Add to contact list</button></div>
+  <div class="crow"><div style="flex:1"><div class="nm">Natalija Skuke</div><div class="tt">Area facilities · n.skuke@boots.co.uk</div></div><span class="estat wait">To verify</span><button class="clb">Verify · 1 cr</button></div>
+</div>
+</div>
+
+<!-- D: occupant only, classic outreach -->
+<div class="mock">
+<div class="mlabel">D · Occupant named · zero contacts · classic outreach</div>
+<div class="hd"><h2>Spire Bristol Hospital</h2><span class="pillo">Hospitals · Private</span></div>
+<div class="body2">
+  <div class="phcol"><div class="ph"><div class="cap">The Glen · entrance</div></div>
+    <div class="vb"><button>Street</button><button>Inside</button></div></div>
+  <div class="checks">
+    <div class="step done"><span class="lbl">Door</span><div class="val"><div class="v">Automatic</div><div class="s">Street View · 10 Dec</div></div></div>
+    <div class="step done"><span class="lbl">Occ · Owner</span><div class="val"><div class="v">Spire Healthcare</div><div class="s">Google listing · 10 Dec</div></div></div>
+    <div class="step cur"><span class="lbl">Contact</span><div class="val"><div class="v">Find contacts</div></div><span class="go">Run · 3 cr ›</span></div>
+  </div>
+</div>
+<div class="foot"><span class="note">A named occupant qualifies the site on its own.</span><button class="runb ghost">Move to Installed base</button></div>
+</div>
+
+<!-- E: manual door -->
+<div class="mock">
+<div class="mlabel">E · Manual door</div>
+<div class="hd"><h2>Corner Chemist</h2><span class="pillo">Pharmacies · Pharmacy</span></div>
+<div class="body2">
+  <div class="phcol"><div class="ph"><div class="cap">High St · entrance</div></div>
+    <div class="vb"><button>Street</button><button>Inside</button></div></div>
+  <div class="checks">
+    <div class="step out"><span class="lbl">Door</span><div class="val"><div class="v">Manual</div><div class="s">Street View · 10 Dec</div></div></div>
+    <div class="step later"><span class="lbl">Occ · Owner</span><div class="val"><div class="v">—</div></div></div>
+    <div class="step later"><span class="lbl">Contact</span><div class="val"><div class="v">—</div></div></div>
+  </div>
+</div>
+<div class="foot"><span class="note">Filed under Excluded</span><button class="runb ghost">Reopen</button></div>
+</div>
+
+<!-- F: wood frame -->
+<div class="mock">
+<div class="mlabel">F · Wood frame · modernisation</div>
+<div class="hd"><h2>Harbour Pharmacy</h2><span class="pillo">Pharmacies · Pharmacy</span></div>
+<div class="body2">
+  <div class="phcol"><div class="ph"><div class="cap">Quay St · entrance</div></div>
+    <div class="vb"><button>Street</button><button>Inside</button></div></div>
+  <div class="checks">
+    <div class="step mod"><span class="lbl">Door</span><div class="val"><div class="v">Wood frame · modernisation</div><div class="s">Street View · 10 Dec</div></div></div>
+    <div class="step cur"><span class="lbl">Occ · Owner</span><div class="val"><div class="v">Identify occupant &amp; owner</div></div><span class="go">Run · 2 cr ›</span></div>
+    <div class="step later"><span class="lbl">Contact</span><div class="val"><div class="v">Find contacts</div></div><span class="go">3 cr</span></div>
+  </div>
 </div>
 </div>
 
@@ -197,14 +202,13 @@ td:first-child{font-family:var(--font-display);font-weight:600;white-space:nowra
 <div class="mock">
 <div class="mlabel">Spec</div>
 <table>
-<tr><td>Stages</td><td>Door · Occupant &amp; Owner · Contact. Each stage holds its value. N/A until resolved.</td></tr>
-<tr><td>Stage colors</td><td>Green done · navy current · gray ahead · red manual door · blue wood or aluminium frame. The Contact stage takes the email verdict: green Verified, amber To verify.</td></tr>
-<tr><td>Sources</td><td>The small line under each value: finder · date. Click opens the proof popup.</td></tr>
-<tr><td>Occupant</td><td>Arrives from the Google listing in most cases; the register check refines it in the background. One run resolves occupant and owner together.</td></tr>
-<tr><td>Installed base</td><td>Enabled at door confirmed + occupant named. Contacts extend the site; a confirmation modal creates the site and files the contact in the contact list.</td></tr>
-<tr><td>Reset view</td><td>Lives in the 360 popup, top right.</td></tr>
-<tr><td>Invalid email</td><td>Leaves the display; the person row stays.</td></tr>
-<tr><td>Other plays</td><td>Stage 1 renames per tenant: Door check · Cabin check · Facade check. Ladder and credits identical.</td></tr>
+<tr><td>The table</td><td>Three rows: Door · Occupant &amp; Owner · Contact. An open row is the button: click runs the check, the cost sits on the right. A finished row shows the result and its source.</td></tr>
+<tr><td>The bar</td><td>3 px on the row's left edge: green done · navy open · gray ahead · amber running · red manual door · blue wood or aluminium frame.</td></tr>
+<tr><td>Result rows</td><td>Value bold, source line under it (finder · date), click on the source opens the proof popup. The occupant row carries owner and contract signer in its source line.</td></tr>
+<tr><td>Contact row</td><td>Shows the first contact and its email verdict: Verified green, To verify amber. The full list sits in Contacts below.</td></tr>
+<tr><td>Installed base</td><td>Button appears at door confirmed + occupant named. The confirmation modal creates the site and files the contact in the contact list.</td></tr>
+<tr><td>Deleted</td><td>The top light-bar strip, the four step buttons, the counter row, the Ownership grid, Quality A–D. The table replaces all of them.</td></tr>
+<tr><td>Other plays</td><td>Row 1 renames per tenant: Door check · Cabin check · Facade check.</td></tr>
 </table>
 </div>
 </div>
