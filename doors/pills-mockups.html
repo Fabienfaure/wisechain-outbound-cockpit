@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DOORS pill contrast — 3 options</title>
+<title>DOORS pills — final spec</title>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{--blue:#58BEEF;--blue-l60:#b9e5f9;--blue-l80:#dcf2fc;--blue-d25:#129ede;--blue-d50:#0C6994;--dark:#2D323E;--txt2:#6c757d;--sb:#f8fbff}
@@ -13,7 +13,6 @@ body{margin:0;font-family:'Open Sans',sans-serif;background:#f1f3f5;padding:26px
 h1{font-family:'IBM Plex Sans',sans-serif;font-size:19px;margin:0 0 4px}
 .sub{color:var(--txt2);font-size:13px;margin:0 0 20px}
 .lab{font-family:'IBM Plex Sans',sans-serif;font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--txt2);margin:20px 0 8px}
-/* simulated Google map background */
 .map{position:relative;border-radius:10px;overflow:hidden;padding:22px 16px 26px;
   background:
     linear-gradient(105deg,transparent 46%,rgba(255,255,255,.95) 46.5%,rgba(255,255,255,.95) 49%,transparent 49.5%),
@@ -28,77 +27,51 @@ h1{font-family:'IBM Plex Sans',sans-serif;font-size:19px;margin:0 0 4px}
 .small{padding:6px 13px;font-size:12.5px}
 .note{font-size:12.5px;color:var(--txt2);margin-top:8px}
 
-/* A — two-blue outlines on solid white (live today) */
-.a-cat{background:#fff;border:1.5px solid var(--blue-d50);color:var(--blue-d50);font-weight:600;box-shadow:0 2px 8px rgba(45,50,62,.16)}
-.a-sub{background:#fff;border:1px solid var(--blue);color:var(--blue-d25);box-shadow:0 2px 8px rgba(45,50,62,.16)}
-.a-sub b{color:var(--blue-d25);opacity:.75}
-.a-on{background:var(--sb);border:1px solid var(--blue-d25);color:var(--blue-d50);box-shadow:0 2px 8px rgba(45,50,62,.16)}
-.a-none{background:#fff;border:1px dashed rgba(45,50,62,.35);color:var(--txt2);box-shadow:0 2px 8px rgba(45,50,62,.16)}
-.a-ghost{background:rgba(45,50,62,.85);color:#fff;box-shadow:0 2px 8px rgba(45,50,62,.2)}
-.a-ghost b{color:#cdd3dc}
+/* collapsed: ink category, one uniform sub style */
+.cat-ink{background:var(--dark);border:1.5px solid var(--dark);color:#fff;font-weight:600;box-shadow:0 3px 10px rgba(45,50,62,.28)}
+.cat-ink b{color:var(--blue)}
+.sub-u{background:#fff;border:1px solid var(--blue);color:var(--blue-d50);box-shadow:0 2px 8px rgba(45,50,62,.16)}
+.sub-u b{color:var(--blue-d50);opacity:.7}
+.sub-on{background:var(--sb);border:1px solid var(--blue);color:var(--blue-d50);font-weight:600;box-shadow:0 2px 8px rgba(45,50,62,.16)}
+.sub-none{background:#fff;border:1px dashed rgba(45,50,62,.35);color:var(--txt2);box-shadow:0 2px 8px rgba(45,50,62,.16)}
+.ghost{background:rgba(45,50,62,.85);color:#fff;box-shadow:0 2px 8px rgba(45,50,62,.2)}
 
-/* B — ink header, outlined subs */
-.b-cat{background:var(--dark);border:1.5px solid var(--dark);color:#fff;font-weight:600;box-shadow:0 3px 10px rgba(45,50,62,.28)}
-.b-cat b{color:var(--blue)}
-.b-sub{background:rgba(255,255,255,.95);border:1px solid var(--blue-d25);color:var(--blue-d50);box-shadow:0 2px 8px rgba(45,50,62,.16)}
-.b-sub b{color:var(--blue-d25)}
-.b-on{background:var(--blue-l80);border:1px solid var(--blue-d25);color:var(--blue-d50);box-shadow:0 2px 8px rgba(45,50,62,.16)}
-.b-none{background:rgba(255,255,255,.95);border:1px dashed rgba(45,50,62,.35);color:var(--txt2)}
-.b-ghost{background:transparent;border:1.5px solid var(--dark);color:var(--dark);font-weight:600;background:rgba(255,255,255,.9)}
-
-/* C — blue-tint ladder: filled tints, outlines deepen with rank */
-.c-cat{background:var(--blue-d50);border:1.5px solid var(--blue-d50);color:#fff;font-weight:600;box-shadow:0 3px 10px rgba(12,105,148,.3)}
-.c-cat b{color:var(--blue-l60)}
-.c-sub{background:var(--blue-l80);border:1px solid var(--blue);color:var(--blue-d50);box-shadow:0 2px 6px rgba(45,50,62,.14)}
-.c-sub b{color:var(--blue-d50);opacity:.7}
-.c-on{background:var(--blue);border:1px solid var(--blue-d25);color:#06293c;font-weight:600}
-.c-none{background:#fff;border:1px dashed rgba(45,50,62,.35);color:var(--txt2)}
-.c-ghost{background:rgba(45,50,62,.85);color:#fff}
+/* expanded: every category in A */
+.cat-a{background:#fff;border:1.5px solid var(--blue-d50);color:var(--blue-d50);font-weight:600;box-shadow:0 2px 8px rgba(45,50,62,.16)}
+.cat-a b{color:var(--blue-d50);opacity:.75}
 </style>
 </head>
 <body>
 <div class="wrap">
-<h1>Pill contrast on the map — 3 options</h1>
-<p class="sub">Each strip sits on a simulated map. The category leads dark, subcategories follow lighter, the dashed pill holds the rows awaiting the AI subtype pass, the dark chip reopens all categories.</p>
+<h1>Pills — final spec</h1>
+<p class="sub">Two states, built from A and B as picked.</p>
 
-<div class="lab">A · Two-blue outlines on solid white · live today</div>
+<div class="lab">1 · One category inspected · ink header, uniform subcategories</div>
 <div class="map"><div class="row">
-  <span class="chip a-cat">Pharmacies<b>80</b></span>
-  <span class="chip small a-on">Pharmacy<b>38</b></span>
-  <span class="chip small a-sub">Store<b>8</b></span>
-  <span class="chip small a-sub">Supermarket<b>6</b></span>
-  <span class="chip small a-sub">Discount Store<b>3</b></span>
-  <span class="chip small a-sub">Medical Clinic<b>3</b></span>
-  <span class="chip small a-none">To classify<b>19</b></span>
-  <span class="chip a-ghost">All categories ›</span>
+  <span class="chip cat-ink">Pharmacies<b>74</b></span>
+  <span class="chip small sub-on">Pharmacy<b>38</b></span>
+  <span class="chip small sub-u">Store<b>8</b></span>
+  <span class="chip small sub-u">Supermarket<b>6</b></span>
+  <span class="chip small sub-u">Discount Store<b>3</b></span>
+  <span class="chip small sub-u">Medical Clinic<b>3</b></span>
+  <span class="chip small sub-u">Convenience Store<b>2</b></span>
+  <span class="chip small sub-none">To classify<b>9</b></span>
+  <span class="chip ghost">All categories ›</span>
 </div></div>
-<div class="note">Dark-blue outline and text on the category, light-blue outline on the subs, selected sub takes the blue-tint fill. Quietest of the three; everything stays white.</div>
+<div class="note">Category: navy fill, white text, count in light blue. Every subcategory the same: full white background, light-blue outline, dark-blue font. The picked subcategory (Pharmacy here) keeps the colors and adds the pale blue-tint fill + bold, so the active filter stays visible. To classify stays dashed gray.</div>
 
-<div class="lab">B · Ink header · outlined subs</div>
+<div class="lab">2 · All categories open · everything in A</div>
 <div class="map"><div class="row">
-  <span class="chip b-cat">Pharmacies<b>80</b></span>
-  <span class="chip small b-on">Pharmacy<b>38</b></span>
-  <span class="chip small b-sub">Store<b>8</b></span>
-  <span class="chip small b-sub">Supermarket<b>6</b></span>
-  <span class="chip small b-sub">Discount Store<b>3</b></span>
-  <span class="chip small b-sub">Medical Clinic<b>3</b></span>
-  <span class="chip small b-none">To classify<b>19</b></span>
-  <span class="chip b-ghost">All categories ›</span>
+  <span class="chip cat-a">Hospitals<b>71</b></span>
+  <span class="chip cat-a">Clinics &amp; GP<b>12</b></span>
+  <span class="chip cat-a">Pharmacies<b>74</b></span>
+  <span class="chip cat-a">Elder care<b>5</b></span>
+  <span class="chip cat-a">Schools<b>59</b></span>
+  <span class="chip cat-a">Hotels<b>41</b></span>
+  <span class="chip cat-a">Supermarkets<b>1</b></span>
+  <span class="chip ghost">‹ Hide</span>
 </div></div>
-<div class="note">The category wears the navy of the Scan button, so the row anchors to the strongest element on screen. Subs keep dark-blue outlines on white. Loudest hierarchy.</div>
-
-<div class="lab">C · Blue-tint ladder</div>
-<div class="map"><div class="row">
-  <span class="chip c-cat">Pharmacies<b>80</b></span>
-  <span class="chip small c-on">Pharmacy<b>38</b></span>
-  <span class="chip small c-sub">Store<b>8</b></span>
-  <span class="chip small c-sub">Supermarket<b>6</b></span>
-  <span class="chip small c-sub">Discount Store<b>3</b></span>
-  <span class="chip small c-sub">Medical Clinic<b>3</b></span>
-  <span class="chip small c-none">To classify<b>19</b></span>
-  <span class="chip c-ghost">All categories ›</span>
-</div></div>
-<div class="note">One hue, three depths: deep-blue fill on the category, pale-blue fill on subs, full blue on the selected sub. Highest contrast against map greens and beiges; the most color on screen.</div>
+<div class="note">Every category identical: plain white, zero transparency, dark-blue outline, dark-blue font. A click collapses back to state 1 with that category in navy.</div>
 
 </div>
 </body>
