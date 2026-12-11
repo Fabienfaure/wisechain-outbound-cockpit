@@ -89,13 +89,18 @@ document.head.insertAdjacentHTML('beforeend','<style>'+
 '.cand .match .t{font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--wc-text-2)}'+
 '.mnote{font-size:12px;color:var(--wc-text-2);padding:2px 2px 8px}'+
 '.fnote{flex:1;font-size:12.5px;color:var(--wc-text-2)}'+
-'.chip{background:rgba(255,255,255,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-color:rgba(45,50,62,.22)}'+
+'.chip{background:#fff;border-color:rgba(45,50,62,.25);box-shadow:0 2px 8px rgba(45,50,62,.16)}'+
 '.chip.active{background:var(--wc-surface-blue)}'+
-'.chip.sub{padding:6px 13px;font-size:12.5px}'+
-'.chip.subon{border-color:var(--wc-blue);color:var(--wc-blue-d50);background:var(--wc-surface-blue)}'+
-'.chip.ghost{background:rgba(45,50,62,.78);color:#fff;border-color:transparent;backdrop-filter:blur(8px)}'+
+'.chip.cat{border:1.5px solid var(--wc-blue-d50);color:var(--wc-blue-d50);font-weight:600}'+
+'.chip.cat b{color:var(--wc-blue-d50)}'+
+'.chip.sub{padding:6px 13px;font-size:12.5px;border-color:var(--wc-blue);color:var(--wc-blue-d25)}'+
+'.chip.sub b{color:var(--wc-blue-d25);opacity:.75}'+
+'.chip.subon{border-color:var(--wc-blue-d25);color:var(--wc-blue-d50);background:var(--wc-surface-blue)}'+
+'.chip.sub.none{border-style:dashed;border-color:rgba(45,50,62,.35);color:var(--wc-text-2)}'+
+'.chip.sub.none b{color:var(--wc-text-2)}'+
+'.chip.ghost{background:rgba(45,50,62,.85);color:#fff;border-color:transparent}'+
 '.chip.ghost b{color:#cdd3dc}'+
-'.lastscan{background:rgba(255,255,255,.78);backdrop-filter:blur(8px)}'+
+'.lastscan{background:rgba(255,255,255,.92)}'+
 '.chiprow.territory{top:124px}'+
 '.panel{top:164px}'+
 '</style>');
@@ -169,7 +174,7 @@ function chainGroups(list){
 }
 function inScope(b){
   if(b.vertical!==S.vert && S.vert!=='all') return false;
-  if(S.subtype && b.subtype!==S.subtype) return false;
+  if(S.subtype){ if(S.subtype==='__none'){ if(b.subtype) return false; } else if(b.subtype!==S.subtype) return false; }
   if(S.q && !(b.name+' '+(b.address||'')+' '+(b.parent_group||'')).toLowerCase().includes(S.q.toLowerCase())) return false;
   return true;
 }
@@ -205,10 +210,13 @@ function renderVerts(){
     /* collapsed: the kept category leads the row, its subcategories follow, one chip reopens the full list */
     const base=S.buildings.filter(x=>x.vertical===S.vert&&!x.excluded_reason);
     const stc={}; base.forEach(x=>{ if(x.subtype) stc[x.subtype]=(stc[x.subtype]||0)+1; });
-    window._subsTop=Object.keys(stc).sort((a2,b2)=>stc[b2]-stc[a2]).slice(0,8);
+    window._subsTop=Object.keys(stc).sort((a2,b2)=>stc[b2]-stc[a2]);
+    const none=base.filter(x=>!x.subtype).length;
+    /* the numbers add up: category count = live base; every subtype shows; the unlabelled rest sits in To classify */
     document.getElementById('vchips').innerHTML=
-      `<button class="chip active" title="Change category" onclick="S.showVerts=true;render()">${esc(vlabel(S.vert))} ${byV[S.vert]?`<b>${byV[S.vert]}</b>`:''}</button>`
+      `<button class="chip cat" title="Change category" onclick="S.showVerts=true;render()">${esc(vlabel(S.vert))} <b>${base.length}</b></button>`
       + window._subsTop.map((t,i2)=>`<button class="chip sub ${S.subtype===t?'subon':''}" onclick="togSubTop(${i2})">${esc(t)}<b>${stc[t]}</b></button>`).join('')
+      + (none?`<button class="chip sub none ${S.subtype==='__none'?'subon':''}" onclick="togNone()" title="Awaiting the AI subtype pass">To classify<b>${none}</b></button>`:'')
       + `<button class="chip ghost" onclick="S.showVerts=true;render()">All categories ›</button>`;
     return;
   }
@@ -217,6 +225,7 @@ function renderVerts(){
     +`<button class="chip ghost" onclick="S.showVerts=false;render()">‹ Hide</button>`;
 }
 function togSubTop(i){ const t=(window._subsTop||[])[i]; S.subtype=(S.subtype===t?'':t); render(); }
+function togNone(){ S.subtype=(S.subtype==='__none'?'':'__none'); render(); }
 function renderScan(){
   const btn=document.getElementById('scanbtn');
   btn.innerHTML=`Scan view · ${esc(vlabel(S.vert))} · <b>${CR.scan} credits</b>`;
