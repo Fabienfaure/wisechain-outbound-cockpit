@@ -17,14 +17,22 @@ const CITIES = {
   'Malmö': {country:'Sweden', areas:{
     'City centre':    [55.5930, 12.9800, 55.6130, 13.0280],
     'Västra Hamnen': [55.6090, 12.9680, 55.6230, 12.9990],
-    'Triangeln':      [55.5850, 12.9900, 55.6010, 13.0130]}}
+    'Triangeln':      [55.5850, 12.9900, 55.6010, 13.0130]}},
+  'Brussels': {country:'Belgium', areas:{
+    'City centre': [50.8380, 4.3350, 50.8580, 4.3700],
+    'EU Quarter':  [50.8330, 4.3650, 50.8480, 4.3950],
+    'Ixelles':     [50.8150, 4.3450, 50.8350, 4.3800]}},
+  'Antwerp': {country:'Belgium', areas:{
+    'City centre': [51.2090, 4.3900, 51.2280, 4.4250],
+    'Zuid':        [51.1950, 4.3850, 51.2120, 4.4050],
+    'Berchem':     [51.1880, 4.4150, 51.2050, 4.4450]}}
 };
 let CITY='Bristol';
 function AREASOF(){ return CITIES[CITY].areas; }
 
 const S = {
   tenant: null, verts: [], buildings: [], leads: {}, people: {}, wallet: {balance:0, spent:0, cost_gbp:0},
-  vert: 'pharmacies', area: 'City centre', tab: 'all', q: '', sort: 'status', subtype: '',
+  vert: 'pharmacies', area: 'City centre', tab: 'all', q: '', sort: 'status', subtype: '', mode: 'scan', brand: '',
   sel: null, openChains: {}, lastScan: null
 };
 /* credit ladder follows value: the door check rides cheap Google imagery, a revealed contact carries the most */
@@ -100,6 +108,7 @@ document.head.insertAdjacentHTML('beforeend','<style>'+
 '.chip.subon{background:var(--wc-surface-blue);font-weight:600}'+
 '.chip.sub.none{border-style:dashed;border-color:rgba(45,50,62,.35);color:var(--wc-text-2)}'+
 '.chip.sub.none b{color:var(--wc-text-2);opacity:1}'+
+'.chip.sub.brand{border-color:var(--wc-blue-d50);background:var(--wc-surface-blue);font-weight:600}'+
 '.chip.ghost{background:rgba(45,50,62,.85);color:#fff;border-color:transparent}'+
 '.chip.ghost b{color:#cdd3dc}'+
 '.lastscan{background:rgba(255,255,255,.92)}'+
@@ -143,7 +152,7 @@ sb.auth.getSession().then(({data})=>{ if(data.session){document.getElementById('
 /* ---------- data ---------- */
 async function boot(){
   const cb=document.querySelector('.crumbbar');
-  if(cb){ cb.innerHTML=cb.innerHTML.replace('Installed base','<a href="#" onclick="openIBList();return false" style="color:inherit">Installed base</a>'); }
+  if(cb){ cb.innerHTML=cb.innerHTML.replace('Installed base','<a href="#" onclick="openIBList();return false" style="color:inherit">Installed base</a>').replace('Lead finder','<span id="crumbmode">Lead finder</span>'); }
   const _pl=document.querySelector('.panel-h > div'); if(_pl){_pl.style.fontSize='11.5px';_pl.style.letterSpacing='.1em';_pl.style.color='#cdd3dc';_pl.style.marginBottom='4px';} drawBase(); await loadAll(); if(GMAPS_KEY&&!window._gmap){document.getElementById('mapnote').style.display='none'; loadGoogle();} render(); }
 async function loadAll(){
   const [t,v,b,l,p,w,sc,iq] = await Promise.all([
@@ -205,10 +214,14 @@ function inScope(b){
   if(!inCountry(b)) return false;
   if(b.vertical!==S.vert && S.vert!=='all') return false;
   if(S.subtype){ if(S.subtype==='__none'){ if(b.subtype) return false; } else if(b.subtype!==S.subtype) return false; }
+  if(S.brand && (b.parent_group||'')!==S.brand) return false;
   if(S.q && !(b.name+' '+(b.address||'')+' '+(b.parent_group||'')).toLowerCase().includes(S.q.toLowerCase())) return false;
   return true;
 }
-function scoped(){ return S.buildings.filter(b=>inScope(b)&&!handedB(b)); }
+/* two maps on one canvas: Map scan researches candidates, Activation works the validated leads */
+function inMode(b){ const st=statusOf(b); return S.mode==='act' ? (st==='confirmed'||st==='withcontact') : (st==='candidate'||st==='excluded'); }
+function setMode(m){ if(S.mode===m) return; S.mode=m; S.tab='all'; S.brand=''; S.sel=null; closeCard(); render(); }
+function scoped(){ return S.buildings.filter(b=>inScope(b)&&!handedB(b)&&inMode(b)); }
 function tabFiltered(list){
   if(S.tab==='all') return list;
   if(S.tab==='chains'){ const g=chainGroups(list); return list.filter(b=>g[b.chain_key]); }
@@ -230,9 +243,16 @@ function renderTabs(){
   const list=scoped(); const g=chainGroups(list);
   const counts={all:list.length, candidate:0, confirmed:0, withcontact:0, excluded:0, chains:Object.keys(g).length};
   list.forEach(b=>counts[statusOf(b)]++);
-  const T=[['all','All'],['candidate','Candidates'],['confirmed','Confirmed'],['withcontact','With contact'],['chains','Chains'],['excluded','Excluded']];
+  const T=S.mode==='act'
+    ? [['all','All'],['confirmed','Confirmed'],['withcontact','With contact'],['chains','Chains']]
+    : [['all','All'],['candidate','Candidates'],['chains','Chains'],['excluded','Excluded']];
   document.getElementById('tabs').innerHTML=T.map(([k,l])=>
     `<button class="tab ${S.tab===k?'active':''}" onclick="S.tab='${k}';render()">${l} <b>${counts[k]}</b></button>`).join('');
+  const cm=document.getElementById('crumbmode');
+  if(cm) cm.innerHTML='Lead finder · '
+    +`<a href="#" onclick="setMode('scan');return false" style="${S.mode==='scan'?'color:var(--wc-blue-d50);font-weight:700':'color:var(--wc-text-2)'}">Map scan</a>`
+    +' <span style="color:var(--wc-text-3)">·</span> '
+    +`<a href="#" onclick="setMode('act');return false" style="${S.mode==='act'?'color:var(--wc-blue-d50);font-weight:700':'color:var(--wc-text-2)'}">Activation</a>`;
 }
 function renderVerts(){
   const byV={}; S.buildings.filter(b=>inCountry(b)&&!handedB(b)).forEach(b=>byV[b.vertical]=(byV[b.vertical]||0)+1);
@@ -242,20 +262,25 @@ function renderVerts(){
     const stc={}; base.forEach(x=>{ if(x.subtype) stc[x.subtype]=(stc[x.subtype]||0)+1; });
     window._subsTop=Object.keys(stc).sort((a2,b2)=>stc[b2]-stc[a2]);
     const none=base.filter(x=>!x.subtype).length;
+    /* chains detected in the scan: a brand tag groups its branches for group-level targeting */
+    const bc={}; base.forEach(x=>{ if(x.parent_group) bc[x.parent_group]=(bc[x.parent_group]||0)+1; });
+    window._brands=Object.keys(bc).filter(k=>bc[k]>=2).sort((a2,b2)=>bc[b2]-bc[a2]).slice(0,6);
     /* the numbers add up: category count = live base; every subtype shows; the unlabelled rest sits in To classify */
     document.getElementById('vchips').innerHTML=
       `<button class="chip cat" title="Change category" onclick="S.showVerts=true;render()">${esc(vlabel(S.vert))} <b>${base.length}</b></button>`
       + window._subsTop.map((t,i2)=>`<button class="chip sub ${S.subtype===t?'subon':''}" onclick="togSubTop(${i2})">${esc(t)}<b>${stc[t]}</b></button>`).join('')
       + (none?`<button class="chip sub none ${S.subtype==='__none'?'subon':''}" onclick="togNone()" title="Awaiting the AI subtype pass">To classify<b>${none}</b></button>`:'')
+      + window._brands.map((t,i2)=>`<button class="chip sub brand ${S.brand===t?'subon':''}" onclick="togBrand(${i2})" title="Chain · one lead at group level">⦿ ${esc(t)}<b>${bc[t]}</b></button>`).join('')
       + `<button class="chip ghost" onclick="S.showVerts=true;render()">All categories ›</button>`;
     return;
   }
   document.getElementById('vchips').innerHTML=
-    S.verts.map(v=>`<button class="chip ${S.vert===v.slug?'active':''}" onclick="S.vert='${v.slug}';S.subtype='';S.sel=null;S.showVerts=false;closeCard();render()">${esc(v.label)} ${byV[v.slug]?`<b>${byV[v.slug]}</b>`:''}</button>`).join('')
+    S.verts.map(v=>`<button class="chip ${S.vert===v.slug?'active':''}" onclick="S.vert='${v.slug}';S.subtype='';S.brand='';S.sel=null;S.showVerts=false;closeCard();render()">${esc(v.label)} ${byV[v.slug]?`<b>${byV[v.slug]}</b>`:''}</button>`).join('')
     +`<button class="chip ghost" onclick="S.showVerts=false;render()">‹ Hide</button>`;
 }
 function togSubTop(i){ const t=(window._subsTop||[])[i]; S.subtype=(S.subtype===t?'':t); render(); }
 function togNone(){ S.subtype=(S.subtype==='__none'?'':'__none'); render(); }
+function togBrand(i){ const t=(window._brands||[])[i]; S.brand=(S.brand===t?'':t); render(); }
 function renderScan(){
   const btn=document.getElementById('scanbtn');
   btn.innerHTML=`Scan view · ${esc(vlabel(S.vert))} · <b>${CR.scan} credits</b>`;
@@ -277,7 +302,9 @@ function renderPanel(){
     ['Contact list',ppl.filter(p=>p.in_contact_list).length,`style="cursor:pointer" onclick="openCL()" title="Open the contact list"`]
   ].map(([l,v,a])=>`<div class="s" ${a}><div class="l">${l}</div><div class="v">${v}</div></div>`).join('');
   const g=chainGroups(scoped());
-  const subs=[['all','All'],['candidate','Candidates'],['confirmed','Confirmed'],['withcontact','With contact'],['chains','Chains'],['excluded','Excluded']];
+  const subs=S.mode==='act'
+    ? [['all','All'],['confirmed','Confirmed'],['withcontact','With contact'],['chains','Chains']]
+    : [['all','All'],['candidate','Candidates'],['chains','Chains'],['excluded','Excluded']];
   const counts={all:scoped().length,candidate:0,confirmed:0,withcontact:0,excluded:0,chains:Object.keys(g).length};
   scoped().forEach(b=>counts[statusOf(b)]++);
   document.getElementById('p-subs').innerHTML=subs.map(([k,l])=>
@@ -1114,7 +1141,7 @@ function cycleArea(){
 }
 function cycleCity(){
   const ks=Object.keys(CITIES); CITY=ks[(ks.indexOf(CITY)+1)%ks.length];
-  S.area='City centre'; S.sel=null; closeCard();
+  S.area='City centre'; S.sel=null; S.brand=''; closeCard();
   const cc=document.getElementById('citychip'); if(cc)cc.firstChild.textContent=CITY+' ';
   const cn=document.getElementById('ctrychip'); if(cn)cn.firstChild.textContent=CITIES[CITY].country+' ';
   if(window._gmap){const [s,w,n,e]=AREASOF()[S.area];window._gmap.setCenter({lat:(s+n)/2,lng:(w+e)/2});}
