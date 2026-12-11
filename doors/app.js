@@ -114,6 +114,8 @@ document.head.insertAdjacentHTML('beforeend','<style>'+
 '.nbw{display:inline-flex;align-items:center;gap:1px}'+
 '.nbx{border:0;background:transparent;color:var(--wc-text-3);cursor:pointer;font-size:14px;padding:0 3px}'+
 '.nbx:hover{color:var(--wc-red)}'+
+'.pin.ibp{background:var(--wc-green-d25)!important;border-color:#fff}'+
+'.pin.ibp i svg{fill:#fff}'+
 '</style>');
 document.head.insertAdjacentHTML('beforeend','<style>@keyframes wcspin{to{transform:rotate(360deg)}}.spinb{display:inline-block;width:11px;height:11px;border:2px solid var(--wc-yellow-d25);border-top-color:transparent;border-radius:50%;animation:wcspin .7s linear infinite;vertical-align:-1px;margin-right:5px}</style>');
 
@@ -173,8 +175,10 @@ async function intent(kind, payload){
 /* ---------- derived ---------- */
 function inCountry(b){ return !b.country || b.country===CITIES[CITY].country; }
 function leadOf(b){ return S.leads[b.id]; }
+function handedB(b){ const l=S.leads[b.id]; return !!(l&&l.atlas_site_id); }
 function peopleOf(b){ const l=leadOf(b); return l?(S.people[l.id]||[]):[]; }
 function statusOf(b){
+  if(handedB(b)) return 'handed';
   if(b.excluded_reason) return 'excluded';
   const l=leadOf(b);
   if(!l) return 'candidate';
@@ -194,7 +198,7 @@ function inScope(b){
   if(S.q && !(b.name+' '+(b.address||'')+' '+(b.parent_group||'')).toLowerCase().includes(S.q.toLowerCase())) return false;
   return true;
 }
-function scoped(){ return S.buildings.filter(inScope); }
+function scoped(){ return S.buildings.filter(b=>inScope(b)&&!handedB(b)); }
 function tabFiltered(list){
   if(S.tab==='all') return list;
   if(S.tab==='chains'){ const g=chainGroups(list); return list.filter(b=>g[b.chain_key]); }
@@ -221,10 +225,10 @@ function renderTabs(){
     `<button class="tab ${S.tab===k?'active':''}" onclick="S.tab='${k}';render()">${l} <b>${counts[k]}</b></button>`).join('');
 }
 function renderVerts(){
-  const byV={}; S.buildings.filter(inCountry).forEach(b=>byV[b.vertical]=(byV[b.vertical]||0)+1);
+  const byV={}; S.buildings.filter(b=>inCountry(b)&&!handedB(b)).forEach(b=>byV[b.vertical]=(byV[b.vertical]||0)+1);
   if(!S.showVerts){
     /* collapsed: the kept category leads the row, its subcategories follow, one chip reopens the full list */
-    const base=S.buildings.filter(x=>inCountry(x)&&x.vertical===S.vert&&!x.excluded_reason);
+    const base=S.buildings.filter(x=>inCountry(x)&&x.vertical===S.vert&&!x.excluded_reason&&!handedB(x));
     const stc={}; base.forEach(x=>{ if(x.subtype) stc[x.subtype]=(stc[x.subtype]||0)+1; });
     window._subsTop=Object.keys(stc).sort((a2,b2)=>stc[b2]-stc[a2]);
     const none=base.filter(x=>!x.subtype).length;
@@ -301,7 +305,7 @@ function renderPanel(){
 }
 function rowHTML(b,indent){
   const l=leadOf(b), ppl=peopleOf(b), st=statusOf(b);
-  const dotc={candidate:'D',confirmed:'lead',withcontact:'B',excluded:'x'}[st];
+  const dotc={candidate:'D',confirmed:'lead',withcontact:'B',excluded:'x',handed:'B'}[st];
   const tags=[];
   if(l&&l.owner_name) tags.push('<span class="tagp blue">Owner known</span>'); else if(!b.excluded_reason) tags.push('<span class="tagp mut">Owner unknown</span>');
   if(ppl.length){const v=ppl.find(p=>p.email_status==='valid');const r=ppl.find(p=>p.email_status==='risky');
@@ -997,7 +1001,7 @@ function project(lat,lng){
   return { x:(lng-w)/(e-w)*st.clientWidth, y:(1-(lat-s)/(n-s))*st.clientHeight };
 }
 function pinEl(b){
-  const stt=statusOf(b), cls={candidate:'D',confirmed:'lead',withcontact:'B',excluded:'x'}[stt];
+  const stt=statusOf(b), cls={candidate:'D',confirmed:'lead',withcontact:'B',excluded:'x',handed:'ibp'}[stt];
   const el=document.createElement('div');
   el.className='pin '+(b.chain_key&&chainGroups(scoped())[b.chain_key]?'chain':cls)+(S.sel===b.id?' sel':'');
   el.innerHTML='<i>'+pinIcon(b.vertical)+'</i>';
@@ -1049,10 +1053,21 @@ function renderPins(){
       ov.setMap(window._gmap);
       window._pinOvs.push(ov);
     });
+    /* handed-over sites stay on the map as installed-base pins; the panel counts them out */
+    S.buildings.filter(b=>inCountry(b)&&b.lat!=null&&handedB(b)).forEach(b=>{
+      const ov=new google.maps.OverlayView();
+      ov.onAdd=function(){ this.el=pinEl(b); this.el.style.position='absolute'; this.getPanes().overlayMouseTarget.appendChild(this.el); };
+      ov.draw=function(){ const pr=this.getProjection(); if(!pr||!this.el) return;
+        const p=pr.fromLatLngToDivPixel(new google.maps.LatLng(b.lat,b.lng));
+        if(p){ this.el.style.left=p.x+'px'; this.el.style.top=p.y+'px'; } };
+      ov.onRemove=function(){ if(this.el){ this.el.remove(); this.el=null; } };
+      ov.setMap(window._gmap);
+      window._pinOvs.push(ov);
+    });
     return;
   }
   const st=document.querySelector('.stage');
-  list.forEach(b=>{
+  list.concat(S.buildings.filter(b=>inCountry(b)&&b.lat!=null&&handedB(b))).forEach(b=>{
     const {x,y}=project(b.lat,b.lng);
     if(x<0||y<0||x>st.clientWidth||y>st.clientHeight) return;
     const el=pinEl(b);
