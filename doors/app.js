@@ -58,6 +58,9 @@ function pinIcon(slug){ const p=ICON[slug]; return p?'<svg viewBox="0 0 24 24" f
 const fmt = n => (n==null?'—':n);
 const esc = s => (s||'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
+/* spinner: visible work the moment a step starts */
+document.head.insertAdjacentHTML('beforeend','<style>@keyframes wcspin{to{transform:rotate(360deg)}}.spinb{display:inline-block;width:11px;height:11px;border:2px solid var(--wc-yellow-d25);border-top-color:transparent;border-radius:50%;animation:wcspin .7s linear infinite;vertical-align:-1px;margin-right:5px}</style>');
+
 /* ---------- auth ---------- */
 async function doLogin(){
   const email=document.getElementById('li-email').value.trim(), pass=document.getElementById('li-pass').value;
@@ -143,7 +146,7 @@ function render(){ renderWallet(); renderTabs(); renderVerts(); renderScan(); re
 function renderWallet(){
   const q=document.getElementById('qchip');
   if(q){ q.style.display=S.pendingCount?'':'none'; q.innerHTML='Basket <b>'+S.pendingCount+'</b>';
-    q.onclick=()=>toast(S.pendingCount+' queued actions. The worker runs the basket at :49.'); }
+    q.onclick=()=>toast(S.pendingCount+' actions in flight. The machine works through the basket in the background.'); }
   document.getElementById('w-bal').textContent=S.wallet.balance;
   document.getElementById('w-sub').textContent=S.wallet.spent+' used · £'+Number(S.wallet.cost_gbp||0).toFixed(2);
   document.querySelector('.wallet').title='Auto top-up below '+(S.tenant?S.tenant.credit_floor:50)+' credits';
@@ -304,7 +307,7 @@ function openCard(id,silent){
         </div><div class="right"><button class="clbtn ${p.in_contact_list?'in':''}" onclick="${p.in_contact_list?'openCL()':`toggleCL('${p.id}',true)`};event.stopPropagation()">${p.in_contact_list?'Added · View list':'Add to contact list'}</button></div></div>`).join('')
        : '<div class="empty">No contact on file for this building yet.</div>'}
     </div>
-    ${(l&&S.intentsByLead[l.id]&&S.intentsByLead[l.id].length)?`<div class="sec"><div class="sl">In progress</div>${S.intentsByLead[l.id].map(i=>`<div class="kv"><div class="l">${KLABEL[i.kind]||i.kind}</div><div class="v" style="color:var(--wc-yellow-d25)">Queued · worker runs at :49</div></div>`).join('')}</div>`:''}
+    ${(l&&S.intentsByLead[l.id]&&S.intentsByLead[l.id].length)?`<div class="sec"><div class="sl">In progress</div>${S.intentsByLead[l.id].map(i=>`<div class="kv"><div class="l">${KLABEL[i.kind]||i.kind}</div><div class="v" style="color:var(--wc-yellow-d25)"><i class="spinb"></i>Working…</div></div>`).join('')}</div>`:''}
     ${b.excluded_reason?'':`<div class="callout">${nextHint(l,ppl)}</div>`}
     <div class="actions">
       ${!l?`<button class="btn" onclick="createLead('${b.id}')">Mark of interest</button>`:''}
@@ -341,7 +344,7 @@ function actionRow(b,l,ppl){
   ];
   return '<div class="steprow">'+steps.map(s=>{
     if(s.done) return `<button class="stepb done" ${s.n===1?`onclick="openSV('${b.id}')"`:''}>${s.n} · ${esc(s.lbl)}<span>Done ✓</span></button>`;
-    if(s.q) return `<button class="stepb queued" disabled>${s.n} · ${esc(s.lbl)}<span>Queued</span></button>`;
+    if(s.q) return `<button class="stepb queued" disabled>${s.n} · ${esc(s.lbl)}<span><i class="spinb"></i>Working</span></button>`;
     return `<button class="stepb" onclick="${s.go}">${s.n} · ${esc(s.lbl)}<span>${s.cr} cr</span></button>`;
   }).join('')+'</div>';
 }
@@ -405,29 +408,39 @@ async function createLead(bid){
   toast('Marked as of interest. Owner, contacts and door check build it into a lead.'); await refresh(); openCard(bid,true);
 }
 async function act(kind,bid){
-  await queueAct(kind,bid);
-  toast({resolve_owner:'Owner lookup queued. The worker answers at :49.',
-         find_contacts:'Contact search queued across the source waterfall. Answers at :49.'}[kind]||'Queued.');
+  const it=await queueAct(kind,bid);
+  toast({resolve_owner:'Resolving now · the occupant lands in seconds, the owner research runs on.',
+         find_contacts:'Contact search running…'}[kind]||'Running…');
   await refresh(); openCard(bid,true);
+  if(it){
+    sb.functions.invoke('drain',{body:{intent_id:it.id}}).catch(()=>null).then(async()=>{ await loadAll(); renderPanel(); if(S.sel===bid) openCard(bid,true); });
+    pollLead(bid,8);
+  }
 }
 async function bulkFindOwners(){
   const list=tabFiltered(scoped()).filter(b=>{const l=leadOf(b);return !b.excluded_reason&&(!l||!l.owner_name);});
   for(const b of list){ await queueAct('resolve_owner', b.id); }
-  toast('Owner lookups queued for '+list.length+' buildings. The worker answers at :49.');
+  toast('Owner research running for '+list.length+' buildings in the background.');
   await refresh();
 }
 async function bulkFindContacts(){
   const list=tabFiltered(scoped()).filter(b=>!b.excluded_reason&&peopleOf(b).length===0);
   for(const b of list){ await queueAct('find_contacts', b.id); }
-  toast('Contact searches queued for '+list.length+' buildings. The worker answers at :49.');
+  toast('Contact searches running for '+list.length+' buildings in the background.');
   await refresh();
 }
 async function queueAct(kind,bid){
   let l=leadOf(S.buildings.find(x=>x.id===bid));
   if(!l){ await sb.from('leads').insert({tenant_id:S.tenant.id, building_id:bid}); await loadAll(); l=S.leads[bid]; }
-  await intent(kind,{building_id:bid,lead_id:l.id});
+  const it=await intent(kind,{building_id:bid,lead_id:l.id});
   await spend(kind,CR[kind],'lead',l.id);
   await sb.from('leads').update({credits_spent:l.credits_spent+CR[kind]}).eq('id',l.id);
+  return it;
+}
+/* live follow-up: the card refreshes itself every few seconds while the machine works */
+function pollLead(bid,left){
+  if(left<=0) return;
+  setTimeout(async()=>{ await loadAll(); renderPanel(); if(S.sel===bid) openCard(bid,true); pollLead(bid,left-1); },5000);
 }
 
 /* ---------- door check overlay ---------- */
@@ -592,13 +605,13 @@ function openCL(){
   vb.innerHTML='Verify all emails · '+n+' <b>'+n+' cr</b>'; vb.disabled=n===0;
   document.getElementById('clmodal').classList.add('open');
 }
-async function verifyOneCL(bid){ await queueAct('check_email',bid); toast('Verification queued. Answers at :49.'); openCL(); }
-async function enrichOneCL(bid){ await queueAct('find_contacts',bid); toast('Enrichment queued. Answers at :49.'); openCL(); }
+async function verifyOneCL(bid){ await queueAct('check_email',bid); toast('Verification running in the background.'); openCL(); }
+async function enrichOneCL(bid){ await queueAct('find_contacts',bid); toast('Enrichment running in the background.'); openCL(); }
 async function verifyAllCL(){
   const rows=clRows().filter(([p])=>p.email&&p.email_status!=='valid');
   const seen=new Set();
   for(const [p,b] of rows){ if(seen.has(b.id)) continue; seen.add(b.id); await queueAct('check_email',b.id); }
-  toast('Verification queued for '+rows.length+' emails. Answers at :49.');
+  toast('Verification running for '+rows.length+' emails in the background.');
   await loadAll(); openCL();
 }
 function closeCL(){ document.getElementById('clmodal').classList.remove('open'); }
@@ -616,7 +629,7 @@ function openPerson(pid){
     <div class="kv"><div class="l">Contact list</div><div class="v">${p.in_contact_list?'In the list':'Off the list'}</div></div>`;
   const btn=document.getElementById('pm-enrich');
   btn.textContent='Pull more from sources · 3 cr';
-  btn.onclick=async()=>{ await queueAct('find_contacts', b.id); toast('Source pull queued for '+p.full_name.split(' ')[0]+"'s company. Answers at :49."); closePerson(); };
+  btn.onclick=async()=>{ await queueAct('find_contacts', b.id); toast('Source pull running for '+p.full_name.split(' ')[0]+"'s company in the background."); closePerson(); };
   document.getElementById('pmodal').classList.add('open');
 }
 function closePerson(){ document.getElementById('pmodal').classList.remove('open'); }
@@ -635,7 +648,7 @@ function openProof(pid){
     (isSample?'<div class="callout">Sample row from the first build. The name and email are placeholders; replace it with a real reveal via Find contacts.</div>':'');
   const btn=document.getElementById('pm-enrich');
   btn.textContent='Re-verify this email · 1 cr';
-  btn.onclick=async()=>{ await queueAct('check_email', b.id); toast('Re-verification queued. The worker stamps verifier and date at :49.'); closePerson(); };
+  btn.onclick=async()=>{ await queueAct('check_email', b.id); toast('Re-verification running. The verifier and date get stamped on this row.'); closePerson(); };
   document.getElementById('pmodal').classList.add('open');
 }
 
