@@ -116,6 +116,9 @@ document.head.insertAdjacentHTML('beforeend','<style>'+
 '.nbx:hover{color:var(--wc-red)}'+
 '.pin.ibp{background:var(--wc-green-d25)!important;border-color:#fff}'+
 '.pin.ibp i svg{fill:#fff}'+
+'.clist{max-height:158px;overflow-y:auto;padding-right:3px}'+
+'.clist::-webkit-scrollbar{width:5px}'+
+'.clist::-webkit-scrollbar-thumb{background:var(--wc-border);border-radius:3px}'+
 '</style>');
 document.head.insertAdjacentHTML('beforeend','<style>@keyframes wcspin{to{transform:rotate(360deg)}}.spinb{display:inline-block;width:11px;height:11px;border:2px solid var(--wc-yellow-d25);border-top-color:transparent;border-radius:50%;animation:wcspin .7s linear infinite;vertical-align:-1px;margin-right:5px}</style>');
 
@@ -177,6 +180,13 @@ function inCountry(b){ return !b.country || b.country===CITIES[CITY].country; }
 function leadOf(b){ return S.leads[b.id]; }
 function handedB(b){ const l=S.leads[b.id]; return !!(l&&l.atlas_site_id); }
 function peopleOf(b){ const l=leadOf(b); return l?(S.people[l.id]||[]):[]; }
+/* the lead contact: title relevance decides who fronts the card */
+function pRank(p){const t=(p.title||'').toLowerCase();let s=0;
+  if(/facilit/.test(t))s+=50; if(/estate/.test(t))s+=42; if(/propert/.test(t))s+=40;
+  if(/operation/.test(t))s+=30; if(/superintendent|owner|practice manager|general manager/.test(t))s+=28;
+  if(/head of|director/.test(t))s+=10; if(/manager/.test(t))s+=5;
+  if(p.email)s+=15; if(p.email_status==='valid')s+=10;
+  return s;}
 function statusOf(b){
   if(handedB(b)) return 'handed';
   if(b.excluded_reason) return 'excluded';
@@ -328,7 +338,7 @@ function closeCard(){ document.getElementById('card').classList.remove('open'); 
 function openCard(id,silent){
   const b=S.buildings.find(x=>x.id===id); if(!b) return;
   S.sel=id;
-  const l=leadOf(b), ppl=peopleOf(b), c=document.getElementById('card');
+  const l=leadOf(b), ppl=peopleOf(b).slice().sort((x,y)=>pRank(y)-pRank(x)), c=document.getElementById('card');
   const lt=leadType(l);
   const sv = b.lat&&GMAPS_KEY
     ? `<img src="${svUrl(b,150,118)}" style="cursor:zoom-in;width:150px;height:118px;object-fit:cover;border-radius:6px" onclick="openSV('${b.id}')" title="Open the door check">`
@@ -369,12 +379,14 @@ function openCard(id,silent){
       ${checkTable(b,l,ppl)}
     </div>
     <div class="sec"><div class="sl">Contacts</div>
+      <div class="clist">
       ${ppl.length? ppl.map(p=>`<div class="prow"><div style="flex:1;min-width:0">
           <div class="pn" style="cursor:pointer;color:var(--wc-blue-d50)" onclick="openPerson('${p.id}');event.stopPropagation()">${esc(p.full_name)}</div>
           <div class="pt">${esc(p.title||'')}${p.email?' · '+esc(p.email):''}</div>
         </div>${p.email?`<span class="estat ${p.email_status}" style="cursor:pointer;flex:none" title="The proof behind this verdict" onclick="openProof('${p.id}')">${estLabel(p.email_status)}</span>`:''}
         <button class="clbtn ${p.in_contact_list?'in':''}" style="flex:none" onclick="${p.in_contact_list?'openCL()':`toggleCL('${p.id}',true)`};event.stopPropagation()">${p.in_contact_list?'View list':'Add to contact list'}</button></div>`).join('')
        : '<div class="empty">No contacts yet.</div>'}
+      </div>
     </div>
     </div>
     <div class="cfoot">${foot}</div>`;
@@ -424,7 +436,7 @@ function checkTable(b,l,ppl){
     rows.push(row('run','Contact','',`<div class="v"><i class="spinb"></i>Searching…</div>`));
   } else if(ppl.length){
     const p=ppl[0];
-    rows.push(row('done','Contact','',`<div class="v">${esc(p.full_name)}${p.email?`<span class="estat ${p.email_status}" style="margin-left:6px" onclick="openProof('${p.id}');event.stopPropagation()">${estLabel(p.email_status)}</span>`:''}</div><div class="s" onclick="openProof('${p.id}')">${esc(p.source||'')} · ${fmtD(p.created_at)}${ppl.length>1?' · '+ppl.length+' people below':''}</div>`));
+    rows.push(row('done','Contact','',`<div class="v">${esc(p.full_name)}${ppl.length>1?`<span style="margin-left:6px;font-size:11px;font-weight:700;color:var(--wc-blue-d50)">+${ppl.length-1}</span>`:''}${p.email?`<span class="estat ${p.email_status}" style="margin-left:6px" onclick="openProof('${p.id}');event.stopPropagation()">${estLabel(p.email_status)}</span>`:''}</div><div class="s" onclick="openProof('${p.id}')">${esc(p.source||'')} · ${fmtD(p.created_at)}</div>`));
   } else if(d==='Manual door visible'){
     rows.push(row('later','Contact','',`<div class="v">—</div>`));
   } else if(l&&l.occupant_name){
