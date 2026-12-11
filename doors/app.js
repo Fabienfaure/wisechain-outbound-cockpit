@@ -312,6 +312,9 @@ function openCard(id,silent){
       ${b.excluded_reason?'':`<button class="btn" style="border-color:transparent;color:var(--wc-red)" onclick="discardB('${b.id}')">${b.vertical==='imported'&&!l?'Remove':'Discard'}</button>`}
     </div>`;
   c.classList.add('open');
+  if(b.lat&&window.google&&google.maps&&google.maps.StreetViewService&&!((window._svCache||{})[b.id])){
+    resolvePano(b,(hit)=>{ if(hit&&S.sel===b.id){ const im=document.querySelector('#card .sv .img img'); if(im) im.src=svUrl(b,300,210); } });
+  }
   if(!silent) renderPanel(), renderPins();
 }
 function nextHint(l,ppl){
@@ -368,7 +371,31 @@ async function discardB(bid){
 function maskEmail(e){ const [u,d]=e.split('@'); return (u[0]||'')+'•••••@'+d; }
 function cap(s){ return s[0].toUpperCase()+s.slice(1); }
 function estLabel(s){ return {valid:'Confirmed',risky:'Assumed',invalid:'Invalid',unchecked:'To check'}[s]||cap(s||''); }
-function svUrl(b,w,h){ const loc=b.address?encodeURIComponent(b.address):(b.lat+','+b.lng); return `https://maps.googleapis.com/maps/api/streetview?size=${w}x${h}&location=${loc}&source=outdoor&radius=80&key=${GMAPS_KEY}`; }
+/* one pano per building: the resolver below picks it once, and thumbnail + popup render the same frame */
+function svUrl(b,w,h){
+  const c=(window._svCache||{})[b.id];
+  if(c) return `https://maps.googleapis.com/maps/api/streetview?size=${w}x${h}&pano=${c.pano}&heading=${Math.round(c.heading)}&fov=90&key=${GMAPS_KEY}`;
+  const loc=b.address?encodeURIComponent(b.address):(b.lat+','+b.lng);
+  return `https://maps.googleapis.com/maps/api/streetview?size=${w}x${h}&location=${loc}&source=outdoor&radius=80&key=${GMAPS_KEY}`;
+}
+function resolvePano(b,cb){
+  window._svCache=window._svCache||{};
+  if(window._svCache[b.id]){cb(window._svCache[b.id]);return}
+  if(!(b.lat&&window.google&&google.maps&&google.maps.StreetViewService)){cb(null);return}
+  const target=new google.maps.LatLng(b.lat,b.lng);
+  /* official Google street imagery only: user photospheres register as outdoor and open inside shops */
+  const SRC=google.maps.StreetViewSource;
+  const req={location:target,radius:100};
+  if(SRC.GOOGLE){req.sources=[SRC.GOOGLE,SRC.OUTDOOR];}else{req.source=SRC.OUTDOOR;}
+  new google.maps.StreetViewService().getPanorama(req,(data,status)=>{
+    if(status==='OK'&&data&&data.location&&((data.copyright||'').indexOf('Google')>=0||SRC.GOOGLE)){
+      const heading=(google.maps.geometry&&google.maps.geometry.spherical)
+        ? google.maps.geometry.spherical.computeHeading(data.location.latLng,target) : 0;
+      window._svCache[b.id]={pano:data.location.pano,heading:heading,ll:data.location.latLng};
+      cb(window._svCache[b.id]);
+    } else cb(null);
+  });
+}
 async function toggleCL(pid,val){ await sb.from('people').update({in_contact_list:val}).eq('id',pid); await refresh(); if(S.sel) openCard(S.sel,true); }
 
 /* ---------- actions ---------- */
@@ -415,29 +442,21 @@ function openSV(bid,mode){
   if(b.lat&&window.google&&google.maps&&google.maps.StreetViewPanorama){
     box.innerHTML='';
     const target=new google.maps.LatLng(b.lat,b.lng);
-    /* official Google street imagery only: user photospheres register as outdoor and open inside shops */
-    const SRC=google.maps.StreetViewSource;
-    const req={location:target,radius:100};
-    if(SRC.GOOGLE){req.sources=[SRC.GOOGLE,SRC.OUTDOOR];}else{req.source=SRC.OUTDOOR;}
-    new google.maps.StreetViewService().getPanorama(
-      req,
-      (data,status)=>{
-        if(status==='OK'&&data&&data.location&&((data.copyright||'').indexOf('Google')>=0||SRC.GOOGLE)){
-          const heading=(google.maps.geometry&&google.maps.geometry.spherical)
-            ? google.maps.geometry.spherical.computeHeading(data.location.latLng,target) : 0;
-          const pano=new google.maps.StreetViewPanorama(box,{pano:data.location.pano,pov:{heading,pitch:0},zoom:0.6,
-            addressControl:false,motionTracking:false,fullscreenControl:true});
-          nearBySV(b,data.location.latLng);
-          /* walk the street and the next-door chips follow the pano */
-          pano.addListener('position_changed',()=>{
-            clearTimeout(window._nbT);
-            window._nbT=setTimeout(()=>{const p=pano.getPosition(); if(p)nearBySV(b,p);},700);
-          });
-          probeInside(box,target,data.location.pano,heading);
-        } else {
-          box.innerHTML=`<img src="${svUrl(b,640,340)}" style="width:100%;height:100%;object-fit:cover">`;
-        }
-      });
+    resolvePano(b,(hit)=>{
+      if(hit){
+        const pano=new google.maps.StreetViewPanorama(box,{pano:hit.pano,pov:{heading:hit.heading,pitch:0},zoom:0.6,
+          addressControl:false,motionTracking:false,fullscreenControl:true});
+        nearBySV(b,hit.ll);
+        /* walk the street and the next-door chips follow the pano */
+        pano.addListener('position_changed',()=>{
+          clearTimeout(window._nbT);
+          window._nbT=setTimeout(()=>{const p=pano.getPosition(); if(p)nearBySV(b,p);},700);
+        });
+        probeInside(box,target,hit.pano,hit.heading);
+      } else {
+        box.innerHTML=`<img src="${svUrl(b,640,340)}" style="width:100%;height:100%;object-fit:cover">`;
+      }
+    });
   } else {
     box.innerHTML = b.lat&&GMAPS_KEY
       ? `<img src="${svUrl(b,640,340)}" style="width:100%;height:100%;object-fit:cover">`
