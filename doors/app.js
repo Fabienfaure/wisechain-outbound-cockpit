@@ -296,6 +296,10 @@ function renderScan(){
   document.getElementById('areachip').firstChild.textContent=S.area+' ';
 }
 function vlabel(slug){ const v=S.verts.find(x=>x.slug===slug); return v?v.label:slug; }
+/* one category label: the subtype shows when it adds information */
+function catLbl(b){ const vl=vlabel(b.vertical); if(!b.subtype) return vl;
+  const n=t=>t.toLowerCase().replace(/s$/,''); if(n(b.subtype)===n(vl)) return vl;
+  return vl+' · '+b.subtype; }
 
 function renderPanel(){
   const list=tabFiltered(scoped());
@@ -359,7 +363,7 @@ function rowHTML(b,indent){
   const d=new Date((l?l.updated_at:b.created_at)).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
   return `<div class="row ${S.sel===b.id?'sel':''}" style="${indent?'padding-left:30px':''}" onclick="openCard('${b.id}')">
     <div class="r1"><span class="dot ${dotc}"></span><span class="nm">${esc(b.name)}</span><span class="dt">${d}</span></div>
-    <div class="meta">${esc(vlabel(b.vertical))}${b.subtype?' · '+esc(b.subtype):''}${l&&l.occupant_name?' · '+esc(l.occupant_name):''}</div>
+    <div class="meta">${esc(catLbl(b))}${l&&l.occupant_name?' · '+esc(l.occupant_name):''}</div>
     <div class="tags">${tags.join('')}</div></div>`;
 }
 function toggleChain(k){ S.openChains[k]=!S.openChains[k]; render(); }
@@ -394,20 +398,23 @@ function openCard(id,silent){
   c.innerHTML=`
     <button class="close" onclick="closeCard()">×</button>
     <div class="cbody">
-    <div style="display:flex;align-items:center;gap:8px;padding-right:26px;flex-wrap:wrap">
-      <h2 style="flex:1;min-width:160px;margin:0;padding-right:0">${esc(b.name)}</h2>
-      ${lt?`<span class="pillt ${lt.cls}">${lt.lbl}</span>`:''}
-      <button class="pillo" style="cursor:pointer" title="Correct the category" onclick="openCatPick('${b.id}')">${esc(vlabel(b.vertical))}${b.subtype?' · '+esc(b.subtype):''}</button>
+    <div style="display:flex;align-items:flex-start;gap:10px;padding-right:26px">
+      <h2 style="flex:1;min-width:0;margin:0;padding-right:0">${esc(b.name)}</h2>
+      <div style="flex:none;display:flex;flex-direction:column;gap:5px;align-items:flex-end;margin-top:2px">
+        ${lt?`<span class="pillt ${lt.cls}">${lt.lbl}</span>`:''}
+        <button class="pillo" style="cursor:pointer" title="Correct the category" onclick="openCatPick('${b.id}')">${esc(catLbl(b))}</button>
+      </div>
     </div>
     <div class="addr">${esc(b.address||CITY)} <a class="maplink" href="${gmapLink}" target="_blank" rel="noopener" title="Open in Google Maps">Maps &#8599;</a></div>
     <div style="display:flex;gap:14px;align-items:flex-start;margin-top:12px">
       <div style="flex:none;width:150px">
+        ${(l&&l.door_view&&l.door_view.pano)?`<div style="font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--wc-text-2);margin-bottom:2px">Tagged door</div>`:``}
         <div class="img" style="width:150px;height:118px;overflow:hidden;border-radius:6px">${sv}</div>
         <div style="display:flex;gap:5px;margin-top:5px;justify-content:center">
           <button class="clbtn" style="margin:0;padding:3px 9px" onclick="openSV('${b.id}','out')">Street</button>
           <button class="clbtn" style="margin:0;padding:3px 9px" onclick="openSV('${b.id}','inn')">Inside</button>
         </div>
-        ${(l&&l.door_view&&l.door_view.pano)?`<div style="margin-top:7px"><div style="font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--wc-text-2);margin-bottom:2px">Street view</div><img src="${svUrlPlain(b,150,70)}" style="width:150px;height:70px;object-fit:cover;border-radius:4px;cursor:zoom-in" onclick="openSV('${b.id}','out')" title="Open the live street view"></div><div style="font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--wc-text-2);margin-top:5px;text-align:center">Tagged door above</div>`:``}
+        ${(l&&l.door_view&&l.door_view.pano)?`<div style="margin-top:7px"><div style="font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--wc-text-2);margin-bottom:2px">Street view</div><img src="${svUrlPlain(b,150,70)}" style="width:150px;height:70px;object-fit:cover;border-radius:4px;cursor:zoom-in" onclick="openSV('${b.id}','out')" title="Open the live street view"></div>`:``}
       </div>
       ${checkTable(b,l,ppl)}
     </div>
@@ -433,7 +440,7 @@ function openCard(id,silent){
 function leadType(l){
   const d=l&&l.door_check;
   if(!d) return null;
-  if(d==='Automatic door visible') return {lbl:'Service',cls:''};
+  if(d==='Automatic door visible') return {lbl:'Service lead',cls:''};
   if(MODERNISE(d)) return {lbl:'Modernisation · frame replacement',cls:'mod'};
   if(d==='Manual door visible') return {lbl:'Closed',cls:'out'};
   return {lbl:'Service · confirm by call',cls:''};
@@ -457,7 +464,7 @@ function checkTable(b,l,ppl){
   } else if(l&&l.occupant_name){
     const extra=(l.owner_name?' · owner '+esc(l.owner_name):'')+(l.decision_side?' · signs: '+({owner:'owner',occupant:'occupier',fm:'facilities'})[l.decision_side]:'')+(pend.indexOf('resolve_owner')>=0?' · register check running':'');
     const hits=cands.length>1?`<div class="s" style="color:var(--wc-yellow-d25)" onclick="openOccPick('${b.id}');event.stopPropagation()">${cands.length} hits · review the pick ›</div>`:'';
-    rows.push(row('done','Occupier · Owner','',`<div class="v">${esc(l.occupant_name)}</div><div class="s" onclick="openSrcInfo('${b.id}')">${esc((l.occupant_source||'').split(' · ')[0]||'')}${extra}</div>${hits}`));
+    rows.push(row('done','Occupier · Owner','',`<div class="v">${esc(l.occupant_name)}</div><div class="s" onclick="openSrcInfo('${b.id}')">${esc((l.occupant_source||'').split(' · ')[0]||'')}${extra}</div>${l.company_phone?`<div class="s">${esc(l.company_phone)} · company listing</div>`:''}${hits}`));
   } else if(!d){
     rows.push(row('later','Occupier · Owner',`${CR.resolve_owner} cr`,`<div class="v">Identify occupier &amp; owner</div>`));
   } else if(d==='Manual door visible'){
@@ -531,6 +538,7 @@ function openSrcInfo(bid){
   document.getElementById('pm-body').innerHTML=
     kv('Occupant',esc(l.occupant_name||'N/A'))+kv('Found by',esc(l.occupant_source||'unrecorded'))+
     kv('Owner',esc(l.owner_name||'N/A'))+(l.owner_source?kv('Found by',esc(l.owner_source)):'')+
+    (l.company_phone?kv('Company phone',esc(l.company_phone)+' · listing'):'')+
     kv('Contract signer',l.decision_side?({owner:'Owner',occupant:'Occupant',fm:'Facilities company'})[l.decision_side]:'To determine');
   const btn=document.getElementById('pm-enrich'); btn.style.display='none';
   document.getElementById('pmodal').classList.add('open');
@@ -538,16 +546,23 @@ function openSrcInfo(bid){
 /* the basket: every check in progress, across the map */
 function openBasket(){
   const KL={resolve_owner:'Occupier & owner',find_contacts:'Contact search',check_email:'Email check',door_check:'Door check',scan:'Map scan',import:'Import',rebase:'Rebase',move_to_ib:'Installed base'};
+  /* the AI worker runs at :49 every hour; a queued item names its run instead of spinning */
+  const nxt=new Date(); nxt.setMinutes(49,0,0); if(Date.now()>nxt.getTime()) nxt.setHours(nxt.getHours()+1);
+  const nt=nxt.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
   const items=(S.pendingIntents||[]).map(it=>{
     const bid=it.payload&&it.payload.building_id;
     const b=bid?S.buildings.find(x=>x.id===bid):null;
     const nm=b?b.name:(it.payload&&(it.payload.site_name||it.payload.query))||vlabel((it.payload&&it.payload.vertical)||'')||'';
     const tt=it.created_at?new Date(it.created_at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'';
-    return {k:KL[it.kind]||it.kind,n:nm,t:tt,bid:bid};
+    const ld=b?leadOf(b):null;
+    let k=KL[it.kind]||it.kind;
+    if(it.kind==='resolve_owner'&&ld&&ld.occupant_name) k='Register check';
+    const fresh=it.created_at&&(Date.now()-new Date(it.created_at).getTime()<120000);
+    return {k:k,n:nm,t:tt,bid:bid,fresh:fresh};
   });
   document.getElementById('pm-name').textContent='In progress · '+items.length;
   document.getElementById('pm-body').innerHTML=items.length
-    ? items.map(x=>`<div class="kv" ${x.bid?`style="cursor:pointer" onclick="closePerson();openCard('${x.bid}')"`:''}><div class="l">${x.k}</div><div class="v"><i class="spinb"></i>${esc(x.n)} <span style="color:var(--wc-text-3);font-weight:400">· ${x.t}</span></div></div>`).join('')
+    ? items.map(x=>`<div class="kv" ${x.bid?`style="cursor:pointer" onclick="closePerson();openCard('${x.bid}')"`:''}><div class="l">${x.k}</div><div class="v">${x.fresh?'<i class="spinb"></i>':''}${esc(x.n)} <span style="color:var(--wc-text-3);font-weight:400">· ${x.t}${x.fresh?'':' · AI worker '+nt}</span></div></div>`).join('')
     : '<div class="empty">The basket is empty.</div>';
   const btn=document.getElementById('pm-enrich'); btn.style.display='none';
   document.getElementById('pmodal').classList.add('open');
