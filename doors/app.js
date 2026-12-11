@@ -89,6 +89,15 @@ document.head.insertAdjacentHTML('beforeend','<style>'+
 '.cand .match .t{font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--wc-text-2)}'+
 '.mnote{font-size:12px;color:var(--wc-text-2);padding:2px 2px 8px}'+
 '.fnote{flex:1;font-size:12.5px;color:var(--wc-text-2)}'+
+'.chip{background:rgba(255,255,255,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-color:rgba(45,50,62,.22)}'+
+'.chip.active{background:var(--wc-surface-blue)}'+
+'.chip.sub{padding:6px 13px;font-size:12.5px}'+
+'.chip.subon{border-color:var(--wc-blue);color:var(--wc-blue-d50);background:var(--wc-surface-blue)}'+
+'.chip.ghost{background:rgba(45,50,62,.78);color:#fff;border-color:transparent;backdrop-filter:blur(8px)}'+
+'.chip.ghost b{color:#cdd3dc}'+
+'.lastscan{background:rgba(255,255,255,.78);backdrop-filter:blur(8px)}'+
+'.chiprow.territory{top:124px}'+
+'.panel{top:164px}'+
 '</style>');
 document.head.insertAdjacentHTML('beforeend','<style>@keyframes wcspin{to{transform:rotate(360deg)}}.spinb{display:inline-block;width:11px;height:11px;border:2px solid var(--wc-yellow-d25);border-top-color:transparent;border-radius:50%;animation:wcspin .7s linear infinite;vertical-align:-1px;margin-right:5px}</style>');
 
@@ -111,7 +120,7 @@ async function doSignup(){
 sb.auth.getSession().then(({data})=>{ if(data.session){document.getElementById('login').style.display='none'; boot();} });
 
 /* ---------- data ---------- */
-async function boot(){ drawBase(); await loadAll(); if(GMAPS_KEY&&!window._gmap){document.getElementById('mapnote').style.display='none'; loadGoogle();} render(); }
+async function boot(){ const _pl=document.querySelector('.panel-h > div'); if(_pl){_pl.style.fontSize='11.5px';_pl.style.letterSpacing='.1em';_pl.style.color='#cdd3dc';_pl.style.marginBottom='4px';} drawBase(); await loadAll(); if(GMAPS_KEY&&!window._gmap){document.getElementById('mapnote').style.display='none'; loadGoogle();} render(); }
 async function loadAll(){
   const [t,v,b,l,p,w,sc,iq] = await Promise.all([
     sb.from('tenants').select('*').limit(1).single(),
@@ -192,11 +201,22 @@ function renderTabs(){
 }
 function renderVerts(){
   const byV={}; S.buildings.forEach(b=>byV[b.vertical]=(byV[b.vertical]||0)+1);
-  const vis=S.showAllVerts?S.verts:S.verts.slice(0,9), more=S.verts.length-9;
+  if(!S.showVerts){
+    /* collapsed: the kept category leads the row, its subcategories follow, one chip reopens the full list */
+    const base=S.buildings.filter(x=>x.vertical===S.vert&&!x.excluded_reason);
+    const stc={}; base.forEach(x=>{ if(x.subtype) stc[x.subtype]=(stc[x.subtype]||0)+1; });
+    window._subsTop=Object.keys(stc).sort((a2,b2)=>stc[b2]-stc[a2]).slice(0,8);
+    document.getElementById('vchips').innerHTML=
+      `<button class="chip active" title="Change category" onclick="S.showVerts=true;render()">${esc(vlabel(S.vert))} ${byV[S.vert]?`<b>${byV[S.vert]}</b>`:''}</button>`
+      + window._subsTop.map((t,i2)=>`<button class="chip sub ${S.subtype===t?'subon':''}" onclick="togSubTop(${i2})">${esc(t)}<b>${stc[t]}</b></button>`).join('')
+      + `<button class="chip ghost" onclick="S.showVerts=true;render()">All categories ›</button>`;
+    return;
+  }
   document.getElementById('vchips').innerHTML=
-    vis.map(v=>`<button class="chip ${S.vert===v.slug?'active':''}" onclick="S.vert='${v.slug}';S.subtype='';S.sel=null;closeCard();render()">${esc(v.label)} ${byV[v.slug]?`<b>${byV[v.slug]}</b>`:''}</button>`).join('')
-    +(more>0?`<button class="chip" onclick="S.showAllVerts=!S.showAllVerts;render()">${S.showAllVerts?'Fewer':'+ '+more+' more'}</button>`:'');
+    S.verts.map(v=>`<button class="chip ${S.vert===v.slug?'active':''}" onclick="S.vert='${v.slug}';S.subtype='';S.sel=null;S.showVerts=false;closeCard();render()">${esc(v.label)} ${byV[v.slug]?`<b>${byV[v.slug]}</b>`:''}</button>`).join('')
+    +`<button class="chip ghost" onclick="S.showVerts=false;render()">‹ Hide</button>`;
 }
+function togSubTop(i){ const t=(window._subsTop||[])[i]; S.subtype=(S.subtype===t?'':t); render(); }
 function renderScan(){
   const btn=document.getElementById('scanbtn');
   btn.innerHTML=`Scan view · ${esc(vlabel(S.vert))} · <b>${CR.scan} credits</b>`;
@@ -221,14 +241,8 @@ function renderPanel(){
   const subs=[['all','All'],['candidate','Candidates'],['confirmed','Confirmed'],['withcontact','With contact'],['chains','Chains'],['excluded','Excluded']];
   const counts={all:scoped().length,candidate:0,confirmed:0,withcontact:0,excluded:0,chains:Object.keys(g).length};
   scoped().forEach(b=>counts[statusOf(b)]++);
-  const base=S.buildings.filter(x=>(x.vertical===S.vert||S.vert==='all')&&(!S.q||(x.name+' '+(x.address||'')+' '+(x.parent_group||'')).toLowerCase().includes(S.q.toLowerCase())));
-  const stc={}; base.forEach(x=>{ if(x.subtype) stc[x.subtype]=(stc[x.subtype]||0)+1; });
-  window._subs=Object.keys(stc).sort((a2,b2)=>stc[b2]-stc[a2]).slice(0,10);
-  const stRow=window._subs.length>1
-    ? '<div class="subs" style="margin-top:4px">'+window._subs.map((t,i)=>`<button class="spill ${S.subtype===t?'active':''}" onclick="togSub(${i})">${esc(t)}<b>${stc[t]}</b></button>`).join('')+'</div>'
-    : '';
   document.getElementById('p-subs').innerHTML=subs.map(([k,l])=>
-    `<button class="spill ${S.tab===k?'active':''}" onclick="S.tab='${k}';render()">${l}<b>${counts[k]}</b></button>`).join('')+stRow;
+    `<button class="spill ${S.tab===k?'active':''}" onclick="S.tab='${k}';render()">${l}<b>${counts[k]}</b></button>`).join('');
 
   // rows: chains collapse
   let rows=''; const done=new Set();
@@ -352,7 +366,7 @@ function checkTable(b,l,ppl){
   const rows=[];
   if(d){
     const cls=d==='Manual door visible'?'out':(MODERNISE(d)?'mod':'done');
-    rows.push(`<div class="step ${cls}" onclick="openSV('${b.id}')" style="cursor:pointer"><span class="lbl">Door</span><div class="val"><div class="v">${DOORLBL[d]||esc(d)}</div><div class="s">Street View · ${fmtD(l.door_check_at)}</div></div></div>`);
+    rows.push(`<div class="step ${cls}" onclick="openSV('${b.id}')" style="cursor:pointer"><span class="lbl">Door</span><div class="val"><div class="v">${DOORLBL[d]||esc(d)}${l.door_subtype?' · '+esc(l.door_subtype):''}</div><div class="s">Street View · ${fmtD(l.door_check_at)}</div></div></div>`);
   } else {
     rows.push(`<div class="step cur" onclick="openSV('${b.id}')"><span class="lbl">Door</span><div class="val"><div class="v">Check the door</div></div><span class="go">Run · ${CR.door_check} cr ›</span></div>`);
   }
@@ -532,12 +546,20 @@ function pollLead(bid,left){
 let svFor=null;
 function openSV(bid,mode){
   svFor=bid; const b=S.buildings.find(x=>x.id==bid)||S.buildings.find(x=>x.id===bid), l=leadOf(b);
-  if(!document.getElementById('sv-reset')){
-    const mc=document.querySelector('#svmodal .mclose');
-    if(mc) mc.insertAdjacentHTML('afterend','<button id="sv-reset" class="clbtn" style="position:absolute;top:12px;right:46px;margin:0;padding:4px 10px" onclick="openSV(svFor)">Reset view</button>');
+  const vr=document.getElementById('sv-vout');
+  if(!document.getElementById('sv-reset')&&vr&&vr.parentElement){
+    vr.parentElement.insertAdjacentHTML('beforeend','<button id="sv-reset" class="tagbtn" style="font-size:12px;padding:4px 14px;margin-left:auto" onclick="openSV(svFor)">Reset view</button>');
+  }
+  /* door-type pills: the tenant's configured automatic-door types; one tap tags the door and its type */
+  if(!document.getElementById('sv-dtypes')&&vr&&vr.parentElement){
+    vr.parentElement.insertAdjacentHTML('afterend','<div id="sv-dtypes" style="padding:6px 24px 0;display:flex;gap:6px;flex-wrap:wrap;align-items:center"></div>');
   }
   document.getElementById('sv-title').textContent='Door check · '+b.name;
   const sva=document.getElementById('sv-addr'); if(sva)sva.textContent=b.address||'';
+  const dts=(S.tenant&&S.tenant.door_types&&S.tenant.door_types.length)?S.tenant.door_types:['Sliding door','Revolving door','Swing door','Speed gate','Folding door'];
+  window._dts=dts;
+  const dbox=document.getElementById('sv-dtypes');
+  if(dbox) dbox.innerHTML='<span style="font-size:11px;color:var(--wc-text-2)">Door type:</span>'+dts.map((t,i)=>`<button class="tagbtn ${l&&l.door_subtype===t?'on':''}" style="font-size:12px;padding:4px 12px" onclick="tagDoorType(${i})">${esc(t)}</button>`).join('');
   const box=document.getElementById('sv-img');
   window._svAlt=null; window._svWant=mode||'out';
   segSV('out'); const vi=document.getElementById('sv-vinn'); if(vi)vi.style.opacity='.55';
@@ -640,6 +662,12 @@ async function addSpotted(nmEnc,adEnc,pid,btn){
     if(btn){btn.textContent='Added ✓';}
   }
 }
+async function tagDoorType(i){
+  const t=(window._dts||[])[i]; if(!t||!svFor) return;
+  window._doorSub=t;
+  document.querySelectorAll('#sv-dtypes .tagbtn').forEach((x,xi)=>x.classList.toggle('on',xi===i));
+  await tagDoor('Automatic door visible');
+}
 async function tagDoor(tag){
   try{
     const bid=svFor;
@@ -651,7 +679,8 @@ async function tagDoor(tag){
       if(r.error){ toast('Door check failed: '+r.error.message); return; }
       await loadAll(); l=S.leads[bid];
     }
-    const u=await sb.from('leads').update({door_check:tag, door_check_at:new Date().toISOString(), credits_spent:(l.credits_spent||0)+CR.door_check}).eq('id',l.id);
+    const u=await sb.from('leads').update({door_check:tag, door_subtype:(tag==='Automatic door visible'?(window._doorSub||l.door_subtype||null):null), door_check_at:new Date().toISOString(), credits_spent:(l.credits_spent||0)+CR.door_check}).eq('id',l.id);
+    window._doorSub=null;
     if(u.error){ toast('Door check failed: '+u.error.message); return; }
     await sb.from('intents').update({status:'done',result:tag,processed_by:'app',processed_at:new Date().toISOString()}).eq('kind','door_check').eq('status','pending').eq('payload->>lead_id',l.id);
     await spend('door_check',CR.door_check,'lead',l.id,tag);
