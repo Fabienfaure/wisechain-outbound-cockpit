@@ -95,7 +95,7 @@ document.head.insertAdjacentHTML('beforeend','<style>'+
 '.chip.active{background:#fff}'+
 '.chip.cat{background:var(--wc-dark);border-color:var(--wc-dark);color:#fff}'+
 '.chip.cat b{color:var(--wc-blue);opacity:1}'+
-'.chip.sub{padding:6px 13px;font-size:12.5px;font-weight:400;border:1px solid var(--wc-blue);color:var(--wc-blue-d50)}'+
+'.chip.sub{padding:6px 13px;font-size:12.5px;font-weight:500;border:1px solid var(--wc-blue);color:var(--wc-blue-d50);background:#fff}'+
 '.chip.sub b{color:var(--wc-blue-d50);opacity:.7}'+
 '.chip.subon{background:var(--wc-surface-blue);font-weight:600}'+
 '.chip.sub.none{border-style:dashed;border-color:rgba(45,50,62,.35);color:var(--wc-text-2)}'+
@@ -103,8 +103,17 @@ document.head.insertAdjacentHTML('beforeend','<style>'+
 '.chip.ghost{background:rgba(45,50,62,.85);color:#fff;border-color:transparent}'+
 '.chip.ghost b{color:#cdd3dc}'+
 '.lastscan{background:rgba(255,255,255,.92)}'+
-'.chiprow.territory{top:124px}'+
-'.panel{top:164px}'+
+'.chiprow.verticals{top:94px}'+
+'.chiprow.territory{top:134px}'+
+'.panel{top:174px}'+
+'#card.open{display:flex;flex-direction:column}'+
+'#card .cbody{flex:1;min-height:0;overflow-y:auto;padding-right:2px}'+
+'#card .cfoot{flex:none;display:flex;align-items:center;gap:10px;border-top:1px solid var(--wc-border-soft);padding-top:10px;margin-top:8px}'+
+'.svrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;width:100%;margin:3px 0}'+
+'.svgl{font-size:11px;color:var(--wc-text-2);flex:none;width:118px;text-align:right}'+
+'.nbw{display:inline-flex;align-items:center;gap:1px}'+
+'.nbx{border:0;background:transparent;color:var(--wc-text-3);cursor:pointer;font-size:14px;padding:0 3px}'+
+'.nbx:hover{color:var(--wc-red)}'+
 '</style>');
 document.head.insertAdjacentHTML('beforeend','<style>@keyframes wcspin{to{transform:rotate(360deg)}}.spinb{display:inline-block;width:11px;height:11px;border:2px solid var(--wc-yellow-d25);border-top-color:transparent;border-radius:50%;animation:wcspin .7s linear infinite;vertical-align:-1px;margin-right:5px}</style>');
 
@@ -330,6 +339,7 @@ function openCard(id,silent){
   }
   c.innerHTML=`
     <button class="close" onclick="closeCard()">×</button>
+    <div class="cbody">
     <div style="display:flex;align-items:center;gap:8px;padding-right:26px;flex-wrap:wrap">
       <h2 style="flex:1;min-width:160px;margin:0;padding-right:0">${esc(b.name)}</h2>
       ${lt?`<span class="pillt ${lt.cls}">${lt.lbl}</span>`:''}
@@ -346,7 +356,6 @@ function openCard(id,silent){
       </div>
       ${checkTable(b,l,ppl)}
     </div>
-    <div style="display:flex;align-items:center;gap:10px;margin-top:12px">${foot}</div>
     <div class="sec"><div class="sl">Contacts</div>
       ${ppl.length? ppl.map(p=>`<div class="prow"><div style="flex:1;min-width:0">
           <div class="pn" style="cursor:pointer;color:var(--wc-blue-d50)" onclick="openPerson('${p.id}');event.stopPropagation()">${esc(p.full_name)}</div>
@@ -354,7 +363,9 @@ function openCard(id,silent){
         </div>${p.email?`<span class="estat ${p.email_status}" style="cursor:pointer;flex:none" title="The proof behind this verdict" onclick="openProof('${p.id}')">${estLabel(p.email_status)}</span>`:''}
         <button class="clbtn ${p.in_contact_list?'in':''}" style="flex:none" onclick="${p.in_contact_list?'openCL()':`toggleCL('${p.id}',true)`};event.stopPropagation()">${p.in_contact_list?'View list':'Add to contact list'}</button></div>`).join('')
        : '<div class="empty">No contacts yet.</div>'}
-    </div>`;
+    </div>
+    </div>
+    <div class="cfoot">${foot}</div>`;
   c.classList.add('open');
   if(b.lat&&window.google&&google.maps&&google.maps.StreetViewService&&!((window._svCache||{})[b.id])){
     resolvePano(b,(hit)=>{ if(hit&&S.sel===b.id){ const im=document.querySelector('#card .img img'); if(im) im.src=svUrl(b,150,118); } });
@@ -384,10 +395,10 @@ function checkTable(b,l,ppl){
     rows.push(row('cur','Door presence',`Run · ${CR.door_check} cr ›`,`<div class="v">Check the door</div>`,`openSV('${b.id}')`));
   }
   const cands=(l&&l.occupant_candidates)||[];
-  if(pend.indexOf('resolve_owner')>=0){
+  if(pend.indexOf('resolve_owner')>=0&&!(l&&l.occupant_name)){
     rows.push(row('run','Occupier · Owner','',`<div class="v"><i class="spinb"></i>Identifying…</div>`));
   } else if(l&&l.occupant_name){
-    const extra=(l.owner_name?' · owner '+esc(l.owner_name):'')+(l.decision_side?' · signs: '+({owner:'owner',occupant:'occupier',fm:'facilities'})[l.decision_side]:'');
+    const extra=(l.owner_name?' · owner '+esc(l.owner_name):'')+(l.decision_side?' · signs: '+({owner:'owner',occupant:'occupier',fm:'facilities'})[l.decision_side]:'')+(pend.indexOf('resolve_owner')>=0?' · register check running':'');
     const hits=cands.length>1?`<div class="s" style="color:var(--wc-yellow-d25)" onclick="openOccPick('${b.id}');event.stopPropagation()">${cands.length} hits · review the pick ›</div>`:'';
     rows.push(row('done','Occupier · Owner','',`<div class="v">${esc(l.occupant_name)}</div><div class="s" onclick="openSrcInfo('${b.id}')">${esc((l.occupant_source||'').split(' · ')[0]||'')}${extra}</div>${hits}`));
   } else if(!d){
@@ -397,7 +408,7 @@ function checkTable(b,l,ppl){
   } else {
     rows.push(row('cur','Occupier · Owner',`Run · ${CR.resolve_owner} cr ›`,`<div class="v">Identify occupier &amp; owner</div>`,`act('resolve_owner','${b.id}')`));
   }
-  if(pend.indexOf('find_contacts')>=0){
+  if(pend.indexOf('find_contacts')>=0&&!ppl.length){
     rows.push(row('run','Contact','',`<div class="v"><i class="spinb"></i>Searching…</div>`));
   } else if(ppl.length){
     const p=ppl[0];
@@ -563,16 +574,25 @@ function openSV(bid,mode){
   if(!document.getElementById('sv-reset')&&vr&&vr.parentElement){
     vr.parentElement.insertAdjacentHTML('beforeend','<button id="sv-reset" class="tagbtn" style="font-size:12px;padding:4px 14px;margin-left:auto" onclick="openSV(svFor)">Reset view</button>');
   }
-  /* door-type pills: the tenant's configured automatic-door types; one tap tags the door and its type */
-  if(!document.getElementById('sv-dtypes')&&vr&&vr.parentElement){
-    vr.parentElement.insertAdjacentHTML('afterend','<div id="sv-dtypes" style="padding:6px 24px 0;display:flex;gap:6px;flex-wrap:wrap;align-items:center"></div>');
-  }
+  const od=document.getElementById('sv-dtypes'); if(od) od.remove();
   document.getElementById('sv-title').textContent='Door check · '+b.name;
   const sva=document.getElementById('sv-addr'); if(sva)sva.textContent=b.address||'';
+  /* the verdict strip under the image: three labelled groups, one tap files the lead */
   const dts=(S.tenant&&S.tenant.door_types&&S.tenant.door_types.length)?S.tenant.door_types:['Sliding door','Revolving door','Swing door','Speed gate','Folding door'];
   window._dts=dts;
-  const dbox=document.getElementById('sv-dtypes');
-  if(dbox) dbox.innerHTML='<span style="font-size:11px;color:var(--wc-text-2)">Door type:</span>'+dts.map((t,i)=>`<button class="tagbtn ${l&&l.door_subtype===t?'on':''}" style="font-size:12px;padding:4px 12px" onclick="tagDoorType(${i})">${esc(t)}</button>`).join('');
+  const auto=l&&l.door_check==='Automatic door visible';
+  const sf=document.getElementById('sv-foot');
+  if(sf) sf.innerHTML=
+    '<div class="svrow"><span class="svgl">Service lead:</span>'
+      +dts.map((t,i)=>`<button class="tagbtn ${auto&&l.door_subtype===t?'on':''}" style="font-size:12px;padding:4px 12px" onclick="tagDoorType(${i})">${esc(t.replace(' door',''))}</button>`).join('')
+      +`<button class="tagbtn ${auto&&!l.door_subtype?'on':''}" data-tag="Automatic door visible" style="font-size:12px;padding:4px 12px" onclick="tagDoor(this.dataset.tag)">Automatic · other</button></div>`
+    +'<div class="svrow"><span class="svgl">Modernisation:</span>'
+      +`<button class="tagbtn ${l&&l.door_check==='Manual door - wood frame'?'on':''}" data-tag="Manual door - wood frame" style="font-size:12px;padding:4px 12px" onclick="tagDoor(this.dataset.tag)">Manual · wood frame</button>`
+      +`<button class="tagbtn ${l&&l.door_check==='Manual door - aluminium frame'?'on':''}" data-tag="Manual door - aluminium frame" style="font-size:12px;padding:4px 12px" onclick="tagDoor(this.dataset.tag)">Manual · aluminium</button></div>`
+    +'<div class="svrow"><span class="svgl">Other:</span>'
+      +`<button class="tagbtn ${l&&l.door_check==='No door visible from the street'?'on':''}" data-tag="No door visible from the street" style="font-size:12px;padding:4px 12px" onclick="tagDoor(this.dataset.tag)">Other door · confirm by call</button>`
+      +`<button class="tagbtn ${l&&l.door_check==='Manual door visible'?'on':''}" data-tag="Manual door visible" style="font-size:12px;padding:4px 12px" onclick="tagDoor(this.dataset.tag)">No interest · close</button>`
+      +'<button class="txtbtn" style="margin-left:auto" onclick="closeSV()">Close</button></div>';
   const box=document.getElementById('sv-img');
   window._svAlt=null; window._svWant=mode||'out';
   segSV('out'); const vi=document.getElementById('sv-vinn'); if(vi)vi.style.opacity='.55';
@@ -599,7 +619,6 @@ function openSV(bid,mode){
       ? `<img src="${svUrl(b,640,340)}" style="width:100%;height:100%;object-fit:cover">`
       : 'Street View turns on with the Google Maps key.';
   }
-  document.querySelectorAll('#sv-foot .tagbtn').forEach(x=>x.classList.toggle('on', !!l&&l.door_check===x.dataset.tag));
   const spin=document.getElementById('sv-spin');
   if(spin) spin.href='https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+b.lat+','+b.lng;
   document.getElementById('svmodal').classList.add('open');
@@ -648,14 +667,20 @@ async function nearBySV(b,ll){
       body:JSON.stringify({maxResultCount:6,locationRestriction:{circle:{center:{latitude:ll.lat(),longitude:ll.lng()},radius:45}}})});
     const j=await r.json();
     const have=new Set(S.buildings.map(x=>x.place_id));
-    const near=(j.places||[]).filter(p=>p.id!==b.place_id&&!have.has(p.id)&&p.displayName).slice(0,4);
+    const ig=window._nbIg||new Set();
+    const near=(j.places||[]).filter(p=>p.id!==b.place_id&&!have.has(p.id)&&!ig.has(p.id)&&p.displayName).slice(0,4);
     if(!near.length) return;
     box.innerHTML='<span style="font-size:12px;color:var(--wc-text-2)">Next door here:</span>'+near.map(p=>{
       const nm=encodeURIComponent(p.displayName.text), ad=encodeURIComponent(p.formattedAddress||'');
       const typ=p.primaryTypeDisplayName?' · '+esc(p.primaryTypeDisplayName.text):'';
-      return `<button class="tagbtn" style="font-size:12px;padding:3px 10px" onclick="addSpotted('${nm}','${ad}','${p.id}',this)">+ ${esc(p.displayName.text)}${typ}</button>`;
+      return `<span class="nbw"><button class="tagbtn" style="font-size:12px;padding:3px 10px" onclick="addSpotted('${nm}','${ad}','${p.id}',this)">+ ${esc(p.displayName.text)}${typ}</button><button class="nbx" title="Ignore this one" onclick="nbIgnore('${p.id}')">×</button></span>`;
     }).join('');
   }catch(e){}
+}
+function nbIgnore(pid){
+  (window._nbIg=window._nbIg||new Set()).add(pid);
+  const b=S.buildings.find(x=>x.id===svFor);
+  if(b){ const c=(window._svCache||{})[b.id]; nearBySV(b, c&&c.ll ? c.ll : new google.maps.LatLng(b.lat,b.lng)); }
 }
 async function addSpotted(nmEnc,adEnc,pid,btn){
   const name=decodeURIComponent(nmEnc), addr=decodeURIComponent(adEnc);
@@ -678,7 +703,6 @@ async function addSpotted(nmEnc,adEnc,pid,btn){
 async function tagDoorType(i){
   const t=(window._dts||[])[i]; if(!t||!svFor) return;
   window._doorSub=t;
-  document.querySelectorAll('#sv-dtypes .tagbtn').forEach((x,xi)=>x.classList.toggle('on',xi===i));
   await tagDoor('Automatic door visible');
 }
 async function tagDoor(tag){
@@ -692,7 +716,7 @@ async function tagDoor(tag){
       if(r.error){ toast('Door check failed: '+r.error.message); return; }
       await loadAll(); l=S.leads[bid];
     }
-    const u=await sb.from('leads').update({door_check:tag, door_subtype:(tag==='Automatic door visible'?(window._doorSub||l.door_subtype||null):null), door_check_at:new Date().toISOString(), credits_spent:(l.credits_spent||0)+CR.door_check}).eq('id',l.id);
+    const u=await sb.from('leads').update({door_check:tag, door_subtype:(tag==='Automatic door visible'?(window._doorSub||null):null), door_check_at:new Date().toISOString(), credits_spent:(l.credits_spent||0)+CR.door_check}).eq('id',l.id);
     window._doorSub=null;
     if(u.error){ toast('Door check failed: '+u.error.message); return; }
     await sb.from('intents').update({status:'done',result:tag,processed_by:'app',processed_at:new Date().toISOString()}).eq('kind','door_check').eq('status','pending').eq('payload->>lead_id',l.id);
@@ -700,12 +724,12 @@ async function tagDoor(tag){
     document.querySelectorAll('#sv-foot .tagbtn').forEach(x=>x.classList.toggle('on',x.dataset.tag===tag));
     if(tag==='Manual door visible'){
       await sb.from('buildings').update({excluded_reason:'out_of_scope'}).eq('id',bid);
-      toast('Manual door confirmed. The building leaves the live list.');
+      toast('Closed. The building leaves the live list.');
     } else {
       if(b.excluded_reason==='out_of_scope') await sb.from('buildings').update({excluded_reason:null}).eq('id',bid);
       toast(tag==='Automatic door visible'?'Automatic door confirmed. A service lead: chase the people inside.'
         :MODERNISE(tag)?'Old frame confirmed. A modernisation lead: call and pitch the new installation.'
-        :'No door visible. The category keeps it live; confirm by call.');
+        :'Door type open. The category keeps it live; confirm by call.');
     }
     setTimeout(async()=>{ closeSV(); await refresh(); openCard(bid,true); }, 900);
   }catch(e){ toast('Door check failed: '+e.message); }
