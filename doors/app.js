@@ -341,10 +341,12 @@ function openCard(id,silent){
   } else {
     const doorGood=!!(l&&(l.door_check==='Automatic door visible'||MODERNISE(l.door_check)));
     const disc=`<button class="btn" style="border-color:transparent;color:var(--wc-red)" onclick="discardB('${b.id}')">${b.vertical==='imported'&&!l?'Remove':'Discard'}</button>`;
-    const ib=(l&&l.atlas_site_id)
-      ? `<span class="fnote">In Installed base · ${l.atlas_site_id}</span>`
-      : (doorGood&&l&&l.occupant_name ? `<span class="fnote"></span><button class="btn primary" onclick="openIB('${b.id}')">Move to Installed base</button>` : '<span class="fnote"></span>');
-    foot=disc+ib;
+    if(l&&l.atlas_site_id){
+      foot=`<span class="fnote">In Installed base · <a href="#" onclick="openIBList();return false" style="color:var(--wc-blue-d50);font-weight:600">${l.atlas_site_id} ›</a></span>`;
+    } else {
+      const ib=(doorGood&&l&&l.occupant_name ? `<span class="fnote"></span><button class="btn primary" onclick="openIB('${b.id}')">Move to Installed base</button>` : '<span class="fnote"></span>');
+      foot=disc+ib;
+    }
   }
   c.innerHTML=`
     <button class="close" onclick="closeCard()">×</button>
@@ -362,6 +364,7 @@ function openCard(id,silent){
           <button class="clbtn" style="margin:0;padding:3px 9px" onclick="openSV('${b.id}','out')">Street</button>
           <button class="clbtn" style="margin:0;padding:3px 9px" onclick="openSV('${b.id}','inn')">Inside</button>
         </div>
+        ${(l&&l.door_view&&l.door_view.pano)?`<div style="margin-top:7px"><div style="font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--wc-text-2);margin-bottom:2px">Street view</div><img src="${svUrlPlain(b,150,70)}" style="width:150px;height:70px;object-fit:cover;border-radius:4px;cursor:zoom-in" onclick="openSV('${b.id}','out')" title="Open the live street view"></div><div style="font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--wc-text-2);margin-top:5px;text-align:center">Tagged door above</div>`:``}
       </div>
       ${checkTable(b,l,ppl)}
     </div>
@@ -545,6 +548,9 @@ function dvUrl(dv,w,h){ return `https://maps.googleapis.com/maps/api/streetview?
 function svUrl(b,w,h){
   const l=S.leads[b.id];
   if(l&&l.door_view&&l.door_view.pano) return dvUrl(l.door_view,w,h);
+  return svUrlPlain(b,w,h);
+}
+function svUrlPlain(b,w,h){
   const c=(window._svCache||{})[b.id];
   if(c) return `https://maps.googleapis.com/maps/api/streetview?size=${w}x${h}&pano=${c.pano}&heading=${Math.round(c.heading)}&fov=90&key=${GMAPS_KEY}`;
   const loc=b.address?encodeURIComponent(b.address):(b.lat+','+b.lng);
