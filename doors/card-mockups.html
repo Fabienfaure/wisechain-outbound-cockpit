@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DOORS card redesign — mockups</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Open+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --wc-blue:#58BEEF;--wc-blue-l80:#dcf2fc;--wc-blue-l60:#b9e5f9;--wc-blue-d25:#129ede;--wc-blue-d50:#0C6994;
+  --wc-dark:#2D323E;--wc-yellow:#FBB24C;--wc-yellow-l80:#fef0db;--wc-yellow-d25:#f08e05;
+  --wc-red:#D93235;--wc-turq:#10A8A9;--wc-turq-l80:#c4f9f9;
+  --wc-green:#00cc00;--wc-green-d25:#009900;--wc-green-l80:#c2ffc2;
+  --wc-text:#1a1a1a;--wc-text-2:#6c757d;--wc-text-3:#9ca3af;
+  --wc-border:#e1e4e8;--wc-border-soft:#f1f3f5;--wc-bg:#f8f9fa;--wc-surface-blue:#f8fbff;
+  --radius-sm:4px;--radius-md:6px;--radius-lg:8px;
+  --shadow-subtle:0 2px 12px rgba(0,0,0,0.04);--shadow-strong:0 20px 60px rgba(0,0,0,0.3);
+  --font-display:'IBM Plex Sans',sans-serif;--font-body:'Open Sans',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font-body);color:var(--wc-text);background:var(--wc-bg);font-size:14px;padding:28px}
+h1{font-family:var(--font-display);font-size:22px;margin-bottom:4px}
+.sub{color:var(--wc-text-2);margin-bottom:24px;max-width:860px}
+.wrap{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}
+.coltitle{font-family:var(--font-display);font-size:11.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--wc-blue-d25);margin:0 0 10px 2px}
+
+/* ---------- the card ---------- */
+.card{width:430px;background:#fff;border-radius:10px;box-shadow:var(--shadow-strong);padding:20px 22px}
+.card h2{font-family:var(--font-display);font-size:20px;font-weight:700;line-height:1.25}
+.hrow{display:flex;align-items:flex-start;gap:10px}
+.hrow h2{flex:1}
+.pillo{border:1.5px solid var(--wc-blue);color:var(--wc-blue-d50);border-radius:999px;padding:3px 12px;font-family:var(--font-display);font-size:12px;flex:none;margin-top:2px;white-space:nowrap}
+.addr{color:var(--wc-text-2);margin-top:3px;font-size:13px}
+.addr a{color:var(--wc-blue-d50);text-decoration:none;font-size:12px;white-space:nowrap}
+
+/* lead level: ONE status element for the whole card */
+.lvl{margin-top:16px}
+.lvl .bars{display:flex;gap:5px}
+.lvl .bars i{flex:1;height:6px;border-radius:3px;background:var(--wc-border)}
+.lvl .bars i.on{background:var(--wc-blue)}
+.lvl .bars i.on.top{background:var(--wc-green-d25)}
+.lvl .cap{display:flex;align-items:baseline;gap:8px;margin-top:7px}
+.lvl .cap b{font-family:var(--font-display);font-weight:700;font-size:14.5px}
+.lvl .cap span{font-size:12.5px;color:var(--wc-text-2)}
+.facts{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+.fact{border-radius:999px;padding:2.5px 11px;font-family:var(--font-display);font-size:11.5px;background:var(--wc-border-soft);color:var(--wc-text-2)}
+.fact.ok{background:var(--wc-green-l80);color:#0a5d0a}
+.fact.info{background:var(--wc-blue-l80);color:var(--wc-blue-d50)}
+
+/* next action: one navy button carries the process */
+.next{margin-top:16px}
+.next .lbl{font-family:var(--font-display);font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--wc-text-2);margin-bottom:7px}
+.cta{width:100%;border:0;border-radius:var(--radius-md);background:var(--wc-dark);color:#fff;font-family:var(--font-display);font-weight:600;font-size:14.5px;padding:13px 16px;cursor:pointer;display:flex;justify-content:space-between;align-items:center}
+.cta small{font-family:var(--font-display);font-weight:600;font-size:12.5px;color:var(--wc-blue)}
+.cta.go{background:var(--wc-green-d25)}
+.cta.go small{color:#eaffea}
+.later{display:flex;gap:6px;margin-top:8px}
+.later button{flex:1;border:1px solid var(--wc-border);background:#fff;color:var(--wc-text-2);border-radius:var(--radius-sm);font-family:var(--font-display);font-size:12px;padding:7px 4px;cursor:pointer}
+.later button b{color:var(--wc-text)}
+.later button.done{border-color:var(--wc-green-l80);background:var(--wc-green-l80);color:#0a5d0a;cursor:default}
+
+/* evidence row: photo + ownership, one quiet band */
+.ev{display:flex;gap:14px;margin-top:18px}
+.ev .shot{width:138px;flex:none}
+.ev .shot .ph{width:138px;height:96px;border-radius:var(--radius-md);background:#e9e4d8 url('https://maps.googleapis.com/maps/api/streetview?size=276x192&location=Lawrence%20Hill%20Health%20Centre%20Bristol&source=outdoor') center/cover;cursor:zoom-in}
+.ev .shot .vb{display:flex;gap:5px;margin-top:6px;justify-content:center}
+.ev .shot .vb button{border:1px solid var(--wc-blue);background:#fff;color:var(--wc-blue-d50);border-radius:var(--radius-sm);font-family:var(--font-display);font-size:11.5px;padding:3px 10px;cursor:pointer}
+.own{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;align-content:start}
+.own .l{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--wc-text-2);font-family:var(--font-display);font-weight:600}
+.own .v{font-family:var(--font-display);font-weight:600;font-size:13.5px;margin-top:2px}
+.own .v.dim{color:var(--wc-text-3);font-weight:400}
+.own .src{font-size:11px;color:var(--wc-text-2)}
+
+/* contacts */
+.sec{margin-top:18px}
+.sec .sl{font-family:var(--font-display);font-size:11.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--wc-blue-d25);margin-bottom:8px}
+.prow{display:flex;align-items:flex-start;gap:10px;padding:9px 0;border-bottom:1px solid var(--wc-border-soft)}
+.prow:last-child{border-bottom:0}
+.pn{font-family:var(--font-display);font-weight:600;color:var(--wc-blue-d50)}
+.pt{font-size:12px;color:var(--wc-text-2)}
+.pe{font-size:12.5px;margin-top:3px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.estat{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:2px 10px;font-size:11px;font-family:var(--font-display);font-weight:600}
+.estat i{width:7px;height:7px;border-radius:50%;display:inline-block}
+.estat.valid{background:var(--wc-green-l80);color:#0a5d0a}.estat.valid i{background:var(--wc-green-d25)}
+.estat.acc{background:var(--wc-yellow-l80);color:#8a5503}.estat.acc i{background:var(--wc-yellow-d25)}
+.estat.inv{background:#f7d6d7;color:#711517}.estat.inv i{background:var(--wc-red)}
+.estat.tbc{background:var(--wc-border-soft);color:var(--wc-text-2)}.estat.tbc i{background:var(--wc-text-3)}
+.empty{color:var(--wc-text-2);font-size:13px}
+.foot{display:flex;gap:8px;margin-top:16px;padding-top:13px;border-top:1px solid var(--wc-border);align-items:center}
+.foot .btn{border-radius:var(--radius-sm);font-family:var(--font-display);font-size:12.5px;padding:7px 13px;border:1px solid var(--wc-border);background:#fff;cursor:pointer}
+.foot .rm{margin-left:auto;border:0;background:transparent;color:var(--wc-red);font-family:var(--font-display);font-size:12.5px;cursor:pointer}
+
+/* ---------- legend panel ---------- */
+.legend{width:340px;background:#fff;border-radius:10px;box-shadow:var(--shadow-subtle);border:1px solid var(--wc-border);padding:18px 20px}
+.legend h3{font-family:var(--font-display);font-size:15px;margin-bottom:4px}
+.legend p{font-size:12.5px;color:var(--wc-text-2);margin-bottom:12px}
+.lrow{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--wc-border-soft)}
+.lrow:last-of-type{border-bottom:0}
+.lrow .n{width:30px;height:24px;border-radius:5px;background:var(--wc-blue-l80);color:var(--wc-blue-d50);font-family:var(--font-display);font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center;flex:none}
+.lrow .n.g{background:var(--wc-green-l80);color:#0a5d0a}
+.lrow div b{font-family:var(--font-display);font-size:13px;display:block}
+.lrow div span{font-size:11.5px;color:var(--wc-text-2)}
+.legend .sl2{font-family:var(--font-display);font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--wc-blue-d25);margin:16px 0 8px}
+</style>
+</head>
+<body>
+<h1>DOORS lead card — redesign mockups</h1>
+<div class="sub">One status element (the lead level), one navy action (the next rung), evidence below. The L-scale replaces A–D; email quality uses the verifier's words. IBM Plex Sans for headers and figures, Open Sans for prose.</div>
+
+<div class="wrap">
+
+<div>
+<div class="coltitle">Mockup A · mid-ladder (Lawrence Hill, L2)</div>
+<div class="card">
+  <div class="hrow"><h2>Lawrence Hill Health Centre</h2><span class="pillo">Pharmacies · Pharmacy</span></div>
+  <div class="addr">89 Hassell Dr, Bristol BS2 0AN <a href="#">Maps ↗</a></div>
+
+  <div class="lvl">
+    <div class="bars"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div>
+    <div class="cap"><b>L2 · Door confirmed</b><span>next: the occupant signs the service contract</span></div>
+    <div class="facts">
+      <span class="fact ok">Automatic door · 11 Dec</span>
+      <span class="fact">Occupant open</span>
+      <span class="fact">Owner open</span>
+    </div>
+  </div>
+
+  <div class="next">
+    <div class="lbl">Next move</div>
+    <button class="cta">Confirm the occupant <small>2 cr</small></button>
+    <div class="later">
+      <button class="done">1 · Door ✓</button>
+      <button><b>3</b> · Owner · 2 cr</button>
+      <button><b>4</b> · Contacts · 3 cr</button>
+    </div>
+  </div>
+
+  <div class="ev">
+    <div class="shot">
+      <div class="ph"></div>
+      <div class="vb"><button>Street</button><button>Inside</button></div>
+    </div>
+    <div class="own">
+      <div><div class="l">Occupant</div><div class="v dim">Unresolved</div></div>
+      <div><div class="l">Owner</div><div class="v dim">Unresolved</div></div>
+      <div><div class="l">Facilities</div><div class="v dim">Unknown</div></div>
+      <div><div class="l">Signs the contract</div><div class="v">To determine</div></div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sl">Contacts</div>
+    <div class="empty">Contacts arrive at L4. The door is confirmed, so the search starts from a live site.</div>
+  </div>
+
+  <div class="foot">
+    <button class="btn">Spent · 1 cr</button>
+    <button class="rm">Discard</button>
+  </div>
+</div>
+</div>
+
+<div>
+<div class="coltitle">Mockup B · sales-ready (L5)</div>
+<div class="card">
+  <div class="hrow"><h2>Spire Bristol Hospital</h2><span class="pillo">Hospitals · Private hospital</span></div>
+  <div class="addr">The Glen, Redland Hill, Bristol BS6 6UT <a href="#">Maps ↗</a></div>
+
+  <div class="lvl">
+    <div class="bars"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on top"></i></div>
+    <div class="cap"><b>L5 · Sales-ready</b><span>confirmed door, named occupant, valid email</span></div>
+    <div class="facts">
+      <span class="fact ok">Automatic door · 9 Dec</span>
+      <span class="fact info">Occupant · Spire Healthcare</span>
+      <span class="fact info">Owner · Spire Property Co</span>
+    </div>
+  </div>
+
+  <div class="next">
+    <div class="lbl">Next move</div>
+    <button class="cta go">Move to Installed base <small>ready</small></button>
+  </div>
+
+  <div class="ev">
+    <div class="shot">
+      <div class="ph" style="background:#dfe7df"></div>
+      <div class="vb"><button>Street</button><button>Inside</button></div>
+    </div>
+    <div class="own">
+      <div><div class="l">Occupant</div><div class="v">Spire Healthcare</div><div class="src">Companies House</div></div>
+      <div><div class="l">Owner</div><div class="v">Spire Property Co</div><div class="src">company website</div></div>
+      <div><div class="l">Facilities</div><div class="v dim">Unknown</div></div>
+      <div><div class="l">Signs the contract</div><div class="v">Occupant</div></div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sl">Contacts · 2</div>
+    <div class="prow">
+      <div style="flex:1">
+        <div class="pn">Sarah Mitchell</div>
+        <div class="pt">Estates &amp; Facilities Manager · Lusha</div>
+        <div class="pe">s.mitchell@spirehealthcare.com <span class="estat valid"><i></i>Valid · safe to send</span></div>
+      </div>
+      <button class="btn" style="border:1px solid var(--wc-blue);color:var(--wc-blue-d50);border-radius:4px;font-family:var(--font-display);font-size:11.5px;padding:5px 10px;background:#fff;cursor:pointer">Added · list</button>
+    </div>
+    <div class="prow">
+      <div style="flex:1">
+        <div class="pn">James Okafor</div>
+        <div class="pt">Operations Director · Lusha</div>
+        <div class="pe">j.okafor@spirehealthcare.com <span class="estat acc"><i></i>Accept-all · cap the volume</span></div>
+      </div>
+      <button class="btn" style="border:1px solid var(--wc-blue);color:var(--wc-blue-d50);border-radius:4px;font-family:var(--font-display);font-size:11.5px;padding:5px 10px;background:#fff;cursor:pointer">Add to list</button>
+    </div>
+  </div>
+
+  <div class="foot">
+    <button class="btn">Spent · 8 cr</button>
+    <button class="rm">Discard</button>
+  </div>
+</div>
+</div>
+
+<div>
+<div class="coltitle">The scale</div>
+<div class="legend">
+  <h3>Lead level, L1–L5</h3>
+  <p>Each rung is earned evidence; the meter is the only status element on the card.</p>
+  <div class="lrow"><div class="n">L1</div><div><b>Spotted</b><span>address + category on the map</span></div></div>
+  <div class="lrow"><div class="n">L2</div><div><b>Door confirmed</b><span>automatic door or old frame, seen on imagery</span></div></div>
+  <div class="lrow"><div class="n">L3</div><div><b>Occupant named</b><span>the trading company; owner adds a chip</span></div></div>
+  <div class="lrow"><div class="n">L4</div><div><b>Contact found</b><span>a decision-making person at site or HQ</span></div></div>
+  <div class="lrow"><div class="n g">L5</div><div><b>Sales-ready</b><span>contact carries a valid email</span></div></div>
+
+  <div class="sl2">Email quality · verifier words</div>
+  <div style="display:flex;flex-direction:column;gap:7px">
+    <span class="estat valid" style="align-self:flex-start"><i></i>Valid · safe to send</span>
+    <span class="estat acc" style="align-self:flex-start"><i></i>Accept-all · cap the volume</span>
+    <span class="estat inv" style="align-self:flex-start"><i></i>Invalid · out</span>
+    <span class="estat tbc" style="align-self:flex-start"><i></i>To check</span>
+  </div>
+  <p style="margin-top:12px;margin-bottom:0">The words carry the send decision. Accept-all is a domain setting, so the person is often real — the cap manages the bounce risk.</p>
+</div>
+</div>
+
+</div>
+</body>
+</html>
