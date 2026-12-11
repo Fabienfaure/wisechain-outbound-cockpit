@@ -514,8 +514,11 @@ async function discardB(bid){
 function maskEmail(e){ const [u,d]=e.split('@'); return (u[0]||'')+'•••••@'+d; }
 function cap(s){ return s[0].toUpperCase()+s.slice(1); }
 function estLabel(s){ return {valid:'Email verified',risky:'Email not verified',invalid:'Invalid',unchecked:'Email not verified'}[s]||cap(s||''); }
-/* one pano per building: the resolver below picks it once, and thumbnail + popup render the same frame */
+/* the tagged frame leads everywhere: thumbnail, popup and handover show what was tagged */
+function dvUrl(dv,w,h){ return `https://maps.googleapis.com/maps/api/streetview?size=${w}x${h}&pano=${dv.pano}&heading=${Math.round(dv.heading||0)}&pitch=${Math.round(dv.pitch||0)}&fov=${Math.round(dv.fov||90)}&key=${GMAPS_KEY}`; }
 function svUrl(b,w,h){
+  const l=S.leads[b.id];
+  if(l&&l.door_view&&l.door_view.pano) return dvUrl(l.door_view,w,h);
   const c=(window._svCache||{})[b.id];
   if(c) return `https://maps.googleapis.com/maps/api/streetview?size=${w}x${h}&pano=${c.pano}&heading=${Math.round(c.heading)}&fov=90&key=${GMAPS_KEY}`;
   const loc=b.address?encodeURIComponent(b.address):(b.lat+','+b.lng);
@@ -616,16 +619,28 @@ function openSV(bid,mode){
   if(b.lat&&window.google&&google.maps&&google.maps.StreetViewPanorama){
     box.innerHTML='';
     const target=new google.maps.LatLng(b.lat,b.lng);
-    resolvePano(b,(hit)=>{
+    const mk=(pid,hd,pt,zm)=>{
+      const pano=new google.maps.StreetViewPanorama(box,{pano:pid,pov:{heading:hd,pitch:pt||0},zoom:zm==null?0.6:zm,
+        addressControl:false,motionTracking:false,fullscreenControl:true});
+      window._svPano=pano;
+      /* walk the street and the next-door chips follow the pano */
+      pano.addListener('position_changed',()=>{
+        clearTimeout(window._nbT);
+        window._nbT=setTimeout(()=>{const p=pano.getPosition(); if(p)nearBySV(b,p);},700);
+      });
+      return pano;
+    };
+    const dv=l&&l.door_view;
+    if(dv&&dv.pano){
+      /* the saved frame: the popup opens on what was tagged */
+      const zm=Math.max(0,Math.log(180/Math.max(15,Math.min(120,dv.fov||90)))/Math.LN2);
+      mk(dv.pano,dv.heading||0,dv.pitch||0,zm);
+      nearBySV(b,target);
+      probeInside(box,target,dv.pano,dv.heading||0);
+    } else resolvePano(b,(hit)=>{
       if(hit){
-        const pano=new google.maps.StreetViewPanorama(box,{pano:hit.pano,pov:{heading:hit.heading,pitch:0},zoom:0.6,
-          addressControl:false,motionTracking:false,fullscreenControl:true});
+        mk(hit.pano,hit.heading,0,0.6);
         nearBySV(b,hit.ll);
-        /* walk the street and the next-door chips follow the pano */
-        pano.addListener('position_changed',()=>{
-          clearTimeout(window._nbT);
-          window._nbT=setTimeout(()=>{const p=pano.getPosition(); if(p)nearBySV(b,p);},700);
-        });
         probeInside(box,target,hit.pano,hit.heading);
       } else {
         box.innerHTML=`<img src="${svUrl(b,640,340)}" style="width:100%;height:100%;object-fit:cover">`;
@@ -667,9 +682,9 @@ function flipSV(){
   const a=window._svAlt; if(!a) return;
   a.cur=a.cur==='inn'?'out':'inn';
   if(a.cur==='inn'){
-    new google.maps.StreetViewPanorama(a.box,{pano:a.inn.pano,pov:{heading:0,pitch:0},zoom:0.4,addressControl:false,motionTracking:false,fullscreenControl:true});
+    window._svPano=new google.maps.StreetViewPanorama(a.box,{pano:a.inn.pano,pov:{heading:0,pitch:0},zoom:0.4,addressControl:false,motionTracking:false,fullscreenControl:true});
   }else{
-    new google.maps.StreetViewPanorama(a.box,{pano:a.out.pano,pov:{heading:a.out.heading,pitch:0},zoom:0.6,addressControl:false,motionTracking:false,fullscreenControl:true});
+    window._svPano=new google.maps.StreetViewPanorama(a.box,{pano:a.out.pano,pov:{heading:a.out.heading,pitch:0},zoom:0.6,addressControl:false,motionTracking:false,fullscreenControl:true});
   }
   segSV(a.cur);
 }
@@ -733,7 +748,17 @@ async function tagDoor(tag){
       if(r.error){ toast('Door check failed: '+r.error.message); return; }
       await loadAll(); l=S.leads[bid];
     }
-    const u=await sb.from('leads').update({door_check:tag, door_subtype:(tag==='Automatic door visible'?(window._doorSub||null):null), door_check_at:new Date().toISOString(), credits_spent:(l.credits_spent||0)+CR.door_check}).eq('id',l.id);
+    /* the frame of record: pano, heading, pitch and zoom at the click, so the caller sees what was tagged */
+    let dv=null;
+    try{
+      const p=window._svPano;
+      if(p&&p.getPano&&p.getPano()){
+        const pov=p.getPov()||{};
+        const z=(p.getZoom&&p.getZoom())||1;
+        dv={pano:p.getPano(),heading:Math.round(pov.heading||0),pitch:Math.round(pov.pitch||0),fov:Math.max(15,Math.min(120,Math.round(180/Math.pow(2,z))))};
+      }
+    }catch(_){}
+    const u=await sb.from('leads').update({door_check:tag, door_view:dv||l.door_view||null, door_subtype:(tag==='Automatic door visible'?(window._doorSub||null):null), door_check_at:new Date().toISOString(), credits_spent:(l.credits_spent||0)+CR.door_check}).eq('id',l.id);
     window._doorSub=null;
     if(u.error){ toast('Door check failed: '+u.error.message); return; }
     await sb.from('intents').update({status:'done',result:tag,processed_by:'app',processed_at:new Date().toISOString()}).eq('kind','door_check').eq('status','pending').eq('payload->>lead_id',l.id);
@@ -915,7 +940,7 @@ async function confirmIB(){
   const b=S.buildings.find(x=>x.id===ibFor), l=leadOf(b);
   const siteId='SITE-'+b.id.slice(0,8).toUpperCase();
   await sb.from('leads').update({state:'handed_over',atlas_site_id:siteId}).eq('id',l.id);
-  await intent('move_to_ib',{lead_id:l.id,site_name:document.getElementById('ib-name').value,company:document.getElementById('ib-co').value});
+  await intent('move_to_ib',{lead_id:l.id,site_name:document.getElementById('ib-name').value,company:document.getElementById('ib-co').value,door_view:l.door_view||null,door_image:(l.door_view&&l.door_view.pano)?dvUrl(l.door_view,640,400):svUrl(b,640,400)});
   closeIB(); toast('Site created in Installed base · '+siteId);
   await refresh(); openCard(ibFor,true);
 }
