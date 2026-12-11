@@ -300,7 +300,7 @@ function openCard(id,silent){
     <div class="sec"><div class="sl">Contacts</div>
       ${ppl.length? ppl.map(p=>`<div class="prow"><div>
           <div class="pn" style="cursor:pointer;color:var(--wc-blue-d50)" onclick="openPerson('${p.id}');event.stopPropagation()">${esc(p.full_name)}</div><div class="pt">${esc(p.title||'')} · ${esc(p.source||'')}</div>
-          ${p.email?`<div class="pe">${esc(p.email)} <span class="estat ${p.email_status}">${estLabel(p.email_status)}</span></div>`:''}
+          ${p.email?`<div class="pe">${esc(p.email)} <span class="estat ${p.email_status}" style="cursor:pointer" title="The proof behind this verdict" onclick="openProof('${p.id}');event.stopPropagation()">${estLabel(p.email_status)}</span></div>`:''}
         </div><div class="right"><button class="clbtn ${p.in_contact_list?'in':''}" onclick="${p.in_contact_list?'openCL()':`toggleCL('${p.id}',true)`};event.stopPropagation()">${p.in_contact_list?'Added · View list':'Add to contact list'}</button></div></div>`).join('')
        : '<div class="empty">No contact on file for this building yet.</div>'}
     </div>
@@ -580,7 +580,7 @@ function openCL(){
     <div class="prow"><div>
       <div class="pn" style="cursor:pointer;color:var(--wc-blue-d50)" onclick="openPerson('${p.id}')">${esc(p.full_name)}</div>
       <div class="pt">${esc(p.title||'')} · ${esc(b.name)}</div>
-      ${p.email?`<div class="pe">${esc(p.email)} <span class="estat ${p.email_status}">${estLabel(p.email_status)}</span></div>`:'<div class="pe" style="color:var(--wc-text-3)">No email yet</div>'}
+      ${p.email?`<div class="pe">${esc(p.email)} <span class="estat ${p.email_status}" style="cursor:pointer" title="The proof behind this verdict" onclick="openProof('${p.id}');event.stopPropagation()">${estLabel(p.email_status)}</span></div>`:'<div class="pe" style="color:var(--wc-text-3)">No email yet</div>'}
     </div><div class="right">
       ${p.email&&p.email_status!=='valid'?`<button class="clbtn" onclick="verifyOneCL('${b.id}')">Verify · 1 cr</button>`:''}
       ${p.email?'':`<button class="clbtn" onclick="enrichOneCL('${b.id}')">Enrich · ${CR.find_contacts} cr</button>`}
@@ -610,15 +610,34 @@ function openPerson(pid){
     <div class="kv"><div class="l">Title</div><div class="v">${esc(p.title||'Unknown')}</div></div>
     <div class="kv"><div class="l">Building</div><div class="v">${esc(b.name)}</div></div>
     <div class="kv"><div class="l">Side</div><div class="v">${cap(p.side||'occupant')}</div></div>
-    <div class="kv"><div class="l">Email</div><div class="v">${p.email?esc(p.email):'None on file'} ${p.email?`<span class="estat ${p.email_status}">${estLabel(p.email_status)}</span>`:''}</div></div>
+    <div class="kv"><div class="l">Email</div><div class="v">${p.email?esc(p.email):'None on file'} ${p.email?`<span class="estat ${p.email_status}" style="cursor:pointer" title="The proof behind this verdict" onclick="openProof('${p.id}');event.stopPropagation()">${estLabel(p.email_status)}</span>`:''}</div></div>
     <div class="kv"><div class="l">Phone</div><div class="v">${p.phone?esc(p.phone):'None on file'}</div></div>
     <div class="kv"><div class="l">Source</div><div class="v">${esc(p.source||'')}</div></div>
     <div class="kv"><div class="l">Contact list</div><div class="v">${p.in_contact_list?'In the list':'Off the list'}</div></div>`;
   const btn=document.getElementById('pm-enrich');
+  btn.textContent='Pull more from sources · 3 cr';
   btn.onclick=async()=>{ await queueAct('find_contacts', b.id); toast('Source pull queued for '+p.full_name.split(' ')[0]+"'s company. Answers at :49."); closePerson(); };
   document.getElementById('pmodal').classList.add('open');
 }
 function closePerson(){ document.getElementById('pmodal').classList.remove('open'); }
+/* proof popup: the chip is a claim, this is its evidence — who found the person, who checked the email, when */
+function openProof(pid){
+  const [p,b]=personById(pid); if(!p) return;
+  document.getElementById('pm-name').textContent='Proof · '+p.full_name;
+  const kv=(l,v)=>'<div class="kv"><div class="l">'+l+'</div><div class="v">'+v+'</div></div>';
+  const isSample=(p.source||'').indexOf('sample')===0;
+  document.getElementById('pm-body').innerHTML=
+    kv('Verdict','<span class="estat '+p.email_status+'">'+estLabel(p.email_status)+'</span>')+
+    kv('Found by',esc(p.source||'unrecorded')+(p.source_ref?' · '+esc(p.source_ref):''))+
+    kv('Email check',p.verifier?esc(p.verifier)+' · '+String(p.verified_at||'').slice(0,10):'The check trail for this row is empty. Re-verify to stamp it.')+
+    kv('Added',String(p.created_at||'').slice(0,10))+
+    kv('Building',esc(b.name))+
+    (isSample?'<div class="callout">Sample row from the first build. The name and email are placeholders; replace it with a real reveal via Find contacts.</div>':'');
+  const btn=document.getElementById('pm-enrich');
+  btn.textContent='Re-verify this email · 1 cr';
+  btn.onclick=async()=>{ await queueAct('check_email', b.id); toast('Re-verification queued. The worker stamps verifier and date at :49.'); closePerson(); };
+  document.getElementById('pmodal').classList.add('open');
+}
 
 /* ---------- import addresses ---------- */
 function openImport(){
