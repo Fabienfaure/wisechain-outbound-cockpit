@@ -235,7 +235,7 @@ function rowHTML(b,indent){
   const tags=[];
   if(l&&l.owner_name) tags.push('<span class="tagp blue">Owner known</span>'); else if(!b.excluded_reason) tags.push('<span class="tagp mut">Owner unknown</span>');
   if(ppl.length){const v=ppl.find(p=>p.email_status==='valid');const r=ppl.find(p=>p.email_status==='risky');
-    tags.push(`<span class="tagp ${v?'ok':(r?'warn':'mut')}">${ppl.length} contact${ppl.length>1?'s':''}${v?' · Confirmed':(r?' · Assumed':'')}</span>`);}
+    tags.push(`<span class="tagp ${v?'ok':(r?'warn':'mut')}">${ppl.length} contact${ppl.length>1?'s':''}${v?' · Verified':(r?' · Estimated':'')}</span>`);}
   if(l&&l.credits_spent) tags.push(`<span class="tagp cr">${l.credits_spent} credits</span>`);
   if(l) tags.push(`<span class="qbadge q${l.quality}">${l.quality}</span>`);
   if(b.excluded_reason) tags.push(`<span class="tagp mut">${{under_contract:'Already served by record',closed:'Closed',duplicate:'Duplicate',out_of_scope:'Out of scope'}[b.excluded_reason]}</span>`);
@@ -305,7 +305,7 @@ function openCard(id,silent){
           <div class="pn" style="cursor:pointer;color:var(--wc-blue-d50)" onclick="openPerson('${p.id}');event.stopPropagation()">${esc(p.full_name)}</div><div class="pt">${esc(p.title||'')} · ${esc(p.source||'')}</div>
           ${p.email?`<div class="pe">${esc(p.email)} <span class="estat ${p.email_status}" style="cursor:pointer" title="The proof behind this verdict" onclick="openProof('${p.id}');event.stopPropagation()">${estLabel(p.email_status)}</span></div>`:''}
         </div><div class="right"><button class="clbtn ${p.in_contact_list?'in':''}" onclick="${p.in_contact_list?'openCL()':`toggleCL('${p.id}',true)`};event.stopPropagation()">${p.in_contact_list?'Added · View list':'Add to contact list'}</button></div></div>`).join('')
-       : '<div class="empty">No contact on file for this building yet.</div>'}
+       : '<div class="empty">No contacts yet.</div>'}
     </div>
     ${(l&&S.intentsByLead[l.id]&&S.intentsByLead[l.id].length)?`<div class="sec"><div class="sl">In progress</div>${S.intentsByLead[l.id].map(i=>`<div class="kv"><div class="l">${KLABEL[i.kind]||i.kind}</div><div class="v" style="color:var(--wc-yellow-d25)"><i class="spinb"></i>Working…</div></div>`).join('')}</div>`:''}
     ${b.excluded_reason?'':`<div class="callout">${nextHint(l,ppl)}</div>`}
@@ -373,7 +373,7 @@ async function discardB(bid){
 }
 function maskEmail(e){ const [u,d]=e.split('@'); return (u[0]||'')+'•••••@'+d; }
 function cap(s){ return s[0].toUpperCase()+s.slice(1); }
-function estLabel(s){ return {valid:'Confirmed',risky:'Assumed',invalid:'Invalid',unchecked:'To check'}[s]||cap(s||''); }
+function estLabel(s){ return {valid:'Verified',risky:'Estimated',invalid:'Invalid',unchecked:'To verify'}[s]||cap(s||''); }
 /* one pano per building: the resolver below picks it once, and thumbnail + popup render the same frame */
 function svUrl(b,w,h){
   const c=(window._svCache||{})[b.id];
@@ -446,7 +446,11 @@ function pollLead(bid,left){
 /* ---------- door check overlay ---------- */
 let svFor=null;
 function openSV(bid,mode){
-  svFor=bid; const b=S.buildings.find(x=>x.id===bid), l=leadOf(b);
+  svFor=bid; const b=S.buildings.find(x=>x.id==bid)||S.buildings.find(x=>x.id===bid), l=leadOf(b);
+  if(!document.getElementById('sv-reset')){
+    const mc=document.querySelector('#svmodal .mclose');
+    if(mc) mc.insertAdjacentHTML('afterend','<button id="sv-reset" class="clbtn" style="position:absolute;top:12px;right:46px;margin:0;padding:4px 10px" onclick="openSV(svFor)">Reset view</button>');
+  }
   document.getElementById('sv-title').textContent='Door check · '+b.name;
   const sva=document.getElementById('sv-addr'); if(sva)sva.textContent=b.address||'';
   const box=document.getElementById('sv-img');
