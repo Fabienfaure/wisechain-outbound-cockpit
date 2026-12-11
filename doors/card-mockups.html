@@ -3,244 +3,210 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DOORS card redesign — mockups v2</title>
+<title>DOORS card redesign — mockups v3</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Open+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Open+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{
-  --wc-blue:#58BEEF;--wc-blue-l80:#dcf2fc;--wc-blue-l60:#b9e5f9;--wc-blue-d25:#129ede;--wc-blue-d50:#0C6994;
-  --wc-dark:#2D323E;--wc-yellow:#FBB24C;--wc-yellow-l80:#fef0db;--wc-yellow-d25:#f08e05;
-  --wc-red:#D93235;--wc-red-l80:#f7d6d7;--wc-turq:#10A8A9;
-  --wc-green:#00cc00;--wc-green-d25:#009900;--wc-green-l80:#c2ffc2;
-  --wc-text:#1a1a1a;--wc-text-2:#6c757d;--wc-text-3:#9ca3af;
-  --wc-border:#e1e4e8;--wc-border-soft:#f1f3f5;--wc-bg:#f8f9fa;--wc-surface-blue:#f8fbff;
-  --radius-sm:4px;--radius-md:6px;
-  --shadow-subtle:0 2px 12px rgba(0,0,0,0.04);--shadow-strong:0 20px 60px rgba(0,0,0,0.3);
-  --font-display:'IBM Plex Sans',sans-serif;--font-body:'Open Sans',sans-serif;
+--wc-blue:#58BEEF;--wc-blue-l80:#dcf2fc;--wc-blue-l60:#b9e5f9;--wc-blue-d25:#129ede;--wc-blue-d50:#0C6994;
+--wc-dark:#2D323E;--wc-yellow:#FBB24C;--wc-yellow-l80:#fef0db;--wc-yellow-d25:#f08e05;--wc-yellow-d50:#a05f04;
+--wc-red:#D93235;--wc-red-l80:#f7d6d7;--wc-red-d25:#a91f22;--wc-red-d50:#711517;
+--wc-green:#00cc00;--wc-green-l80:#c2ffc2;--wc-green-d25:#009900;--wc-green-d50:#006600;
+--wc-text:#1a1a1a;--wc-text-2:#6c757d;--wc-text-3:#9ca3af;
+--wc-border:#e1e4e8;--wc-border-soft:#f1f3f5;--wc-bg:#f8f9fa;--wc-surface:#ffffff;
+--font-display:'IBM Plex Sans',sans-serif;--font-body:'Open Sans',sans-serif;
 }
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:var(--font-body);color:var(--wc-text);background:var(--wc-bg);font-size:14px;padding:28px}
-h1{font-family:var(--font-display);font-size:22px;margin-bottom:4px}
-.sub{color:var(--wc-text-2);margin-bottom:24px;max-width:900px}
-.wrap{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}
-.coltitle{font-family:var(--font-display);font-size:11.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--wc-blue-d25);margin:0 0 10px 2px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--wc-bg);font-family:var(--font-body);color:var(--wc-text);padding:28px 20px 80px}
+.wrap{max-width:560px;margin:0 auto}
+h1{font-family:var(--font-display);font-size:20px;margin:0 0 4px}
+.sub{color:var(--wc-text-2);font-size:13px;margin:0 0 24px}
+.mock{background:var(--wc-surface);border:1px solid var(--wc-border);border-radius:8px;padding:20px;margin:0 0 14px;box-shadow:0 2px 12px rgba(0,0,0,.04)}
+.mlabel{font-family:var(--font-display);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--wc-text-2);margin:0 0 12px}
+.hd{display:flex;align-items:flex-start;gap:10px}
+.hd h2{font-family:var(--font-display);font-size:19px;margin:0;flex:1;line-height:1.25}
+.pillo{display:inline-block;border:1px solid var(--wc-border);border-radius:999px;padding:3px 11px;font-size:12px;color:var(--wc-text-2);white-space:nowrap;background:var(--wc-surface)}
+.addr{font-size:13px;color:var(--wc-text-2);margin:4px 0 0}
+.addr a{color:var(--wc-blue-d50);text-decoration:none;font-size:12px;margin-left:6px}
 
-.card{width:440px;background:#fff;border-radius:10px;box-shadow:var(--shadow-strong);padding:20px 22px}
-.card h2{font-family:var(--font-display);font-size:20px;font-weight:700;line-height:1.25}
-.hrow{display:flex;align-items:flex-start;gap:10px}
-.hrow h2{flex:1}
-.pillo{border:1px solid var(--wc-border);color:var(--wc-text-2);border-radius:999px;padding:3px 12px;font-family:var(--font-display);font-size:12px;flex:none;margin-top:2px;white-space:nowrap}
-.addr{color:var(--wc-text-2);margin-top:3px;font-size:13px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.addr a{color:var(--wc-blue-d50);text-decoration:none;font-size:12px}
-.srcp{border:1px solid var(--wc-border);border-radius:999px;padding:1px 9px;font-family:var(--font-display);font-size:10.5px;color:var(--wc-text-2);cursor:pointer}
+/* ---- path: 3 stages, data inside, breadcrumb arrows ---- */
+.path{display:flex;height:58px;margin:16px 0 0}
+.st{flex:1;display:flex;flex-direction:column;justify-content:center;gap:1px;padding:0 8px 0 24px;position:relative;background:var(--wc-border-soft);color:var(--wc-text-3)}
+.st:first-child{padding-left:14px;border-radius:6px 0 0 6px}
+.st:last-child{border-radius:0 6px 6px 0}
+.st::before{content:'';position:absolute;right:-16px;top:0;z-index:1;border-top:29px solid transparent;border-bottom:29px solid transparent;border-left:13px solid var(--wc-surface)}
+.st::after{content:'';position:absolute;right:-13px;top:0;z-index:2;border-top:29px solid transparent;border-bottom:29px solid transparent;border-left:13px solid var(--wc-border-soft)}
+.st:last-child::before,.st:last-child::after{display:none}
+.st .sl{font-family:var(--font-display);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;opacity:.85}
+.st .sv{font-family:var(--font-display);font-size:13px;font-weight:600;color:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st .ss{font-size:10px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.st.done{background:var(--wc-green-l80);color:var(--wc-green-d50)}.st.done::after{border-left-color:var(--wc-green-l80)}
+.st.cur{background:var(--wc-dark);color:#fff}.st.cur::after{border-left-color:var(--wc-dark)}
+.st.out{background:var(--wc-red-l80);color:var(--wc-red-d50)}.st.out::after{border-left-color:var(--wc-red-l80)}
+.st.mod{background:var(--wc-blue-l80);color:var(--wc-blue-d50)}.st.mod::after{border-left-color:var(--wc-blue-l80)}
+.st.vok{background:var(--wc-green-l80);color:var(--wc-green-d50)}.st.vok::after{border-left-color:var(--wc-green-l80)}
+.st.vwait{background:var(--wc-yellow-l80);color:var(--wc-yellow-d50)}.st.vwait::after{border-left-color:var(--wc-yellow-l80)}
 
-/* Salesforce-style path: one element carries stage + state; a chevron click runs that step */
-.path{display:flex;margin-top:16px;gap:2px}
-.path span{flex:1;font-family:var(--font-display);font-size:11.5px;font-weight:600;text-align:center;padding:7px 2px 7px 10px;background:var(--wc-border-soft);color:var(--wc-text-2);clip-path:polygon(0 0,calc(100% - 9px) 0,100% 50%,calc(100% - 9px) 100%,0 100%,9px 50%);cursor:pointer}
-.path span:first-child{clip-path:polygon(0 0,calc(100% - 9px) 0,100% 50%,calc(100% - 9px) 100%,0 100%)}
-.path span.done{background:var(--wc-green-l80);color:#0a5d0a}
-.path span.cur{background:var(--wc-dark);color:#fff}
-.path span.out{background:var(--wc-red-l80);color:#711517}
-.path span.off{opacity:.45;cursor:default}
-.nextrow{display:flex;align-items:center;gap:10px;margin-top:10px}
-.nextrow .lbl{font-family:var(--font-display);font-size:12.5px;color:var(--wc-text-2)}
-.nextrow .lbl b{color:var(--wc-text);font-weight:600}
-.runbtn{margin-left:auto;border:0;border-radius:var(--radius-sm);background:var(--wc-dark);color:#fff;font-family:var(--font-display);font-weight:600;font-size:12.5px;padding:8px 16px;cursor:pointer}
-.cost{font-family:var(--font-display);font-size:12px;color:var(--wc-text-2)}
+/* ---- one-row action ---- */
+.actrow{display:flex;align-items:center;gap:10px;margin:12px 0 0}
+.actrow .nx{font-size:13.5px}
+.actrow .nx b{font-family:var(--font-display);font-weight:600}
+.runb{font-family:var(--font-display);font-weight:600;font-size:13px;background:var(--wc-dark);color:#fff;border:0;border-radius:4px;padding:8px 20px;cursor:pointer;margin-left:auto}
+.runb.ghost{background:var(--wc-surface);color:var(--wc-text);border:1px solid var(--wc-border)}
+.crn{font-size:12px;color:var(--wc-text-2);white-space:nowrap}
+.actnote{font-size:12px;color:var(--wc-text-2);margin:6px 0 0}
 
-.ev{display:flex;gap:14px;margin-top:16px}
-.ev .shot{width:132px;flex:none}
-.ev .shot .ph{width:132px;height:92px;border-radius:var(--radius-md);background:#e9e4d8;cursor:zoom-in}
-.ev .shot .vb{display:flex;gap:5px;margin-top:6px;justify-content:center}
-.ev .shot .vb button{border:1px solid var(--wc-border);background:#fff;color:var(--wc-text-2);border-radius:var(--radius-sm);font-family:var(--font-display);font-size:11.5px;padding:3px 10px;cursor:pointer}
-.own{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;align-content:start}
-.own .l{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--wc-text-2);font-family:var(--font-display);font-weight:600}
-.own .v{font-family:var(--font-display);font-weight:600;font-size:13.5px;margin-top:2px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.own .v.na{color:var(--wc-text-3);font-weight:400}
+/* ---- photo + meta ---- */
+.shot{display:flex;gap:14px;margin:16px 0 0}
+.ph{width:150px;height:104px;border-radius:6px;background:linear-gradient(135deg,#d8d4c8,#ece9e0);flex:none;position:relative}
+.ph .cap{position:absolute;left:0;right:0;bottom:0;background:rgba(45,50,62,.82);color:#fff;font-size:10px;padding:3px 8px;border-radius:0 0 6px 6px}
+.vb{display:flex;gap:6px;margin-top:6px;justify-content:center}
+.vb button{font-family:var(--font-display);font-size:11.5px;border:1px solid var(--wc-border);background:var(--wc-surface);border-radius:4px;padding:3px 10px;cursor:pointer;color:var(--wc-text)}
+.meta{flex:1;display:flex;flex-direction:column;gap:8px;justify-content:center}
+.kv .l{font-family:var(--font-display);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--wc-text-2)}
+.kv .v{font-size:13.5px;font-weight:600;font-family:var(--font-display)}
+.kv .v.na{color:var(--wc-text-3);font-weight:400}
+.src{font-size:11px;color:var(--wc-text-2);cursor:pointer}
+.src:hover{color:var(--wc-blue-d50)}
 
-.sec{margin-top:16px}
-.sec .sl{font-family:var(--font-display);font-size:11.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--wc-blue-d25);margin-bottom:8px}
-.prow{display:flex;align-items:flex-start;gap:10px;padding:9px 0;border-bottom:1px solid var(--wc-border-soft)}
-.prow:last-child{border-bottom:0}
-.pn{font-family:var(--font-display);font-weight:600;color:var(--wc-blue-d50)}
-.pt{font-size:12px;color:var(--wc-text-2);display:flex;align-items:center;gap:6px}
-.pe{font-size:12.5px;margin-top:3px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-.estat{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--wc-border);border-radius:999px;padding:1.5px 10px;font-size:11px;font-family:var(--font-display);font-weight:600;color:var(--wc-text-2);cursor:pointer}
-.estat i{width:7px;height:7px;border-radius:50%;display:inline-block;background:var(--wc-text-3)}
-.estat.ok{border-color:var(--wc-green-d25);color:#0a5d0a}.estat.ok i{background:var(--wc-green-d25)}
-.estat.est{border-color:var(--wc-yellow-d25);color:#8a5503}.estat.est i{background:var(--wc-yellow-d25)}
-.empty{color:var(--wc-text-2);font-size:13px}
-.foot{display:flex;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--wc-border);align-items:center}
-.foot .cost{margin-right:auto}
-.foot .lnk{border:0;background:transparent;color:var(--wc-blue-d50);font-family:var(--font-display);font-size:12.5px;cursor:pointer}
-.foot .rm{border:0;background:transparent;color:var(--wc-red);font-family:var(--font-display);font-size:12.5px;cursor:pointer}
+/* ---- contacts ---- */
+.sec{border-top:1px solid var(--wc-border-soft);margin:16px 0 0;padding:12px 0 0}
+.sec .sl2{font-family:var(--font-display);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--wc-text-2);margin:0 0 8px}
+.crow{display:flex;align-items:center;gap:10px;padding:7px 0}
+.crow .nm{font-family:var(--font-display);font-weight:600;font-size:13.5px}
+.crow .tt{font-size:12px;color:var(--wc-text-2)}
+.estat{display:inline-block;border-radius:999px;padding:1px 9px;font-size:11px;font-weight:600;font-family:var(--font-display);border:1px solid;cursor:pointer}
+.estat.ok{border-color:var(--wc-green-d25);color:var(--wc-green-d50)}
+.estat.wait{border-color:var(--wc-yellow-d25);color:var(--wc-yellow-d50)}
+.empty{font-size:13px;color:var(--wc-text-3)}
 
-.legend{width:360px;background:#fff;border-radius:10px;box-shadow:var(--shadow-subtle);border:1px solid var(--wc-border);padding:18px 20px}
-.legend h3{font-family:var(--font-display);font-size:15px;margin-bottom:4px}
-.legend p{font-size:12.5px;color:var(--wc-text-2);margin-bottom:10px}
-.legend .sl2{font-family:var(--font-display);font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--wc-blue-d25);margin:14px 0 7px}
-.legend li{font-size:12.5px;color:var(--wc-text);margin:0 0 6px 16px}
+/* ---- modal mock ---- */
+.modal{border:1px solid var(--wc-border);border-radius:8px;max-width:420px;margin:0 auto;background:var(--wc-surface);box-shadow:0 20px 60px rgba(0,0,0,.12)}
+.modal .mh{font-family:var(--font-display);font-weight:600;font-size:15px;padding:14px 18px;border-bottom:1px solid var(--wc-border-soft)}
+.modal .mb{padding:14px 18px;display:flex;flex-direction:column;gap:10px}
+.fld label{display:block;font-size:11.5px;color:var(--wc-text-2);margin:0 0 3px;font-family:var(--font-display)}
+.fld input{width:100%;border:1px solid var(--wc-border);border-radius:4px;padding:7px 10px;font-size:13px;font-family:var(--font-body)}
+.chk{display:flex;gap:8px;align-items:center;font-size:13px}
+.modal .mf{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:1px solid var(--wc-border-soft);background:var(--wc-bg);border-radius:0 0 8px 8px}
+
+/* ---- legend ---- */
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+td{padding:7px 10px;border-top:1px solid var(--wc-border-soft);vertical-align:top}
+td:first-child{font-family:var(--font-display);font-weight:600;white-space:nowrap;width:160px}
 </style>
 </head>
 <body>
-<h1>DOORS lead card — mockups v2</h1>
-<div class="sub">Salesforce-style path, one action row, outline pills, UI vocabulary. Values read N/A when the data waits. The visual-check step takes its name from the tenant's play: Door check for record, Cabin check for an elevator company, Facade check for the next vertical.</div>
-
 <div class="wrap">
+<h1>DOORS card — mockups v3</h1>
+<p class="sub">Three stages. The data lives inside the path. Sources sit under their value and open the proof popup.</p>
 
-<div>
-<div class="coltitle">Card · L2, next step Occupant</div>
-<div class="card">
-  <div class="hrow"><h2>Lawrence Hill Health Centre</h2><span class="pillo">Pharmacies · Pharmacy</span></div>
-  <div class="addr">89 Hassell Dr, Bristol BS2 0AN <a href="#">Maps ↗</a> <span class="srcp">Google · 11 Dec</span></div>
+<!-- A: mid-path -->
+<div class="mock">
+<div class="mlabel">A · Door confirmed, occupant next</div>
+<div class="hd"><h2>Lawrence Hill Health Centre</h2><span class="pillo">Pharmacies · Pharmacy</span></div>
+<div class="addr">89 Hassell Dr, Bristol BS2 0AN <a href="#">Maps ↗</a></div>
+<div class="path">
+  <div class="st done"><span class="sl">Door</span><span class="sv">Automatic</span><span class="ss">Street View · 11 Dec</span></div>
+  <div class="st cur"><span class="sl">Occupant · Owner</span><span class="sv">N/A</span></div>
+  <div class="st"><span class="sl">Contact</span><span class="sv">N/A</span></div>
+</div>
+<div class="actrow"><span class="nx">Next: <b>Identify occupant &amp; owner</b></span><button class="runb">Run</button><span class="crn">2 credits</span></div>
+<div class="shot">
+  <div><div class="ph"><div class="cap">89 Hassell Dr · entrance</div></div>
+  <div class="vb"><button>Street</button><button>Inside</button></div></div>
+  <div class="meta">
+    <div class="kv"><div class="l">Credits on this lead</div><div class="v">1</div></div>
+    <div class="kv"><div class="l">Added</div><div class="v" style="font-weight:400">11 Dec · Map scan</div></div>
+  </div>
+</div>
+<div class="sec"><div class="sl2">Contacts</div><div class="empty">Contacts appear after the occupant is identified.</div></div>
+</div>
 
-  <div class="path">
-    <span class="done">Door confirmed</span>
-    <span class="cur">Occupant</span>
-    <span>Owner</span>
-    <span>Contact</span>
-    <span>Verified</span>
-  </div>
-  <div class="nextrow">
-    <span class="lbl">Next step: <b>Occupant</b></span>
-    <button class="runbtn">Run</button>
-    <span class="cost">2 credits</span>
-  </div>
-
-  <div class="ev">
-    <div class="shot">
-      <div class="ph"></div>
-      <div class="vb"><button>Street</button><button>Inside</button><button>Reset</button></div>
-    </div>
-    <div class="own">
-      <div><div class="l">Occupant</div><div class="v na">N/A</div></div>
-      <div><div class="l">Owner</div><div class="v na">N/A</div></div>
-      <div><div class="l">Contract partner</div><div class="v na">N/A</div></div>
-      <div><div class="l">Door</div><div class="v">Automatic <span class="srcp">Street View · 11 Dec</span></div></div>
-    </div>
-  </div>
-
-  <div class="sec">
-    <div class="sl">Contacts</div>
-    <div class="empty">No contacts yet.</div>
-  </div>
-
-  <div class="foot">
-    <span class="cost">1 credit used</span>
-    <button class="lnk">Move to Installed base</button>
-    <button class="rm">Discard</button>
-  </div>
+<!-- B: complete -->
+<div class="mock">
+<div class="mlabel">B · Ready for the installed base</div>
+<div class="hd"><h2>Boots — Bedminster</h2><span class="pillo">Pharmacies · Pharmacy</span></div>
+<div class="addr">31 East St, Bristol BS3 4HH <a href="#">Maps ↗</a></div>
+<div class="path">
+  <div class="st done"><span class="sl">Door</span><span class="sv">Automatic</span><span class="ss">Street View · 9 Dec</span></div>
+  <div class="st done"><span class="sl">Occupant · Owner</span><span class="sv">Boots UK Ltd</span><span class="ss">Google listing · owner: Boots Properties plc</span></div>
+  <div class="st vok"><span class="sl">Contact</span><span class="sv">Tricia Marsh</span><span class="ss">Lusha · email Verified</span></div>
+</div>
+<div class="actrow"><span class="nx">Path complete</span><button class="runb">Move to Installed base</button></div>
+<div class="actnote">Creates the site and adds the contact to the contact list.</div>
+<div class="sec"><div class="sl2">Contacts</div>
+  <div class="crow"><div style="flex:1"><div class="nm">Tricia Marsh</div><div class="tt">Store manager · t.marsh@boots.co.uk</div></div><span class="estat ok">Verified</span></div>
+  <div class="crow"><div style="flex:1"><div class="nm">Natalija Skuke</div><div class="tt">Area facilities · n.skuke@boots.co.uk</div></div><span class="estat wait">To verify</span></div>
 </div>
 </div>
 
-<div>
-<div class="coltitle">Card · complete + a ruled-out path</div>
-<div class="card">
-  <div class="hrow"><h2>Spire Bristol Hospital</h2><span class="pillo">Hospitals · Private hospital</span></div>
-  <div class="addr">The Glen, Redland Hill, Bristol BS6 6UT <a href="#">Maps ↗</a> <span class="srcp">Google · 9 Dec</span></div>
+<!-- C: occupant known, zero contacts -->
+<div class="mock">
+<div class="mlabel">C · Occupant named, zero contacts · classic outreach</div>
+<div class="hd"><h2>Spire Bristol Hospital</h2><span class="pillo">Hospitals · Private</span></div>
+<div class="path">
+  <div class="st done"><span class="sl">Door</span><span class="sv">Automatic</span><span class="ss">Street View · 10 Dec</span></div>
+  <div class="st done"><span class="sl">Occupant · Owner</span><span class="sv">Spire Healthcare</span><span class="ss">Google listing · 10 Dec</span></div>
+  <div class="st cur"><span class="sl">Contact</span><span class="sv">N/A</span></div>
+</div>
+<div class="actrow"><span class="nx">Next: <b>Find contacts</b></span><button class="runb">Run</button><span class="crn">3 credits</span></div>
+<div class="actrow" style="margin-top:8px"><span class="nx" style="color:var(--wc-text-2);font-size:12.5px">A named occupant qualifies the site on its own.</span><button class="runb ghost">Move to Installed base</button></div>
+</div>
 
-  <div class="path">
-    <span class="done">Door confirmed</span>
-    <span class="done">Occupant</span>
-    <span class="done">Owner</span>
-    <span class="done">Contact</span>
-    <span class="done">Verified</span>
-  </div>
-  <div class="nextrow">
-    <span class="lbl">Next step: <b>Move to Installed base</b></span>
-    <button class="runbtn" style="background:var(--wc-green-d25)">Create site</button>
-  </div>
+<!-- D: ruled out -->
+<div class="mock">
+<div class="mlabel">D · Manual door</div>
+<div class="hd"><h2>Corner Chemist</h2><span class="pillo">Pharmacies · Pharmacy</span></div>
+<div class="path">
+  <div class="st out"><span class="sl">Door</span><span class="sv">Manual</span><span class="ss">Street View · 10 Dec</span></div>
+  <div class="st"><span class="sl">Occupant · Owner</span><span class="sv">N/A</span></div>
+  <div class="st"><span class="sl">Contact</span><span class="sv">N/A</span></div>
+</div>
+<div class="actrow"><span class="nx" style="color:var(--wc-text-2)">Filed under Excluded</span><button class="runb ghost">Reopen</button></div>
+</div>
 
-  <div class="ev">
-    <div class="shot">
-      <div class="ph" style="background:#dfe7df"></div>
-      <div class="vb"><button>Street</button><button>Inside</button><button>Reset</button></div>
-    </div>
-    <div class="own">
-      <div><div class="l">Occupant</div><div class="v">Spire Healthcare <span class="srcp">Companies House</span></div></div>
-      <div><div class="l">Owner</div><div class="v">Spire Property Co <span class="srcp">website</span></div></div>
-      <div><div class="l">Contract partner</div><div class="v">Occupant</div></div>
-      <div><div class="l">Door</div><div class="v">Automatic <span class="srcp">Street View · 9 Dec</span></div></div>
-    </div>
-  </div>
+<!-- E: modernisation -->
+<div class="mock">
+<div class="mlabel">E · Wood frame · modernisation</div>
+<div class="hd"><h2>Harbour Pharmacy</h2><span class="pillo">Pharmacies · Pharmacy</span></div>
+<div class="path">
+  <div class="st mod"><span class="sl">Door</span><span class="sv">Wood frame</span><span class="ss">Street View · 10 Dec</span></div>
+  <div class="st cur"><span class="sl">Occupant · Owner</span><span class="sv">N/A</span></div>
+  <div class="st"><span class="sl">Contact</span><span class="sv">N/A</span></div>
+</div>
+<div class="actrow"><span class="nx">Next: <b>Identify occupant &amp; owner</b></span><button class="runb">Run</button><span class="crn">2 credits</span></div>
+</div>
 
-  <div class="sec">
-    <div class="sl">Contacts · 2</div>
-    <div class="prow">
-      <div style="flex:1">
-        <div class="pn">Sarah Mitchell</div>
-        <div class="pt">Estates &amp; Facilities Manager <span class="srcp">Lusha</span></div>
-        <div class="pe">s.mitchell@spirehealthcare.com <span class="estat ok"><i></i>Verified</span></div>
-      </div>
-    </div>
-    <div class="prow">
-      <div style="flex:1">
-        <div class="pn">James Okafor</div>
-        <div class="pt">Operations Director <span class="srcp">Lusha</span></div>
-        <div class="pe">j.okafor@spirehealthcare.com <span class="estat est"><i></i>Estimated</span></div>
-      </div>
-    </div>
+<!-- F: move-to-IB modal -->
+<div class="mock" style="background:var(--wc-bg)">
+<div class="mlabel">F · Move to Installed base · confirmation</div>
+<div class="modal">
+  <div class="mh">Create site in Installed base</div>
+  <div class="mb">
+    <div class="fld"><label>Site name</label><input value="Boots — Bedminster"></div>
+    <div class="fld"><label>Company</label><input value="Boots UK Ltd"></div>
+    <div class="fld"><label>Address</label><input value="31 East St, Bristol BS3 4HH"></div>
+    <div class="chk"><input type="checkbox" checked id="c1"><label for="c1" style="margin:0;font-size:13px;color:var(--wc-text)">Add Tricia Marsh to the contact list</label></div>
   </div>
-
-  <div class="foot">
-    <span class="cost">8 credits used</span>
-    <button class="rm">Discard</button>
-  </div>
-
-  <div class="sec" style="border-top:1px solid var(--wc-border);padding-top:14px">
-    <div class="sl">Ruled out · the path turns red and the spend ends</div>
-    <div class="path">
-      <span class="out">Manual door</span>
-      <span class="off">Occupant</span>
-      <span class="off">Owner</span>
-      <span class="off">Contact</span>
-      <span class="off">Verified</span>
-    </div>
-    <div class="nextrow"><span class="lbl">Ruled out · 11 Dec. Credits stay in the wallet.</span></div>
-    <div class="path" style="margin-top:14px">
-      <span class="done" style="background:var(--wc-blue-l80);color:var(--wc-blue-d50)">Wood frame</span>
-      <span class="cur">Occupant</span>
-      <span class="off">Owner</span>
-      <span>Contact</span>
-      <span>Verified</span>
-    </div>
-    <div class="nextrow"><span class="lbl">Modernisation play · the chase continues with the frame as the pitch</span></div>
-  </div>
+  <div class="mf"><button class="runb ghost">Cancel</button><button class="runb">Create site</button></div>
 </div>
 </div>
 
-<div>
-<div class="coltitle">Rules</div>
-<div class="legend">
-  <h3>The path</h3>
-  <p>One element carries the whole process: Door confirmed → Occupant → Owner → Contact → Verified. Green = done, navy = current, gray = ahead, red = ruled out. A chevron click runs that step; its cost sits beside the Run button as plain text.</p>
-  <ul>
-    <li>Automatic door → service play, path runs on green.</li>
-    <li>Wood or aluminium frame → modernisation play, path runs on blue.</li>
-    <li>Manual door → red, spend ends there.</li>
-  </ul>
-  <div class="sl2">Vocabulary</div>
-  <ul>
-    <li>Empty value → <b>N/A</b></li>
-    <li>Empty contacts → <b>No contacts yet.</b></li>
-    <li>Contract signer → <b>Contract partner</b></li>
-    <li>Cost → <b>2 credits</b>, muted text, full word</li>
-  </ul>
-  <div class="sl2">Email quality</div>
-  <ul>
-    <li><b>Verified</b> — the server confirmed the mailbox</li>
-    <li><b>To verify</b> — the check waits</li>
-    <li><b>Estimated</b> — pattern guess (first.last@domain)</li>
-    <li>Invalid emails leave the display; the person stays with No usable email.</li>
-  </ul>
-  <div class="sl2">Sources</div>
-  <p>Every data point carries a source pill — Google, Street View, Companies House, Lusha — and the pill opens the proof popup.</p>
-  <div class="sl2">Beyond doors</div>
-  <p>Step 1 is the play's visual check, named per tenant: Door check, Cabin check for elevators, Facade check, Cold-room check. The ladder, the path and the credit flow stay identical.</p>
+<!-- legend -->
+<div class="mock">
+<div class="mlabel">Spec</div>
+<table>
+<tr><td>Stages</td><td>Door · Occupant &amp; Owner · Contact. Each stage holds its value. N/A until resolved.</td></tr>
+<tr><td>Stage colors</td><td>Green done · navy current · gray ahead · red manual door · blue wood or aluminium frame. The Contact stage takes the email verdict: green Verified, amber To verify.</td></tr>
+<tr><td>Sources</td><td>The small line under each value: finder · date. Click opens the proof popup.</td></tr>
+<tr><td>Occupant</td><td>Arrives from the Google listing in most cases; the register check refines it in the background. One run resolves occupant and owner together.</td></tr>
+<tr><td>Installed base</td><td>Enabled at door confirmed + occupant named. Contacts extend the site; a confirmation modal creates the site and files the contact in the contact list.</td></tr>
+<tr><td>Reset view</td><td>Lives in the 360 popup, top right.</td></tr>
+<tr><td>Invalid email</td><td>Leaves the display; the person row stays.</td></tr>
+<tr><td>Other plays</td><td>Stage 1 renames per tenant: Door check · Cabin check · Facade check. Ladder and credits identical.</td></tr>
+</table>
 </div>
-</div>
-
 </div>
 </body>
 </html>
