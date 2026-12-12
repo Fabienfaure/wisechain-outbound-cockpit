@@ -476,8 +476,12 @@ function checkTable(b,l,ppl){
     rows.push(row('cur','Occupier · Owner',`Run · ${CR.resolve_owner} cr ›`,`<div class="v">Identify occupier &amp; owner</div>`,`act('resolve_owner','${b.id}')`));
   }
   const errFC=(l&&S.errByLead&&S.errByLead[l.id]&&S.errByLead[l.id].find_contacts)||null;
-  if(pend.indexOf('find_contacts')>=0&&!ppl.length){
-    rows.push(row('run','Contact','',`<div class="v"><i class="spinb"></i>Searching…</div>`));
+  const fcInt=((l&&S.intentsByLead[l.id])||[]).find(i=>i.kind==='find_contacts');
+  if(fcInt&&!ppl.length){
+    const fcFresh=fcInt.created_at&&(Date.now()-new Date(fcInt.created_at).getTime()<120000);
+    rows.push(row('run','Contact','',fcFresh
+      ?`<div class="v"><i class="spinb"></i>Searching…</div>`
+      :`<div class="v">Queued · AI pass</div><div class="s">live sources answered empty · the AI pass finishes it</div>`));
   } else if(!ppl.length&&errFC){
     rows.push(row('out','Contact',`Retry · ${CR.find_contacts} cr ›`,`<div class="v">Search came back empty</div><div class="s">${esc((errFC.result||'').slice(0,120))}</div>`,`act('find_contacts','${b.id}')`));
   } else if(ppl.length){
@@ -552,7 +556,7 @@ function openSrcInfo(bid){
 /* the basket: every check in progress, across the map */
 function openBasket(){
   const KL={resolve_owner:'Occupier & owner',find_contacts:'Contact search',check_email:'Email check',door_check:'Door check',scan:'Map scan',import:'Import',rebase:'Rebase',move_to_ib:'Installed base'};
-  /* contact search runs live at click time; register checks and email checks ride the hourly background pass at :49 */
+  /* contact search runs live at click time; the AI pass at :49 is the chain's last link */
   const nxt=new Date(); nxt.setMinutes(49,0,0); if(Date.now()>nxt.getTime()) nxt.setHours(nxt.getHours()+1);
   const nt=nxt.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
   const items=(S.pendingIntents||[]).map(it=>{
@@ -569,7 +573,7 @@ function openBasket(){
   });
   document.getElementById('pm-name').textContent='In progress · '+items.length;
   document.getElementById('pm-body').innerHTML=items.length
-    ? items.map(x=>`<div class="kv" ${x.bid?`style="cursor:pointer" onclick="closePerson();openCard('${x.bid}')"`:''}><div class="l">${x.k}</div><div class="v">${x.fresh?'<i class="spinb"></i>':''}${esc(x.n)} <span style="color:var(--wc-text-3);font-weight:400">· ${x.t}${x.fresh?'':(x.live?' · open the card to retry':' · AI worker '+nt)}</span></div></div>`).join('')
+    ? items.map(x=>`<div class="kv" ${x.bid?`style="cursor:pointer" onclick="closePerson();openCard('${x.bid}')"`:''}><div class="l">${x.k}</div><div class="v">${x.fresh?'<i class="spinb"></i>':''}${esc(x.n)} <span style="color:var(--wc-text-3);font-weight:400">· ${x.t}${x.fresh?'':' · AI worker '+nt}</span></div></div>`).join('')
     : '<div class="empty">The basket is empty.</div>';
   const btn=document.getElementById('pm-enrich'); btn.style.display='none';
   document.getElementById('pmodal').classList.add('open');
