@@ -1156,6 +1156,9 @@ function renderPins(){
   });
 }
 function loadGoogle(){
+  /* the Maps script loads once; a second load would rebuild the map and throw away the current view */
+  if(window._gmap||window._gmapsReq) return;
+  window._gmapsReq=1;
   const s=document.createElement('script');
   s.src='https://maps.googleapis.com/maps/api/js?key='+GMAPS_KEY+'&libraries=geometry&loading=async&callback=gmReady';
   document.head.appendChild(s);
