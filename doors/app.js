@@ -131,7 +131,7 @@ document.head.insertAdjacentHTML('beforeend','<style>'+
 '.pillbar .search{position:relative}'+
 '.qsug{display:none;position:absolute;top:40px;left:-1px;width:330px;background:#fff;border:1px solid var(--wc-border);border-radius:8px;box-shadow:var(--shadow-medium);z-index:40;overflow:hidden}'+
 '.qsug .qrow{padding:9px 13px;cursor:pointer;display:flex;flex-direction:column;gap:1px}'+
-'.qsug .qrow:hover{background:var(--wc-surface-blue)}'+
+'.qsug .qrow:hover,.qsug .qrow.on{background:var(--wc-surface-blue)}'+
 '.qsug .qrow b{font-family:var(--font-display);font-size:13px;color:var(--wc-text)}'+
 '.qsug .qrow span{font-size:11.5px;color:var(--wc-text-2)}'+
 '</style>');
@@ -161,7 +161,7 @@ async function boot(){
   if(cb){ cb.innerHTML=cb.innerHTML.replace('Installed base','<a href="#" onclick="openIBList();return false" style="color:inherit">Installed base</a>').replace('Lead finder','<span id="crumbmode">Lead finder</span>'); }
   const _pl=document.querySelector('.panel-h > div'); if(_pl){_pl.style.fontSize='11.5px';_pl.style.letterSpacing='.1em';_pl.style.color='#cdd3dc';_pl.style.marginBottom='4px';} drawBase(); await loadAll(); if(GMAPS_KEY&&!window._gmap){document.getElementById('mapnote').style.display='none'; loadGoogle();} render(); }
 async function loadAll(){
-  const [t,v,b,l,p,w,sc,iq] = await Promise.all([
+  const [t,v,b,l,p,w,sc,iq,eq] = await Promise.all([
     sb.from('tenants').select('*').limit(1).single(),
     sb.from('verticals').select('*').order('sort'),
     sb.from('buildings').select('*'),
@@ -169,10 +169,12 @@ async function loadAll(){
     sb.from('people').select('*'),
     sb.from('wallet').select('*').limit(1),
     sb.from('scans').select('*').order('created_at',{ascending:false}).limit(1),
-    sb.from('intents').select('*').in('status',['pending','running'])
+    sb.from('intents').select('*').in('status',['pending','running']),
+    sb.from('intents').select('*').eq('status','error').gte('created_at',new Date(Date.now()-864e5).toISOString()).order('created_at')
   ]);
   S.intentsByLead={}; S.pendingIntents=iq.data||[]; S.pendingCount=(iq.data||[]).length;
   (iq.data||[]).forEach(x=>{const lid=x.payload&&x.payload.lead_id; if(lid)(S.intentsByLead[lid]=S.intentsByLead[lid]||[]).push(x);});
+  S.errByLead={}; (eq.data||[]).forEach(x=>{const lid=x.payload&&x.payload.lead_id; if(lid)(S.errByLead[lid]=S.errByLead[lid]||{})[x.kind]=x;});
   S.tenant=t.data; S.verts=v.data||[]; S.buildings=b.data||[];
   if(S.tenant&&S.tenant.gmaps_browser_key) GMAPS_KEY=S.tenant.gmaps_browser_key;
   S.leads={}; (l.data||[]).forEach(x=>S.leads[x.building_id]=x);
@@ -262,6 +264,7 @@ function renderTabs(){
 }
 function renderVerts(){
   const byV={}; S.buildings.filter(b=>inCountry(b)&&!handedB(b)).forEach(b=>byV[b.vertical]=(byV[b.vertical]||0)+1);
+  if(S.vert==='all') S.showVerts=true;
   if(!S.showVerts){
     /* collapsed: the kept category leads the row, its subcategories follow, one chip reopens the full list */
     const base=S.buildings.filter(x=>inCountry(x)&&x.vertical===S.vert&&!x.excluded_reason&&!handedB(x));
@@ -289,13 +292,13 @@ function togNone(){ S.subtype=(S.subtype==='__none'?'':'__none'); render(); }
 function togBrand(i){ const t=(window._brands||[])[i]; S.brand=(S.brand===t?'':t); render(); }
 function renderScan(){
   const btn=document.getElementById('scanbtn');
-  btn.innerHTML=`Scan view · ${esc(vlabel(S.vert))} · <b>${CR.scan} credits</b>`;
-  btn.disabled=false;
+  if(S.vert==='all'){ btn.innerHTML='Scan view · pick a category'; btn.disabled=true; }
+  else { btn.innerHTML=`Scan view · ${esc(vlabel(S.vert))} · <b>${CR.scan} credits</b>`; btn.disabled=false; }
   document.getElementById('lastscan').textContent=S.lastScan?
     ('Last scan · '+vlabel(S.lastScan.vertical)+' · '+new Date(S.lastScan.created_at).toLocaleDateString('en-GB',{day:'numeric',month:'short'})):'Zero scans so far.';
   document.getElementById('areachip').firstChild.textContent=S.area+' ';
 }
-function vlabel(slug){ const v=S.verts.find(x=>x.slug===slug); return v?v.label:slug; }
+function vlabel(slug){ if(slug==='all') return 'All categories'; const v=S.verts.find(x=>x.slug===slug); return v?v.label:slug; }
 /* one category label: the subtype shows when it adds information */
 function catLbl(b){ const vl=vlabel(b.vertical); if(!b.subtype) return vl;
   const n=t=>t.toLowerCase().replace(/s$/,''); if(n(b.subtype)===n(vl)) return vl;
@@ -472,8 +475,11 @@ function checkTable(b,l,ppl){
   } else {
     rows.push(row('cur','Occupier · Owner',`Run · ${CR.resolve_owner} cr ›`,`<div class="v">Identify occupier &amp; owner</div>`,`act('resolve_owner','${b.id}')`));
   }
+  const errFC=(l&&S.errByLead&&S.errByLead[l.id]&&S.errByLead[l.id].find_contacts)||null;
   if(pend.indexOf('find_contacts')>=0&&!ppl.length){
     rows.push(row('run','Contact','',`<div class="v"><i class="spinb"></i>Searching…</div>`));
+  } else if(!ppl.length&&errFC){
+    rows.push(row('out','Contact',`Retry · ${CR.find_contacts} cr ›`,`<div class="v">Search came back empty</div><div class="s">${esc((errFC.result||'').slice(0,120))}</div>`,`act('find_contacts','${b.id}')`));
   } else if(ppl.length){
     const p=ppl[0];
     rows.push(row('done','Contact','',`<div class="v">${esc(p.full_name)}${ppl.length>1?`<span style="margin-left:6px;font-size:11px;font-weight:700;color:var(--wc-blue-d50)">+${ppl.length-1}</span>`:''}${p.email?`<span class="estat ${p.email_status}" style="margin-left:6px" onclick="openProof('${p.id}');event.stopPropagation()">${estLabel(p.email_status)}</span>`:''}</div><div class="s" onclick="openProof('${p.id}')">${esc(p.source||'')} · ${fmtD(p.created_at)}</div>`));
@@ -649,7 +655,12 @@ async function act(kind,bid){
          find_contacts:'Contact search running…'}[kind]||'Running…');
   await refresh(); openCard(bid,true);
   if(it){
-    sb.functions.invoke('drain',{body:{intent_id:it.id}}).catch(()=>null).then(async()=>{ await loadAll(); renderPanel(); if(S.sel===bid) openCard(bid,true); });
+    sb.functions.invoke('drain',{body:{intent_id:it.id}}).catch(()=>null).then(async()=>{
+      await loadAll();
+      const fin=await sb.from('intents').select('status,result').eq('id',it.id).single();
+      if(fin.data&&fin.data.status==='error') toast(fin.data.result||'The check failed.');
+      renderPanel(); if(S.sel===bid) openCard(bid,true);
+    });
     pollLead(bid,8);
   }
 }
@@ -1000,6 +1011,7 @@ async function cycleSource(slug,cur){
 }
 function closeSources(){ document.getElementById('srcmodal').classList.remove('open'); }
 async function scanView(){
+  if(S.vert==='all'){ toast('Pick a category first.'); return; }
   /* the scan harvests what the map shows: pan or zoom anywhere, then Scan view */
   let bounds=AREASOF()[S.area], label=S.area;
   if(window._gmap&&window._gmap.getBounds){
@@ -1166,6 +1178,9 @@ function applyPlace(p){
   if(p.viewport&&p.viewport.low) box=[p.viewport.low.latitude,p.viewport.low.longitude,p.viewport.high.latitude,p.viewport.high.longitude];
   CITIES[name]={country:ctry||CITIES[CITY].country, areas:{'Map view':box}};
   CITY=name; S.area='Map view'; S.sel=null; S.brand=''; S.subtype=''; S.q='';
+  /* a fresh place search resets the category to the full list; a typed category ('hotels leiden') keeps it */
+  if(!window._keepVert){ S.vert='all'; S.showVerts=true; }
+  window._keepVert=false;
   const qi=document.getElementById('q'); if(qi) qi.value='';
   const qs=document.getElementById('qsug'); if(qs){qs.style.display='none';qs.innerHTML='';}
   const cc=document.getElementById('citychip'); if(cc)cc.firstChild.textContent=name+' ';
@@ -1175,6 +1190,12 @@ function applyPlace(p){
     if(p.viewport&&p.viewport.low&&google.maps.LatLngBounds){
       window._gmap.fitBounds(new google.maps.LatLngBounds({lat:box[0],lng:box[1]},{lat:box[2],lng:box[3]}));
     } else { window._gmap.setCenter({lat:lat,lng:lng}); window._gmap.setZoom(14); }
+    /* the left panel covers the map: settle one zoom level out, town centre in the visible middle */
+    google.maps.event.addListenerOnce(window._gmap,'idle',()=>{
+      window._gmap.setZoom(Math.max(3,(window._gmap.getZoom()||14)-1));
+      const pw=(document.querySelector('.panel')||{}).offsetWidth||440;
+      window._gmap.panBy(-Math.round(pw/2),0);
+    });
   }
   drawBase(); render();
   toast(name+' · '+CITIES[name].country+' — Scan view harvests this area.');
@@ -1212,6 +1233,7 @@ async function goPlace(q){
   q=(q||'').trim(); if(!q) return;
   if(!GMAPS_KEY){ toast('Place search turns on with the Google Maps key.'); return; }
   const m=matchVert(q);
+  window._keepVert=!!m;
   let placeQ=q;
   if(m){
     placeQ=(' '+q.toLowerCase().replace(/[,]/g,' ').replace(/\s+/g,' ')+' ').replace(' '+m.w+' ',' ').trim();
@@ -1230,6 +1252,24 @@ async function goPlace(q){
   }catch(e){ toast('Place search failed: '+e.message); }
 }
 let _qsT=null;
+/* arrow keys walk the suggestion list; Enter picks the lit row */
+function qKey(e){
+  const box=document.getElementById('qsug');
+  const open=box&&box.style.display==='block'&&(window._qsugs||[]).length;
+  if(e.key==='Escape'){ if(box){box.style.display='none';box.innerHTML='';} window._qsel=-1; return; }
+  if(e.key==='Enter'){
+    if(open&&window._qsel>=0){ e.preventDefault(); pickPlace(window._qsel); }
+    else goPlace(e.target.value);
+    return;
+  }
+  if(!open) return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+    e.preventDefault();
+    const n=(window._qsugs||[]).length;
+    window._qsel=((window._qsel==null?-1:window._qsel)+(e.key==='ArrowDown'?1:-1)+n)%n;
+    box.querySelectorAll('.qrow').forEach((r,i)=>r.classList.toggle('on',i===window._qsel));
+  }
+}
 function qSuggest(q){
   clearTimeout(_qsT);
   const box=document.getElementById('qsug'); if(!box) return;
@@ -1245,7 +1285,7 @@ function qSuggest(q){
       if(!sugs.length){ box.style.display='none'; box.innerHTML=''; return; }
       window._qsugs=sugs;
       box.innerHTML=sugs.map((p,i)=>`<div class="qrow" onmousedown="pickPlace(${i})"><b>${esc((p.structuredFormat&&p.structuredFormat.mainText&&p.structuredFormat.mainText.text)||(p.text&&p.text.text)||'')}</b><span>${esc((p.structuredFormat&&p.structuredFormat.secondaryText&&p.structuredFormat.secondaryText.text)||'')}</span></div>`).join('');
-      box.style.display='block';
+      box.style.display='block'; window._qsel=-1;
     }catch(e){ box.style.display='none'; }
   },280);
 }
