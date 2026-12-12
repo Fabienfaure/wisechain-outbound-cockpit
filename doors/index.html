@@ -262,7 +262,7 @@ a{color:var(--wc-blue-d50);text-decoration:none}
     <div class="mapnote" id="mapnote">Drawn map. The live map turns on with the Google Maps key.</div>
 
     <div class="pillbar">
-      <div class="search">&#128269;<input id="q" placeholder="Business, brand, or any place" autocomplete="off" name="doors-place" spellcheck="false" oninput="S.q=this.value;render();qSuggest(this.value)" onkeydown="if(event.key==='Enter')goPlace(this.value); if(event.key==='Escape'){const b=document.getElementById('qsug');if(b)b.style.display='none';}"><div id="qsug" class="qsug"></div></div>
+      <div class="search">&#128269;<input id="q" placeholder="Business, brand, or any place" autocomplete="off" name="doors-place" spellcheck="false" oninput="S.q=this.value;render();qSuggest(this.value)" onkeydown="qKey(event)"><div id="qsug" class="qsug"></div></div>
       <div class="tabs" id="tabs"></div>
       <button class="btn" id="qchip" style="padding:6px 11px;white-space:nowrap;display:none"></button>
       <button class="btn" style="padding:6px 11px;white-space:nowrap" onclick="openCL()">Contact list</button>
