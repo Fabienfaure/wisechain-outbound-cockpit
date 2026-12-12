@@ -1187,16 +1187,17 @@ function applyPlace(p){
   const cn=document.getElementById('ctrychip'); if(cn)cn.firstChild.textContent=CITIES[name].country+' ';
   closeCard();
   if(window._gmap){
-    if(p.viewport&&p.viewport.low&&google.maps.LatLngBounds){
-      window._gmap.fitBounds(new google.maps.LatLngBounds({lat:box[0],lng:box[1]},{lat:box[2],lng:box[3]}));
-    } else { window._gmap.setCenter({lat:lat,lng:lng}); window._gmap.setZoom(14); }
-    /* the left panel covers the map: settle one zoom level out, town centre in the visible middle */
-    google.maps.event.addListenerOnce(window._gmap,'idle',()=>{
-      window._gmap.setZoom(Math.max(3,(window._gmap.getZoom()||14)-1));
-      window._gmap.setCenter({lat:lat,lng:lng});
-      const pw=(document.querySelector('.panel')||{}).offsetWidth||440;
-      window._gmap.panBy(-Math.round(pw/2),0);
-    });
+    /* the zoom comes from the place's own viewport, one level out from the tight fit;
+       the town-centre anchor sits in the visible middle, past the left panel */
+    const stage=document.querySelector('.stage');
+    const mw=(stage&&stage.clientWidth)||1200, mh=(stage&&stage.clientHeight)||700;
+    const latS=Math.max(0.004,box[2]-box[0]), lngS=Math.max(0.004,box[3]-box[1]);
+    const cosL=Math.max(0.2,Math.cos(lat*Math.PI/180));
+    const zfit=Math.floor(Math.min(Math.log2(mw*360/(256*lngS)),Math.log2(mh*360*cosL/(256*latS))));
+    window._gmap.setZoom(Math.max(3,Math.min(17,zfit-1)));
+    window._gmap.setCenter({lat:lat,lng:lng});
+    const pw=(document.querySelector('.panel')||{}).offsetWidth||440;
+    window._gmap.panBy(-Math.round(pw/2),0);
   }
   drawBase(); render();
   toast(name+' · '+CITIES[name].country+' — Scan view harvests this area.');
@@ -1304,7 +1305,7 @@ async function goPlaceId(pid){
 }
 function cycleCity(){
   const ks=Object.keys(CITIES); CITY=ks[(ks.indexOf(CITY)+1)%ks.length];
-  S.area='City centre'; S.sel=null; S.brand=''; closeCard();
+  S.area=Object.keys(AREASOF())[0]; S.sel=null; S.brand=''; closeCard();
   const cc=document.getElementById('citychip'); if(cc)cc.firstChild.textContent=CITY+' ';
   const cn=document.getElementById('ctrychip'); if(cn)cn.firstChild.textContent=CITIES[CITY].country+' ';
   if(window._gmap){const [s,w,n,e]=AREASOF()[S.area];window._gmap.setCenter({lat:(s+n)/2,lng:(w+e)/2});}
