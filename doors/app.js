@@ -1193,6 +1193,7 @@ function applyPlace(p){
     /* the left panel covers the map: settle one zoom level out, town centre in the visible middle */
     google.maps.event.addListenerOnce(window._gmap,'idle',()=>{
       window._gmap.setZoom(Math.max(3,(window._gmap.getZoom()||14)-1));
+      window._gmap.setCenter({lat:lat,lng:lng});
       const pw=(document.querySelector('.panel')||{}).offsetWidth||440;
       window._gmap.panBy(-Math.round(pw/2),0);
     });
