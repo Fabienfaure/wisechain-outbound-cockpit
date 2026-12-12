@@ -242,7 +242,7 @@ function renderWallet(){
   if(q){ q.style.display=S.pendingCount?'':'none'; q.innerHTML='In progress <b>'+S.pendingCount+'</b>';
     q.onclick=openBasket; }
   document.getElementById('w-bal').textContent=S.wallet.balance;
-  document.getElementById('w-sub').textContent=S.wallet.spent+' used · £'+Number(S.wallet.cost_gbp||0).toFixed(2);
+  document.getElementById('w-sub').textContent='Auto top-up';
   document.querySelector('.wallet').title='Auto top-up below '+(S.tenant?S.tenant.credit_floor:50)+' credits';
 }
 function renderTabs(){
@@ -546,7 +546,7 @@ function openSrcInfo(bid){
 /* the basket: every check in progress, across the map */
 function openBasket(){
   const KL={resolve_owner:'Occupier & owner',find_contacts:'Contact search',check_email:'Email check',door_check:'Door check',scan:'Map scan',import:'Import',rebase:'Rebase',move_to_ib:'Installed base'};
-  /* the AI worker runs at :49 every hour; a queued item names its run instead of spinning */
+  /* contact search runs live at click time; register checks and email checks ride the hourly background pass at :49 */
   const nxt=new Date(); nxt.setMinutes(49,0,0); if(Date.now()>nxt.getTime()) nxt.setHours(nxt.getHours()+1);
   const nt=nxt.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
   const items=(S.pendingIntents||[]).map(it=>{
@@ -558,11 +558,12 @@ function openBasket(){
     let k=KL[it.kind]||it.kind;
     if(it.kind==='resolve_owner'&&ld&&ld.occupant_name) k='Register check';
     const fresh=it.created_at&&(Date.now()-new Date(it.created_at).getTime()<120000);
-    return {k:k,n:nm,t:tt,bid:bid,fresh:fresh};
+    const live=it.kind==='find_contacts';
+    return {k:k,n:nm,t:tt,bid:bid,fresh:fresh,live:live};
   });
   document.getElementById('pm-name').textContent='In progress · '+items.length;
   document.getElementById('pm-body').innerHTML=items.length
-    ? items.map(x=>`<div class="kv" ${x.bid?`style="cursor:pointer" onclick="closePerson();openCard('${x.bid}')"`:''}><div class="l">${x.k}</div><div class="v">${x.fresh?'<i class="spinb"></i>':''}${esc(x.n)} <span style="color:var(--wc-text-3);font-weight:400">· ${x.t}${x.fresh?'':' · AI worker '+nt}</span></div></div>`).join('')
+    ? items.map(x=>`<div class="kv" ${x.bid?`style="cursor:pointer" onclick="closePerson();openCard('${x.bid}')"`:''}><div class="l">${x.k}</div><div class="v">${x.fresh?'<i class="spinb"></i>':''}${esc(x.n)} <span style="color:var(--wc-text-3);font-weight:400">· ${x.t}${x.fresh?'':(x.live?' · open the card to retry':' · AI worker '+nt)}</span></div></div>`).join('')
     : '<div class="empty">The basket is empty.</div>';
   const btn=document.getElementById('pm-enrich'); btn.style.display='none';
   document.getElementById('pmodal').classList.add('open');
@@ -985,7 +986,7 @@ async function openSources(){
     ${groups[k].map(s=>{const [lbl,cls]=SST[s.status]||SST.candidate;return `
       <div class="prow"><div>
         <div class="pn">${esc(s.label)}</div>
-        <div class="pt">${esc(s.kind||'')} · ${esc(s.country==='all'?'all countries':(s.country||''))}${s.unit_cost?' · ~£'+s.unit_cost+' per hit':''}</div>
+        <div class="pt">${esc(s.kind||'')} · ${esc(s.country==='all'?'all countries':(s.country||''))}</div>
         ${s.notes?`<div class="pt">${esc(s.notes)}</div>`:''}
       </div><div class="right"><button class="clbtn ${s.status==='wired'?'in':''}" onclick="cycleSource('${s.slug}','${s.status}')"><span class="tagp ${cls}" style="padding:1px 7px">${lbl}</span></button></div></div>`}).join('')}
     </div>`).join('')
