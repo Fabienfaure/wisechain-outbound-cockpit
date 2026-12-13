@@ -98,17 +98,19 @@ document.head.insertAdjacentHTML('beforeend','<style>'+
 '.cand .match .t{font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--wc-text-2)}'+
 '.mnote{font-size:12px;color:var(--wc-text-2);padding:2px 2px 8px}'+
 '.fnote{flex:1;font-size:12.5px;color:var(--wc-text-2)}'+
-'.chip{background:#fff;border:1.5px solid var(--wc-blue-d50);color:var(--wc-blue-d50);font-weight:600;box-shadow:0 2px 8px rgba(45,50,62,.16)}'+
-'.chip b{color:var(--wc-blue-d50);opacity:.75}'+
-'.chip.active{background:#fff}'+
+'.chip{background:#fff;border:1px solid #d5d9e0;color:var(--wc-text);font-weight:600;box-shadow:0 2px 8px rgba(45,50,62,.12)}'+
+'.chip b{color:var(--wc-text-2);opacity:1}'+
+'.chip.active{background:var(--wc-dark);border-color:var(--wc-dark);color:#fff}'+
+'.chip.active b{color:#b9c0ca}'+
 '.chip.cat{background:var(--wc-dark);border-color:var(--wc-dark);color:#fff}'+
 '.chip.cat b{color:var(--wc-blue);opacity:1}'+
-'.chip.sub{padding:6px 13px;font-size:12.5px;font-weight:500;border:1px solid var(--wc-blue);color:var(--wc-blue-d50);background:#fff}'+
-'.chip.sub b{color:var(--wc-blue-d50);opacity:.7}'+
-'.chip.subon{background:var(--wc-surface-blue);font-weight:600}'+
+'.chip.sub{padding:0 13px;font-size:12.5px;font-weight:500;border:1px solid #d5d9e0;color:var(--wc-text);background:#fff}'+
+'.chip.sub b{color:var(--wc-text-2);opacity:1}'+
+'.chip.subon{background:var(--wc-dark);border-color:var(--wc-dark);color:#fff;font-weight:600}'+
+'.chip.subon b{color:#b9c0ca}'+
 '.chip.sub.none{border-style:dashed;border-color:rgba(45,50,62,.35);color:var(--wc-text-2)}'+
 '.chip.sub.none b{color:var(--wc-text-2);opacity:1}'+
-'.chip.sub.brand{border-color:var(--wc-blue-d50);background:var(--wc-surface-blue);font-weight:600}'+
+'.chip.sub.brand{background:var(--wc-dark);border-color:var(--wc-dark);color:#fff;font-weight:600}'+
 '.chip.ghost{background:rgba(45,50,62,.85);color:#fff;border-color:transparent}'+
 '.chip.ghost b{color:#cdd3dc}'+
 '.lastscan{background:rgba(255,255,255,.92)}'+
@@ -117,7 +119,7 @@ document.head.insertAdjacentHTML('beforeend','<style>'+
 '.panel{top:174px}'+
 '#card.open{display:flex;flex-direction:column}'+
 '#card .cbody{flex:1;min-height:0;overflow-y:auto;padding-right:2px}'+
-'#card .cfoot{flex:none;display:flex;align-items:center;gap:10px;border-top:1px solid var(--wc-border-soft);padding-top:10px;margin-top:8px}'+
+'#card .cfoot{flex:none;display:flex;align-items:center;gap:10px;border-top:1px solid var(--wc-border);background:#f6f7f9;padding:12px 16px;margin:8px -22px -20px}'+
 '.svrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;width:100%;margin:3px 0}'+
 '.svgl{font-size:11px;color:var(--wc-text-2);flex:none;width:118px;text-align:right}'+
 '.nbw{display:inline-flex;align-items:center;gap:1px}'+
@@ -157,9 +159,7 @@ sb.auth.getSession().then(({data})=>{ if(data.session){document.getElementById('
 
 /* ---------- data ---------- */
 async function boot(){
-  const cb=document.querySelector('.crumbbar');
-  if(cb){ cb.innerHTML=cb.innerHTML.replace('Installed base','<a href="#" onclick="openIBList();return false" style="color:inherit">Installed base</a>').replace('Lead finder','<span id="crumbmode">Lead finder</span>'); }
-  const _pl=document.querySelector('.panel-h > div'); if(_pl){_pl.style.fontSize='11.5px';_pl.style.letterSpacing='.1em';_pl.style.color='#cdd3dc';_pl.style.marginBottom='4px';} drawBase(); await loadAll(); if(GMAPS_KEY&&!window._gmap){document.getElementById('mapnote').style.display='none'; loadGoogle();} render(); }
+  drawBase(); await loadAll(); if(GMAPS_KEY&&!window._gmap){document.getElementById('mapnote').style.display='none'; loadGoogle();} render(); }
 async function loadAll(){
   const [t,v,b,l,p,w,sc,iq,eq] = await Promise.all([
     sb.from('tenants').select('*').limit(1).single(),
@@ -258,9 +258,9 @@ function renderTabs(){
     `<button class="tab ${S.tab===k?'active':''}" onclick="S.tab='${k}';render()">${l} <b>${counts[k]}</b></button>`).join('');
   const cm=document.getElementById('crumbmode');
   if(cm) cm.innerHTML='Lead finder · '
-    +`<a href="#" onclick="setMode('scan');return false" style="${S.mode==='scan'?'color:var(--wc-blue-d50);font-weight:700':'color:var(--wc-text-2)'}">Map scan</a>`
+    +`<a href="#" onclick="setMode('scan');return false" style="${S.mode==='scan'?'color:var(--wc-blue-d50);font-weight:600':'color:var(--wc-text-2);font-weight:400'}">Map scan</a>`
     +' <span style="color:var(--wc-text-3)">·</span> '
-    +`<a href="#" onclick="setMode('act');return false" style="${S.mode==='act'?'color:var(--wc-blue-d50);font-weight:700':'color:var(--wc-text-2)'}">Activation</a>`;
+    +`<a href="#" onclick="setMode('act');return false" style="${S.mode==='act'?'color:var(--wc-blue-d50);font-weight:600':'color:var(--wc-text-2);font-weight:400'}">Activation</a>`;
 }
 function renderVerts(){
   const byV={}; S.buildings.filter(b=>inCountry(b)&&!handedB(b)).forEach(b=>byV[b.vertical]=(byV[b.vertical]||0)+1);
@@ -401,6 +401,7 @@ function openCard(id,silent){
   c.innerHTML=`
     <button class="close" onclick="closeCard()">×</button>
     <div class="cbody">
+    <div class="klbl">${b.excluded_reason?'Excluded building':(l&&l.atlas_site_id?'Installed base site':(l?'Lead':'Building'))}</div>
     <div style="display:flex;align-items:flex-start;gap:10px;padding-right:26px">
       <h2 style="flex:1;min-width:0;margin:0;padding-right:0">${esc(b.name)}</h2>
       <div style="flex:none;display:flex;flex-direction:column;gap:5px;align-items:flex-end;margin-top:2px">
