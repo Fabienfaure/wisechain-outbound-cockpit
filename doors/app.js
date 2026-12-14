@@ -137,6 +137,23 @@ document.head.insertAdjacentHTML('beforeend','<style>'+
 '.qsug .qrow b{font-family:var(--font-display);font-size:13px;color:var(--wc-text)}'+
 '.qsug .qrow span{font-size:11.5px;color:var(--wc-text-2)}'+
 '</style>');
+document.head.insertAdjacentHTML('beforeend','<style>'+
+'.wlrow{display:flex;gap:16px;align-items:flex-start;padding:16px 18px;border-top:1px solid var(--wc-border-soft)}'+
+'.wlrow .wimg{flex:none;width:132px}'+
+'.wlrow .wimg img{width:132px;height:88px;object-fit:cover;border-radius:6px;cursor:pointer}'+
+'.wlbar{display:flex;gap:4px;margin:8px 0 3px}'+
+'.wseg{flex:1;height:6px;border-radius:3px;background:var(--wc-border)}'+
+'.wseg.on{background:var(--wc-blue-d25)}'+
+'.wseg.ok{background:var(--wc-green-d25)}'+
+'.wseg.bad{background:var(--wc-red)}'+
+'.wlabels{display:flex;gap:4px}'+
+'.wlabels span{flex:1;font-size:8.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--wc-text-2);text-align:center}'+
+'.wpitch{margin-top:6px}'+
+'.wpitch summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--wc-blue-d50);list-style:none}'+
+'.wpitch .pbody{white-space:pre-wrap;font-size:12.5px;line-height:1.55;border:1px solid var(--wc-border);border-radius:6px;padding:10px 12px;margin-top:6px;background:var(--wc-bg);font-family:var(--font-body)}'+
+'.wchip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--wc-border);border-radius:999px;padding:4px 11px;font-size:11.5px;font-weight:600;cursor:pointer;background:#fff;color:var(--wc-text)}'+
+'.wchip.on{background:var(--wc-dark);border-color:var(--wc-dark);color:#fff}'+
+'</style>');
 document.head.insertAdjacentHTML('beforeend','<style>@keyframes wcspin{to{transform:rotate(360deg)}}.spinb{display:inline-block;width:11px;height:11px;border:2px solid var(--wc-yellow-d25);border-top-color:transparent;border-radius:50%;animation:wcspin .7s linear infinite;vertical-align:-1px;margin-right:5px}</style>');
 
 /* ---------- auth ---------- */
@@ -237,7 +254,7 @@ function tabFiltered(list){
 }
 
 /* ---------- render ---------- */
-function render(){ renderWallet(); renderTabs(); renderVerts(); renderScan(); renderPanel(); renderPins(); if(S.sel) openCard(S.sel,true); if(S.page) openLeadPage(S.page,true); if(S.cpage) openContactPage(S.cpage,true); }
+function render(){ renderWallet(); renderTabs(); renderVerts(); renderScan(); renderPanel(); renderPins(); if(S.sel) openCard(S.sel,true); if(S.page) openLeadPage(S.page,true); if(S.cpage) openContactPage(S.cpage,true); if(S.wl) openWorkList(true); }
 
 function renderWallet(){
   const q=document.getElementById('qchip');
@@ -257,6 +274,10 @@ function renderTabs(){
   document.getElementById('tabs').innerHTML=T.map(([k,l])=>
     `<button class="tab ${S.tab===k?'active':''}" onclick="S.tab='${k}';render()">${l} <b>${counts[k]}</b></button>`).join('');
   const cm=document.getElementById('crumbmode');
+  if(cm&&S.wl){
+    cm.innerHTML='<a href="#" onclick="closeWorkList();return false" style="color:var(--wc-text-2);font-weight:400">Lead finder</a> <span style="color:var(--wc-text-3)">›</span> Work list';
+    return;
+  }
   if(cm&&S.cpage){
     const [cp,cb]=personById(S.cpage);
     cm.innerHTML='<a href="#" onclick="closeContactPage();return false" style="color:var(--wc-text-2);font-weight:400">'+(S.page?esc(cb?cb.name:'Lead'):'Lead finder')+'</a> <span style="color:var(--wc-text-3)">›</span> '+esc(cp?cp.full_name:'Contact');
@@ -266,7 +287,7 @@ function renderTabs(){
     const pb=S.buildings.find(x=>x.id===S.page);
     const handed=pb&&handedB(pb);
     cm.innerHTML=(handed
-      ?'<a href="#" onclick="closeLeadPage();openIBList();return false" style="color:var(--wc-text-2);font-weight:400">Sites</a>'
+      ?'<a href="#" onclick="closeLeadPage();return false" style="color:var(--wc-text-2);font-weight:400">Sites</a>'
       :'<a href="#" onclick="closeLeadPage();return false" style="color:var(--wc-text-2);font-weight:400">Lead finder</a>')
       +' <span style="color:var(--wc-text-3)">›</span> '+esc(pb?pb.name:'Lead');
     return;
@@ -326,7 +347,7 @@ function renderPanel(){
   document.getElementById('p-stats').innerHTML=[
     ['Leads',leads.length,''],['Contacts',ppl.length,''],
     ['Valid emails',ppl.filter(p=>p.email_status==='valid').length,''],
-    ['Contact list',ppl.filter(p=>p.in_contact_list).length,`style="cursor:pointer" onclick="openCL()" title="Open the contact list"`]
+    ['Work list',ppl.filter(p=>p.in_contact_list).length,`style="cursor:pointer" onclick="openWorkList()" title="Open the work list"`]
   ].map(([l,v,a])=>`<div class="s" ${a}><div class="l">${l}</div><div class="v">${v}</div></div>`).join('');
   const g=chainGroups(scoped());
   const subs=S.mode==='act'
@@ -442,7 +463,7 @@ function openCard(id,silent){
           <div class="pn" style="cursor:pointer;color:var(--wc-blue-d50)" onclick="openPerson('${p.id}');event.stopPropagation()">${esc(p.full_name)} ${confChip(p)}</div>
           <div class="pt">${esc(p.title||'')}${p.email?' · '+esc(p.email):''}</div>
         </div>${p.email?`<span class="estat ${p.email_status}" style="cursor:pointer;flex:none" title="The proof behind this verdict" onclick="openProof('${p.id}')">${estLabel(p.email_status)}</span>`:''}
-        <button class="clbtn ${p.in_contact_list?'in':''}" style="flex:none" onclick="${p.in_contact_list?'openCL()':`toggleCL('${p.id}',true)`};event.stopPropagation()">${p.in_contact_list?'View list':'Add to contact list'}</button></div>`).join('')
+        <button class="clbtn ${p.in_contact_list?'in':''}" style="flex:none" onclick="${p.in_contact_list?'openCL()':`toggleCL('${p.id}',true)`};event.stopPropagation()">${p.in_contact_list?'Work list':'Add to work list'}</button></div>`).join('')
        : '<div class="empty">No contacts yet.</div>'}
       </div>
     </div>
@@ -458,8 +479,8 @@ function openCard(id,silent){
 function leadType(l){
   const d=l&&l.door_check;
   if(!d) return null;
-  if(d==='Automatic door visible') return {lbl:'Service lead',cls:''};
-  if(MODERNISE(d)) return {lbl:'Modernisation · frame replacement',cls:'mod'};
+  if(d==='Automatic door visible') return {lbl:'Service · maintenance contract',cls:''};
+  if(MODERNISE(d)) return {lbl:'Modernisation · new door installation',cls:'mod'};
   if(d==='Manual door visible') return {lbl:'Closed',cls:'out'};
   return {lbl:'Service · confirm by call',cls:''};
 }
@@ -478,17 +499,17 @@ function checkTable(b,l,ppl){
   }
   const cands=(l&&l.occupant_candidates)||[];
   if(pend.indexOf('resolve_owner')>=0&&!(l&&l.occupant_name)){
-    rows.push(row('run','Occupier · Owner','',`<div class="v"><i class="spinb"></i>Identifying…</div>`));
+    rows.push(row('run','Occupant · Owner','',`<div class="v"><i class="spinb"></i>Identifying…</div>`));
   } else if(l&&l.occupant_name){
-    const extra=(l.owner_name?' · owner '+esc(l.owner_name):'')+(l.decision_side?' · signs: '+({owner:'owner',occupant:'occupier',fm:'facilities'})[l.decision_side]:'')+(pend.indexOf('resolve_owner')>=0?' · register check running':'');
+    const extra=(l.owner_name?' · owner '+esc(l.owner_name):'')+(l.decision_side?' · signs: '+({owner:'owner',occupant:'occupant',fm:'facilities'})[l.decision_side]:'')+(pend.indexOf('resolve_owner')>=0?' · register check running':'');
     const hits=cands.length>1?`<div class="s" style="color:var(--wc-yellow-d25)" onclick="openOccPick('${b.id}');event.stopPropagation()">${cands.length} hits · review the pick ›</div>`:'';
-    rows.push(row('done','Occupier · Owner','',`<div class="v">${esc(l.occupant_name)}</div><div class="s" onclick="openSrcInfo('${b.id}')">${esc((l.occupant_source||'').split(' · ')[0]||'')}${extra}</div>${l.company_phone?`<div class="s">${esc(l.company_phone)} · company listing</div>`:''}${hits}`));
+    rows.push(row('done','Occupant · Owner','',`<div class="v">${esc(l.occupant_name)}</div><div class="s" onclick="openSrcInfo('${b.id}')">${esc((l.occupant_source||'').split(' · ')[0]||'')}${extra}</div>${l.company_phone?`<div class="s">${esc(l.company_phone)} · company listing</div>`:''}${hits}`));
   } else if(!d){
-    rows.push(row('later','Occupier · Owner',`${CR.resolve_owner} cr`,`<div class="v">Identify occupier &amp; owner</div>`));
+    rows.push(row('later','Occupant · Owner',`${CR.resolve_owner} cr`,`<div class="v">Identify occupant &amp; owner</div>`));
   } else if(d==='Manual door visible'){
-    rows.push(row('later','Occupier · Owner','',`<div class="v">—</div>`));
+    rows.push(row('later','Occupant · Owner','',`<div class="v">—</div>`));
   } else {
-    rows.push(row('cur','Occupier · Owner',`Run · ${CR.resolve_owner} cr ›`,`<div class="v">Identify occupier &amp; owner</div>`,`act('resolve_owner','${b.id}')`));
+    rows.push(row('cur','Occupant · Owner',`Run · ${CR.resolve_owner} cr ›`,`<div class="v">Identify occupant &amp; owner</div>`,`act('resolve_owner','${b.id}')`));
   }
   const errFC=(l&&S.errByLead&&S.errByLead[l.id]&&S.errByLead[l.id].find_contacts)||null;
   const fcInt=((l&&S.intentsByLead[l.id])||[]).find(i=>i.kind==='find_contacts');
@@ -507,7 +528,7 @@ function checkTable(b,l,ppl){
   } else if(l&&l.occupant_name){
     rows.push(row('cur','Contact',`Run · ${CR.find_contacts} cr ›`,`<div class="v">Find contacts</div>`,`act('find_contacts','${b.id}')`));
   } else {
-    rows.push(row('later','Contact',`${CR.find_contacts} cr`,`<div class="v">Find contacts</div>`,`toast('Needs a named occupier first.')`));
+    rows.push(row('later','Contact',`${CR.find_contacts} cr`,`<div class="v">Find contacts</div>`,`toast('Needs a named occupant first.')`));
   }
   return `<div class="checks">${rows.join('')}</div>`;
 }
@@ -570,7 +591,7 @@ function openSrcInfo(bid){
 }
 /* the basket: every check in progress, across the map */
 function openBasket(){
-  const KL={resolve_owner:'Occupier & owner',find_contacts:'Contact search',check_email:'Email check',door_check:'Door check',scan:'Map scan',import:'Import',rebase:'Rebase',move_to_ib:'Installed base'};
+  const KL={resolve_owner:'Occupant & owner',find_contacts:'Contact search',check_email:'Email check',door_check:'Door check',scan:'Map scan',import:'Import',rebase:'Rebase',move_to_ib:'Installed base'};
   /* contact search runs live at click time; the AI pass at :49 is the chain's last link */
   const nxt=new Date(); nxt.setMinutes(49,0,0); if(Date.now()>nxt.getTime()) nxt.setHours(nxt.getHours()+1);
   const nt=nxt.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
@@ -687,7 +708,7 @@ async function createLead(bid){
 }
 async function act(kind,bid){
   const it=await queueAct(kind,bid);
-  toast({resolve_owner:'Identifying occupier & owner…',
+  toast({resolve_owner:'Identifying occupant & owner…',
          find_contacts:'Contact search running…'}[kind]||'Running…');
   await refresh(); openCard(bid,true);
   if(it){
@@ -703,7 +724,7 @@ async function act(kind,bid){
 async function bulkFindOwners(){
   const list=tabFiltered(scoped()).filter(b=>{const l=leadOf(b);return !b.excluded_reason&&(!l||!l.owner_name);});
   for(const b of list){ await queueAct('resolve_owner', b.id); }
-  toast('Occupier & owner · '+list.length+' buildings running…');
+  toast('Occupant & owner · '+list.length+' buildings running…');
   await refresh();
 }
 async function bulkFindContacts(){
@@ -770,7 +791,7 @@ function openSV(bid,mode){
       });
       return pano;
     };
-    const dv=l&&l.door_view;
+    const dv=(mode==='out')?null:(l&&l.door_view);
     if(dv&&dv.pano){
       /* the saved frame: the popup opens on what was tagged */
       const zm=Math.max(0,Math.log(180/Math.max(15,Math.min(120,dv.fov||90)))/Math.LN2);
@@ -922,7 +943,8 @@ function clRows(){
   S.buildings.forEach(b=>peopleOf(b).forEach(p=>{ if(p.in_contact_list) rows.push([p,b]); }));
   return rows;
 }
-function openCL(){
+function openCL(){ openWorkList(); }
+function openCLModal(){
   const rows=clRows();
   document.getElementById('cl-sub').textContent=rows.length+' contacts selected for outreach';
   document.getElementById('cl-rows').innerHTML=rows.length?rows.map(([p,b])=>`
@@ -1345,7 +1367,7 @@ document.querySelectorAll('.modal-bg').forEach(m=>{
   m.addEventListener('mousedown',e=>{ m._downSelf=(e.target===m); });
   m.addEventListener('click',e=>{ if(e.target===m&&m._downSelf){ m.classList.remove('open'); if(m.id==='svmodal') svFor=null; } m._downSelf=false; });
 });
-document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ const om=document.querySelectorAll('.modal-bg.open'); if(om.length){ om.forEach(m=>{ m.classList.remove('open'); if(m.id==='svmodal') svFor=null; }); } else if(S.cpage){ closeContactPage(); } else if(S.page){ closeLeadPage(); } } });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ const om=document.querySelectorAll('.modal-bg.open'); if(om.length){ om.forEach(m=>{ m.classList.remove('open'); if(m.id==='svmodal') svFor=null; }); } else if(S.cpage){ closeContactPage(); } else if(S.page){ closeLeadPage(); } else if(S.wl){ closeWorkList(); } } });
 
 function copyPitch(){ const p=window._pitch; if(!p) return; navigator.clipboard.writeText(p.subject+'\n\n'+p.body).then(()=>toast('Pitch copied.')).catch(()=>toast('The browser refused the copy.')); }
 /* plug in a source: lands as a candidate in the inventory */
@@ -1358,6 +1380,65 @@ async function addSource(){
   if(error){ toast(error.message); return; }
   el.value=''; toast(label+' · added as a candidate source.');
   openSources();
+}
+/* ---------- the work list: every lead in play, with its pitch, contacts and engagement status ---------- */
+function closeWorkList(){ S.wl=false; const lp=document.getElementById('leadpage'); if(lp) lp.classList.remove('open'); renderTabs(); }
+function openWorkList(silent){
+  S.wl=true; S.page=null; S.cpage=null; closePerson();
+  document.getElementById('clmodal').classList.remove('open');
+  const lp=document.getElementById('leadpage'); if(!lp) return;
+  const rows=[];
+  S.buildings.forEach(b=>{ const l=leadOf(b); if(!l) return; const ppl=peopleOf(b).filter(p=>p.in_contact_list); const st=l.engagement||'backlog'; if(ppl.length||st!=='backlog') rows.push([b,l,ppl]); });
+  const ORD={backlog:0,started:1,failed:2,success:3};
+  rows.sort((x,y)=>(ORD[x[1].engagement||'backlog']-ORD[y[1].engagement||'backlog'])||x[0].name.localeCompare(y[0].name));
+  const html=rows.map(([b,l,ppl])=>{
+    const all=peopleOf(b).slice().sort((x,y)=>pRank(y)-pRank(x));
+    const picked=ppl.length?ppl:all.slice(0,2);
+    const pitch=pitchOf(b,l,all);
+    const st=l.engagement||'backlog';
+    const seg=i=>{ if(st==='success') return 'ok'; if(st==='failed') return i===2?'bad':'on'; if(st==='started') return i<=1?'on':''; return i===0?'on':''; };
+    const cl=picked.map(p=>'<div class="pe" style="margin:2px 0">'+esc(p.full_name)+' '+confChip(p)
+      +(p.email?' · <a href="mailto:'+esc(p.email)+'">'+esc(p.email)+'</a> · <a href="'+teamsUrl(p.email)+'" target="_blank" rel="noopener">Teams &#8599;</a>':'')
+      +(p.phone?' · <a href="tel:'+esc(p.phone)+'">'+esc(p.phone)+'</a>':(l.company_phone?' · <a href="tel:'+esc(l.company_phone)+'">'+esc(l.company_phone)+'</a> · switchboard':''))
+      +'</div>').join('')||'<div class="pe">Contact search runs from the lead page</div>';
+    const chips='<div style="display:flex;gap:6px">'
+      +'<button class="wchip '+(l.eng_email?'on':'')+'" title="Email sent" onclick="engFlag(\''+l.id+'\',\'eng_email\','+(l.eng_email?'false':'true')+')">E · emailed</button>'
+      +'<button class="wchip '+(l.eng_phone?'on':'')+'" title="Called" onclick="engFlag(\''+l.id+'\',\'eng_phone\','+(l.eng_phone?'false':'true')+')">P · called</button></div>';
+    let act2='';
+    if(st==='success') act2='<span class="tagp ok">Success · ready for the CRM opportunity</span><button class="clbtn" onclick="engSet(\''+l.id+'\',\'started\')">Reopen</button>';
+    else if(st==='failed') act2='<span class="tagp mut">Failed · closed</span><button class="clbtn" onclick="engSet(\''+l.id+'\',\'started\')">Reopen</button>';
+    else act2='<button class="clbtn" onclick="engSet(\''+l.id+'\',\'success\')">Success · to CRM opp</button><button class="clbtn" onclick="engSet(\''+l.id+'\',\'failed\')">Failed</button>';
+    return '<div class="wlrow">'
+      +'<div class="wimg"><img src="'+svUrl(b,264,176)+'" onclick="openLeadPage(\''+b.id+'\')" alt="'+esc(b.name)+'"><div class="wlbar">'+[0,1,2].map(i=>'<span class="wseg '+seg(i)+'"></span>').join('')+'</div><div class="wlabels"><span>Backlog</span><span>Started</span><span>'+(st==='failed'?'Failed':'Success')+'</span></div></div>'
+      +'<div style="flex:1;min-width:0">'
+      +'<div class="pn" style="font-size:14px;cursor:pointer;color:var(--wc-blue-d50)" onclick="openLeadPage(\''+b.id+'\')">'+esc(b.name)+'</div>'
+      +'<div class="pt">'+esc(catLbl(b))+(l.occupant_name?' · '+esc(l.occupant_name):'')+' · '+esc(b.address||CITY)+'</div>'
+      +cl
+      +(pitch?'<details class="wpitch"><summary>'+esc(pitch.play)+' · open the pitch</summary><div class="pbody"><b>'+esc(pitch.subject)+'</b><br><br>'+esc(pitch.body)+'</div></details>':'')
+      +'</div>'
+      +'<div style="flex:none;display:flex;flex-direction:column;gap:8px;align-items:flex-end">'+chips+'<div style="display:flex;gap:6px;align-items:center">'+act2+'</div></div>'
+      +'</div>';
+  }).join('');
+  lp.innerHTML='<div class="lp-wrap"><section class="lcard lp-head">'
+    +'<div style="flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:6px"><span class="lp-kick">Work list</span><h1>Leads to contact · '+rows.length+'</h1><span style="font-size:14px;color:var(--wc-text-2)">Each lead carries its contacts, its pitch and its engagement status. Success hands it to the CRM as an opportunity.</span></div>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="closeWorkList()">Back to the map</button></div>'
+    +'</section>'
+    +'<section class="lcard"><div class="ch"><h2>Leads</h2><span class="n">'+rows.length+'</span></div>'
+    +(html||'<div class="empty" style="padding:16px 18px">The work list fills from Add to work list on a contact.</div>')
+    +'</section></div>';
+  lp.classList.add('open');
+  renderTabs();
+}
+async function engFlag(lid,field,val){
+  const patch={}; patch[field]=(val===true||val==='true');
+  const l=Object.values(S.leads).find(x=>x.id===lid);
+  if(l&&(l.engagement||'backlog')==='backlog'&&patch[field]) patch.engagement='started';
+  await sb.from('leads').update(patch).eq('id',lid);
+  await loadAll(); if(S.wl) openWorkList(true); else render();
+}
+async function engSet(lid,st){
+  await sb.from('leads').update({engagement:st}).eq('id',lid);
+  await loadAll(); if(S.wl) openWorkList(true); else render();
 }
 /* ---------- contact record page (Object record: a contact) ---------- */
 function closeContactPage(){
@@ -1391,7 +1472,7 @@ function openContactPage(pid){
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn" onclick="closeContactPage()">Back</button>
         ${p.email&&p.email_status!=='valid'?`<button class="btn" onclick="queueAct('check_email','${b.id}').then(()=>{toast('Verification running…');refresh();})">Verify email · 1 cr</button>`:''}
-        <button class="btn ${p.in_contact_list?'':'primary'}" onclick="toggleCL('${p.id}',${p.in_contact_list?'false':'true'})">${p.in_contact_list?'Remove from contact list':'Add to contact list'}</button>
+        <button class="btn ${p.in_contact_list?'':'primary'}" onclick="toggleCL('${p.id}',${p.in_contact_list?'false':'true'})">${p.in_contact_list?'Remove from the work list':'Add to work list'}</button>
       </div>
     </section>
     <div class="lp-cols">
@@ -1421,7 +1502,7 @@ function openContactPage(pid){
           </div>
         </section>
         <section class="lcard"><div class="ch"><h2>Outreach</h2></div><dl class="lp-kv" style="grid-template-columns:1fr">
-          ${kvi('Contact list',p.in_contact_list?'In the list':'Off the list')}
+          ${kvi('Work list',p.in_contact_list?'In the list':'Off the list')}
           ${kvi('Email status','<span class="estat '+p.email_status+'">'+estLabel(p.email_status)+'</span>')}
         </dl></section>
       </div>
@@ -1430,12 +1511,33 @@ function openContactPage(pid){
   lp.classList.add('open');
   renderTabs();
 }
+/* the pitch — the play the door check earns, drafted for the seller to edit */
+function pitchOf(b,l,ppl){
+  const d=l&&l.door_check;
+  let pitch=null;
+    const first=((ppl[0]&&ppl[0].full_name)||'').split(' ')[0]||'there';
+    const town=b.city||CITY;
+    if(d&&MODERNISE(d)){
+      const frame=d.indexOf('wood')>=0?'wood':'aluminium';
+      const CATL={pharmacies:'For a pharmacy that means hands-free entry for patients, prams and couriers, and a door that shuts itself behind each one.',hotels:'For a hotel that means guests, luggage and trolleys move through with every hand full.',supermarkets:'For a store that means trolleys and baskets roll straight through, and the heating bill drops with every self-closing cycle.',shopping_centres:'For a centre that means footfall flows instead of queuing at a heavy door.',clinics:'For a practice that means wheelchairs, crutches and prams come through without help from the desk.',hospitals:'For a hospital that means beds, wheelchairs and visitors move through hands-free.',elder_care:'For a care home that means residents with walkers and wheelchairs come and go without waiting for a hand.'};
+      pitch={play:'Modernisation play',subject:'The '+frame+'-frame door at '+b.name,
+        body:'Hi '+first+',\n\nThe entrance at '+b.name+' on '+(b.address||town)+' runs on a manual '+frame+'-frame door. Doors like that drag, swell and bleed heat, and every visitor fights them with full hands.\n\nrecord fits an automatic sliding door into an existing '+frame+' opening in a day. '+(CATL[b.vertical]||'Your visitors walk in hands-free and the door shuts itself behind each one.')+'\n\nGive me 15 minutes this week and I will bring the exact model and the price for your opening.\n\nrecord UK'};
+    } else if(d==='Automatic door visible'){
+      const st2=(l.door_subtype||'automatic door').toLowerCase();
+      pitch={play:'Service contract play',subject:'The '+st2+' at '+b.name,
+        body:'Hi '+first+',\n\nThe '+st2+' at '+b.name+' carries your whole entrance. The day it stops, the entrance stops with it.\n\nrecord services '+st2+'s across '+town+': the EN 16005 safety inspection, wear parts on the van, and a fixed response time when it matters.\n\nGive me 15 minutes this week and I will put a number on keeping it running.\n\nrecord UK'};
+    } else if(d==='No door visible from the street'){
+      pitch={play:'Service play · confirm the door by call',subject:'Your entrance at '+b.name,
+        body:'Hi '+first+',\n\nrecord services and modernises entrance doors across '+town+'. A two minute call tells me what runs at '+b.name+' today, and I will bring a concrete number for keeping it running or replacing it.\n\nrecord UK'};
+    }
+  return pitch;
+}
 /* ---------- lead record page (Record: Lead template) ---------- */
 function closeLeadPage(){ S.page=null; S.cpage=null; const lp=document.getElementById('leadpage'); if(lp) lp.classList.remove('open'); renderTabs(); }
 function lpToMap(bid){ closeLeadPage(); const b=S.buildings.find(x=>x.id===bid); if(b&&b.lat&&window._gmap){ window._gmap.setCenter({lat:b.lat,lng:b.lng}); if((window._gmap.getZoom()||14)<16) window._gmap.setZoom(16); } openCard(bid); }
 function openLeadPage(bid){
   const b=S.buildings.find(x=>x.id===bid); if(!b) return;
-  S.page=bid; S.cpage=null;
+  S.page=bid; S.cpage=null; S.wl=false;
   const lp=document.getElementById('leadpage'); if(!lp) return;
   const l=leadOf(b), ppl=peopleOf(b).slice().sort((x,y)=>pRank(y)-pRank(x));
   const lt=leadType(l), d=l&&l.door_check;
@@ -1443,15 +1545,14 @@ function openLeadPage(bid){
   const kick=b.excluded_reason?'Excluded building':(handed?'Site':(b.vertical==='imported'?'Lead · imported':(l?'Lead · map scan':'Building · map scan')));
   const gmapLink='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(b.name+' '+(b.address||CITY))+(b.place_id&&b.place_id.startsWith('ChIJ')?'&query_place_id='+b.place_id:'');
   /* header figures */
-  const figs=(handed?[['Site ID',l.atlas_site_id]]:[]).concat([['Category',esc(catLbl(b))],['Door presence',d?(DOORLBL[d]||esc(d)):'Unchecked'],['Contacts',String(ppl.length)],['Credits spent',String(l?(l.credits_spent||0):0)],['Captured',fmtD(b.created_at)||'—']])
+  const figs=(handed?[['Site ID',l.atlas_site_id]]:[]).concat([['Category',esc(catLbl(b))],['Door presence',d?(DOORLBL[d]||esc(d)):'Unchecked'],['Contacts',String(ppl.length)],['Captured',fmtD(b.created_at)||'—']])
     .map(([k,v])=>`<div class="lp-fig"><span class="l">${k}</span><span class="v">${v}</span></div>`).join('');
-  /* header actions */
+  /* header actions: the simple back and forth between the map and the site */
   const doorGood=!!(l&&(l.door_check==='Automatic door visible'||MODERNISE(l.door_check)));
   let acts=`<button class="btn" onclick="closeLeadPage()">Back to the map</button>`
     +`<button class="btn" onclick="openSV('${b.id}')">Door check</button>`;
   if(l&&l.occupant_name&&!ppl.length) acts+=`<button class="btn" onclick="act('find_contacts','${b.id}')">Find contacts · <b>${CR.find_contacts} cr</b></button>`;
-  if(l&&l.atlas_site_id) acts+=`<button class="btn" onclick="openIBList()">In Installed base · ${l.atlas_site_id}</button>`;
-  else if(doorGood&&l&&l.occupant_name) acts+=`<button class="btn primary" onclick="openIB('${b.id}')">Save lead for activation</button>`;
+  if(!(l&&l.atlas_site_id)&&doorGood&&l&&l.occupant_name) acts+=`<button class="btn primary" onclick="openIB('${b.id}')">Save lead for activation</button>`;
   /* photos */
   const dv=l&&l.door_view;
   let slots='';
@@ -1481,39 +1582,20 @@ function openLeadPage(bid){
         <div class="pt">${esc(p.source||'unrecorded')}${p.source_ref?' · '+(/^https?:/.test(p.source_ref)?`<a href="${esc(p.source_ref)}" target="_blank" rel="noopener">${esc(p.source_ref.replace(/^https?:\/\//,'').slice(0,46))}</a>`:esc(p.source_ref)):''} · added ${fmtD(p.created_at)}${p.verifier?' · checked by '+esc(p.verifier):''}</div>
       </div>
       <div class="right">
-        ${p.email&&p.email_status!=='valid'?`<button class="clbtn" onclick="verifyOneCL('${b.id}')">Verify · 1 cr</button><br>`:''}
-        <button class="clbtn ${p.in_contact_list?'in':''}" onclick="${p.in_contact_list?'openCL()':`toggleCL('${p.id}',true)`}">${p.in_contact_list?'View list':'Add to contact list'}</button>
+        <button class="clbtn ${p.in_contact_list?'in':''}" onclick="toggleCL('${p.id}',${p.in_contact_list?'false':'true'})">${p.in_contact_list?'On the work list':'Add to work list'}</button>
       </div>
     </div>`).join('')
-    : `<div class="lprow"><div class="empty">${l&&l.occupant_name?'No contacts yet. Find contacts searches the live sources.':'No contacts yet. Identify the occupier first.'}</div></div>`;
+    : `<div class="lprow"><div class="empty">${l&&l.occupant_name?'No contacts yet. Find contacts searches the live sources.':'No contacts yet. Identify the occupant first.'}</div></div>`;
   const cphone=l&&l.company_phone?`<div class="lprow"><div style="flex:1"><div class="pt">Company switchboard</div><div class="pe"><a href="tel:${esc(l.company_phone)}">${esc(l.company_phone)}</a> · company listing</div></div></div>`:'';
   /* account */
   const sideLbl=l&&l.decision_side?({owner:'Owner',occupant:'Occupant',fm:'Facilities company'})[l.decision_side]:'To determine';
   const accHtml=l?`
-    <div class="kvi"><dt>Occupier</dt><dd>${esc(l.occupant_name||'To identify')}${l.occupant_name?` <span class="qbadge q${confOcc(l)}" title="Confidence · ${confOcc(l)==='A'?'register-grade proof':(confOcc(l)==='B'?'live source':'single source')}">${confOcc(l)}</span>`:''}${l.occupant_source?`<span class="src">${esc(l.occupant_source)}</span>`:''}</dd></div>
+    <div class="kvi"><dt>Occupant</dt><dd>${esc(l.occupant_name||'To identify')}${l.occupant_name?` <span class="qbadge q${confOcc(l)}" title="Confidence · ${confOcc(l)==='A'?'register-grade proof':(confOcc(l)==='B'?'live source':'single source')}">${confOcc(l)}</span>`:''}${l.occupant_source?`<span class="src">${esc(l.occupant_source)}</span>`:''}</dd></div>
     <div class="kvi"><dt>Owner</dt><dd>${esc(l.owner_name||'To identify')}${l.owner_source?`<span class="src">${esc(l.owner_source)}</span>`:''}</dd></div>
     <div class="kvi"><dt>Contract signer</dt><dd>${sideLbl}</dd></div>
     <div class="kvi"><dt>Company phone</dt><dd>${l.company_phone?`<a href="tel:${esc(l.company_phone)}">${esc(l.company_phone)}</a>`:'—'}${l.company_phone?'<span class="src">company listing</span>':''}</dd></div>`
-    :'<div class="kvi"><dd class="empty" style="font-weight:400">Run Identify occupier &amp; owner from the card.</dd></div>';
-  /* pitch — the play the door check earns, drafted for the seller to edit */
-  let pitch=null;
-  {
-    const first=((ppl[0]&&ppl[0].full_name)||'').split(' ')[0]||'there';
-    const town=b.city||CITY;
-    if(d&&MODERNISE(d)){
-      const frame=d.indexOf('wood')>=0?'wood':'aluminium';
-      const CATL={pharmacies:'For a pharmacy that means hands-free entry for patients, prams and couriers, and a door that shuts itself behind each one.',hotels:'For a hotel that means guests, luggage and trolleys move through with every hand full.',supermarkets:'For a store that means trolleys and baskets roll straight through, and the heating bill drops with every self-closing cycle.',shopping_centres:'For a centre that means footfall flows instead of queuing at a heavy door.',clinics:'For a practice that means wheelchairs, crutches and prams come through without help from the desk.',hospitals:'For a hospital that means beds, wheelchairs and visitors move through hands-free.',elder_care:'For a care home that means residents with walkers and wheelchairs come and go without waiting for a hand.'};
-      pitch={play:'Modernisation play',subject:'The '+frame+'-frame door at '+b.name,
-        body:'Hi '+first+',\n\nThe entrance at '+b.name+' on '+(b.address||town)+' runs on a manual '+frame+'-frame door. Doors like that drag, swell and bleed heat, and every visitor fights them with full hands.\n\nrecord fits an automatic sliding door into an existing '+frame+' opening in a day. '+(CATL[b.vertical]||'Your visitors walk in hands-free and the door shuts itself behind each one.')+'\n\nGive me 15 minutes this week and I will bring the exact model and the price for your opening.\n\nrecord UK'};
-    } else if(d==='Automatic door visible'){
-      const st2=(l.door_subtype||'automatic door').toLowerCase();
-      pitch={play:'Service contract play',subject:'The '+st2+' at '+b.name,
-        body:'Hi '+first+',\n\nThe '+st2+' at '+b.name+' carries your whole entrance. The day it stops, the entrance stops with it.\n\nrecord services '+st2+'s across '+town+': the EN 16005 safety inspection, wear parts on the van, and a fixed response time when it matters.\n\nGive me 15 minutes this week and I will put a number on keeping it running.\n\nrecord UK'};
-    } else if(d==='No door visible from the street'){
-      pitch={play:'Service play · confirm the door by call',subject:'Your entrance at '+b.name,
-        body:'Hi '+first+',\n\nrecord services and modernises entrance doors across '+town+'. A two minute call tells me what runs at '+b.name+' today, and I will bring a concrete number for keeping it running or replacing it.\n\nrecord UK'};
-    }
-  }
+    :'<div class="kvi"><dd class="empty" style="font-weight:400">Run Identify occupant &amp; owner from the card.</dd></div>';
+  const pitch=pitchOf(b,l,ppl);
   window._pitch=pitch;
   const pitchCard=pitch
     ? `<section class="lcard"><div class="ch"><h2>Pitch</h2><span class="n">${pitch.play} · drafted from the door check</span><button class="lnk" onclick="copyPitch()">Copy pitch</button></div>
@@ -1523,7 +1605,7 @@ function openLeadPage(bid){
          <div class="srcl" style="margin-top:10px">The full app reads the street capture with AI and pulls the recommended model from the record catalog.</div>
        </div></section>`
     : `<section class="lcard"><div class="ch"><h2>Pitch</h2><span class="n">drafts itself after the door check</span></div><div style="padding:14px 18px" class="empty">Run the door check first. A frame door earns the modernisation play; an automatic door earns the service play. The draft lands here with the capture behind it.</div></section>`;
-  /* checks — every process, its status and its cost, in the open */
+  /* checks — every process and its status, in the open */
   const pend=(l&&S.intentsByLead[l.id])?S.intentsByLead[l.id]:[];
   const pk=k=>pend.find(i=>i.kind===k);
   const errs=(l&&S.errByLead&&S.errByLead[l.id])||{};
@@ -1532,40 +1614,40 @@ function openLeadPage(bid){
   const stepR=(cls,name,cost,v,s2,btn)=>`<div class="lpstep ${cls}"><div class="k"><div class="t">${name}</div><div class="c">${cost}</div></div><div class="bdy"><div class="v">${v}</div>${s2?`<div class="s">${s2}</div>`:''}</div>${btn?`<div class="act2">${btn}</div>`:''}</div>`;
   const steps=[];
   /* door check */
-  if(d) steps.push(stepR(d==='Manual door visible'?'out':'done','Door check','1 cr charged',DOORLBL[d]+(l.door_subtype?' · '+esc(l.door_subtype):''),'Street View · tagged '+fmtD(l.door_check_at),`<button class="btn" onclick="openSV('${b.id}')">Reopen</button>`));
+  if(d) steps.push(stepR(d==='Manual door visible'?'out':'done','Door check','',DOORLBL[d]+(l.door_subtype?' · '+esc(l.door_subtype):''),'Street View · tagged '+fmtD(l.door_check_at),`<button class="btn" onclick="openSV('${b.id}')">Reopen</button>`));
   else steps.push(stepR('cur','Door check','1 cr','Unchecked','Street View opens and one tap tags the door.',`<button class="btn" onclick="openSV('${b.id}')">Run ›</button>`));
-  /* occupier & owner */
+  /* occupant & owner */
   const roPend=pk('resolve_owner'), roErr=errs.resolve_owner;
-  if(roPend&&!(l&&l.occupant_name)) steps.push(stepR('run','Occupier &amp; owner','2 cr charged','<i class="spinb"></i>Identifying…','Google listing first, then the company register (Companies House, KVK, Bolagsverket, KBO). Queued '+new Date(roPend.created_at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})+' · the AI worker closes open items at '+nt+'.'));
-  else if(l&&l.occupant_name) steps.push(stepR('done','Occupier &amp; owner','2 cr charged',esc(l.occupant_name)+' <span class="qbadge q'+confOcc(l)+'">'+confOcc(l)+'</span>'+(l.owner_name?' · owner '+esc(l.owner_name):''),esc((l.occupant_source||'unrecorded'))+(roPend?' · register check still running':'')+(l.company_phone?' · '+esc(l.company_phone):''),`<button class="btn" onclick="openSrcInfo('${b.id}')">Proof</button>`));
-  else if(roErr&&!(l&&l.occupant_name)) steps.push(stepR('out','Occupier &amp; owner','2 cr per run','Lookup came back empty',esc((roErr.result||'').slice(0,140)),`<button class="btn" onclick="act('resolve_owner','${b.id}')">Retry · 2 cr</button>`));
-  else steps.push(stepR('cur','Occupier &amp; owner','2 cr','To run','Names who occupies and who owns the building, with the source for each.',l?`<button class="btn" onclick="act('resolve_owner','${b.id}')">Run · 2 cr</button>`:`<button class="btn" onclick="act('resolve_owner','${b.id}')">Run · 2 cr</button>`));
+  if(roPend&&!(l&&l.occupant_name)) steps.push(stepR('run','Occupant &amp; owner','','<i class="spinb"></i>Identifying…','Google listing first, then the company register (Companies House, KVK, Bolagsverket, KBO). Queued '+new Date(roPend.created_at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})+' · the AI worker closes open items at '+nt+'.'));
+  else if(l&&l.occupant_name) steps.push(stepR('done','Occupant &amp; owner','',esc(l.occupant_name)+' <span class="qbadge q'+confOcc(l)+'">'+confOcc(l)+'</span>'+(l.owner_name?' · owner '+esc(l.owner_name):''),esc((l.occupant_source||'unrecorded'))+(roPend?' · register check still running':'')+(l.company_phone?' · '+esc(l.company_phone):''),`<button class="btn" onclick="openSrcInfo('${b.id}')">Proof</button>`));
+  else if(roErr&&!(l&&l.occupant_name)) steps.push(stepR('out','Occupant &amp; owner','2 cr per run','Lookup came back empty',esc((roErr.result||'').slice(0,140)),`<button class="btn" onclick="act('resolve_owner','${b.id}')">Retry · 2 cr</button>`));
+  else steps.push(stepR('cur','Occupant &amp; owner','2 cr','To run','Names who occupies and who owns the building, with the source for each.',l?`<button class="btn" onclick="act('resolve_owner','${b.id}')">Run · 2 cr</button>`:`<button class="btn" onclick="act('resolve_owner','${b.id}')">Run · 2 cr</button>`));
   /* contact search */
   const fcPend=pk('find_contacts'), fcErr=errs.find_contacts;
   if(fcPend&&!ppl.length){
     const fresh=fcPend.created_at&&(Date.now()-new Date(fcPend.created_at).getTime()<120000);
-    if(fresh) steps.push(stepR('run','Contact search','3 cr charged','<i class="spinb"></i>Searching the live sources…','Apollo answers first, Lusha second. A miss queues for the AI pass at '+nt+'.'));
-    else steps.push(stepR('run','Contact search','3 cr charged','Queued for the AI pass','The live sources answered empty. The AI worker finishes it at '+nt+' with LinkedIn research and web proof.'));
+    if(fresh) steps.push(stepR('run','Contact search','','<i class="spinb"></i>Searching the live sources…','Apollo answers first, Lusha second. A miss queues for the AI pass at '+nt+'.'));
+    else steps.push(stepR('run','Contact search','','Queued for the AI pass','The live sources answered empty. The AI worker finishes it at '+nt+' with LinkedIn research and web proof.'));
   }
   else if(ppl.length){
     const srcs=[...new Set(ppl.map(p=>(p.source||'').split(' · ')[0]).filter(Boolean))].join(', ');
-    steps.push(stepR('done','Contact search','3 cr charged',ppl.length+' contact'+(ppl.length>1?'s':'')+' on file','Sources: '+esc(srcs||'unrecorded')+'. Each contact below carries its proof link.',l&&l.occupant_name?`<button class="btn" onclick="act('find_contacts','${b.id}')">Pull more · 3 cr</button>`:''));
+    steps.push(stepR('done','Contact search','',ppl.length+' contact'+(ppl.length>1?'s':'')+' on file','Sources: '+esc(srcs||'unrecorded')+'. Each contact carries its proof link.',l&&l.occupant_name?`<button class="btn" onclick="act('find_contacts','${b.id}')">Search more · 3 cr</button>`:''));
   }
   else if(fcErr) steps.push(stepR('out','Contact search','3 cr per run','Search came back empty',esc((fcErr.result||'').slice(0,140)),`<button class="btn" onclick="act('find_contacts','${b.id}')">Retry · 3 cr</button>`));
   else if(l&&l.occupant_name) steps.push(stepR('cur','Contact search','3 cr','To run','Apollo first, Lusha second, the AI pass as the last link. Always answers.',`<button class="btn" onclick="act('find_contacts','${b.id}')">Run · 3 cr</button>`));
-  else steps.push(stepR('cur','Contact search','3 cr','Waiting on the occupier','The search needs a company name to aim at.'));
+  else steps.push(stepR('cur','Contact search','3 cr','Waiting on the occupant','The search needs a company name to aim at.'));
   /* email checks */
   const ecPend=pk('check_email');
   const nval=ppl.filter(p=>p.email_status==='valid').length, nmail=ppl.filter(p=>p.email).length;
   if(ecPend) steps.push(stepR('run','Email check','1 cr per email','<i class="spinb"></i>Verifying…','Each address gets a deliverability verdict with its proof.'));
-  else if(nmail) steps.push(stepR(nval?'done':'cur','Email check','1 cr per email',nval+' of '+nmail+' verified','The Verify button on a contact charges 1 credit and files the verdict.'));
+  else if(nmail) steps.push(stepR(nval?'done':'cur','Email check','1 cr per email',nval+' of '+nmail+' verified','The Verify button on a contact files the verdict.'));
   else steps.push(stepR('cur','Email check','1 cr per email','Zero emails on file yet','Verification unlocks once a contact carries an address.'));
-  const checksCard=`<section class="lcard"><div class="ch"><h2>Checks</h2><span class="n">live status · every credit accounted</span>${pend.length?`<button class="lnk" onclick="openBasket()">${pend.length} in progress ›</button>`:''}</div>${steps.join('')}<div class="lpledg" id="lp-ledger"><div class="lrow">Spend on this lead<b>${l?(l.credits_spent||0):0} cr</b></div></div></section>`;
+  const checksCard=`<section class="lcard"><div class="ch"><h2>Checks</h2><span class="n">live status</span>${pend.length?`<button class="lnk" onclick="openBasket()">${pend.length} in progress ›</button>`:''}</div>${steps.join('')}</section>`;
   /* history */
   const hist=[];
   if(b.created_at) hist.push([b.created_at, b.vertical==='imported'?'Imported from the address list.':'Captured by the map scan.']);
   if(l&&l.created_at&&l.created_at!==b.created_at) hist.push([l.created_at,'Opened as a lead.']);
-  if(l&&l.occupant_name) hist.push([l.updated_at||l.created_at,'Occupier identified · '+esc(l.occupant_name)+(l.occupant_source?' · '+esc((l.occupant_source||'').split(' · ')[0]):'')]);
+  if(l&&l.occupant_name) hist.push([l.updated_at||l.created_at,'Occupant identified · '+esc(l.occupant_name)+(l.occupant_source?' · '+esc((l.occupant_source||'').split(' · ')[0]):'')]);
   if(l&&l.door_check_at) hist.push([l.door_check_at,'Door check · '+(DOORLBL[l.door_check]||esc(l.door_check))+(l.door_subtype?' · '+esc(l.door_subtype):'')]);
   ppl.forEach(p=>{ if(p.created_at) hist.push([p.created_at,'Contact found · '+esc(p.full_name)+' · '+esc(p.source||'')]); });
   if(l&&l.atlas_site_id) hist.push([l.updated_at,'Saved to Activation · '+l.atlas_site_id]);
@@ -1584,23 +1666,18 @@ function openLeadPage(bid){
     <div class="lp-cols">
       <div style="flex:2 1 520px;min-width:0;display:flex;flex-direction:column;gap:20px">
         ${pitchCard}
-        ${checksCard}
+        <section class="lcard"><div class="ch"><h2>Contacts</h2><span class="n">${ppl.length}</span>${l&&l.occupant_name?`<button class="lnk" onclick="act('find_contacts','${b.id}')">Search more · ${CR.find_contacts} cr</button>`:''}</div>${crows}${cphone}</section>
         <section class="lcard"><div class="ch"><h2>Photos</h2><span class="n">${nph}</span></div><div class="lpph">${slots}</div></section>
-        <section class="lcard"><div class="ch"><h2>Contacts</h2><span class="n">${ppl.length}</span>${l&&l.occupant_name?`<button class="lnk" onclick="act('find_contacts','${b.id}')">Find contacts · ${CR.find_contacts} cr</button>`:''}</div>${crows}${cphone}</section>
-        <section class="lcard"><div class="ch"><h2>Equipment seen</h2></div><dl class="lp-kv">${eqHtml}</dl></section>
       </div>
       <div style="flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:20px">
         <section class="lcard"><div class="ch"><h2>Account</h2>${l?`<button class="lnk" onclick="openSrcInfo('${b.id}')">Proof ›</button>`:''}</div><dl class="lp-kv" style="grid-template-columns:1fr">${accHtml}</dl></section>
-        <section class="lcard"><div class="ch"><h2>Position</h2><button class="lnk" onclick="lpToMap('${b.id}')">Open on the map</button></div><div class="lp-pos"><div class="pat" aria-hidden="true"></div><span class="pp" aria-hidden="true" style="background:${lt&&lt.cls==='out'?'#9ca3af':(l&&l.atlas_site_id?'var(--wc-green-d25)':(doorGood?'var(--wc-turq)':'var(--wc-blue)'))}"></span></div><p style="margin:0;padding:12px 18px;font-size:13px;color:var(--wc-text-2)">${esc(b.address||CITY)}</p></section>
+        ${checksCard}
+        <section class="lcard"><div class="ch"><h2>Equipment seen</h2></div><dl class="lp-kv" style="grid-template-columns:1fr">${eqHtml}</dl></section>
         <section class="lcard"><div class="ch"><h2>${handed?'Activities':'History'}</h2></div><ol class="lphist">${histHtml}</ol></section>
+        <section class="lcard"><div class="ch"><h2>Position</h2><button class="lnk" onclick="lpToMap('${b.id}')">Open on the map</button></div><div class="lp-pos"><div class="pat" aria-hidden="true"></div><span class="pp" aria-hidden="true" style="background:${lt&&lt.cls==='out'?'#9ca3af':(l&&l.atlas_site_id?'var(--wc-green-d25)':(doorGood?'var(--wc-turq)':'var(--wc-blue)'))}"></span></div><p style="margin:0;padding:12px 18px;font-size:13px;color:var(--wc-text-2)">${esc(b.address||CITY)}</p></section>
       </div>
     </div>
   </div>`;
   lp.classList.add('open');
   renderTabs();
-  if(l) sb.from('credit_ledger').select('action,credits,note,created_at').eq('ref_id',l.id).order('created_at',{ascending:false}).limit(14).then(({data})=>{
-    if(S.page!==bid) return; const el=document.getElementById('lp-ledger'); if(!el||!data||!data.length) return;
-    const tot=data.reduce((a2,r)=>a2+Math.abs(r.credits||0),0);
-    el.innerHTML='<div class="lrow">Spend on this lead<b>'+tot+' cr</b></div>'+data.map(r=>'<div class="lrow"><span class="d2">'+new Date(r.created_at).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'</span><span>'+esc(KLABEL[r.action]||r.action)+(r.note?' · '+esc(r.note.slice(0,40)):'')+'</span><b>−'+Math.abs(r.credits||0)+' cr</b></div>').join('');
-  });
 }
