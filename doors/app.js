@@ -959,3 +959,4 @@ async function tagDoor(tag){
 }
 
 /* pages continue in app2.js */
+document.write('<script src="app2.js"><\/script><script src="app3.js"><\/script>');
