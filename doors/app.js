@@ -406,7 +406,7 @@ function openCard(id,silent){
     const doorGood=!!(l&&(l.door_check==='Automatic door visible'||MODERNISE(l.door_check)));
     const disc=`<button class="btn" style="border-color:transparent;color:var(--wc-red)" onclick="discardB('${b.id}')">${b.vertical==='imported'&&!l?'Remove':'Discard'}</button>`;
     if(l&&l.atlas_site_id){
-      foot=`<span class="fnote">In Installed base · <a href="#" onclick="openIBList();return false" style="color:var(--wc-blue-d50);font-weight:600">${l.atlas_site_id} ›</a></span>`;
+      foot='';
     } else {
       const ib=(doorGood&&l&&l.occupant_name ? `<span class="fnote"></span><button class="btn primary" onclick="openIB('${b.id}')">Save lead for activation</button>` : '<span class="fnote"></span>');
       foot=disc+ib;
@@ -447,7 +447,7 @@ function openCard(id,silent){
       </div>
     </div>
     </div>
-    <div class="cfoot"><button class="btn" onclick="openLeadPage('${b.id}')">Full page</button>${foot}</div>`;
+    <div class="cfoot"><button class="btn ${l&&l.atlas_site_id?'primary':''}" style="${l&&l.atlas_site_id?'flex:1':''}" onclick="openLeadPage('${b.id}')">${l&&l.atlas_site_id?'View site and contacts':'Full page'}</button>${foot}</div>`;
   c.classList.add('open');
   if(b.lat&&window.google&&google.maps&&google.maps.StreetViewService&&!((window._svCache||{})[b.id])){
     resolvePano(b,(hit)=>{ if(hit&&S.sel===b.id){ const im=document.querySelector('#card .img img'); if(im) im.src=svUrl(b,150,118); } });
