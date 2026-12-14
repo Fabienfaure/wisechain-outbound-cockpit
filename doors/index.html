@@ -128,6 +128,7 @@ a{color:var(--wc-blue-d50);text-decoration:none}
 .qbadge{font-family:var(--font-mono);font-weight:700;font-size:11px;border-radius:4px;padding:1px 6px}
 .qA{background:var(--wc-green-l80);color:#0a5d0a}.qB{background:var(--wc-turq-l80);color:#085455}
 .qC{background:var(--wc-blue-l80);color:var(--wc-blue-d50)}.qD{background:var(--wc-border-soft);color:var(--wc-text-2)}
+.qE{background:#f7d6d7;color:#711517}
 .panel-f{border-top:1px solid var(--wc-border);padding:10px 14px;display:flex;align-items:center;gap:10px;background:#fff}
 .btn{border-radius:var(--radius-sm);font-family:var(--font-display);font-size:13px;padding:8px 14px;border:1px solid var(--wc-border);background:#fff;color:var(--wc-text)}
 .btn.primary{background:var(--wc-dark);border-color:var(--wc-dark);color:#fff;font-weight:600}
@@ -490,7 +491,21 @@ a{color:var(--wc-blue-d50);text-decoration:none}
   <div class="modal" style="width:640px">
     <h3>Sources · United Kingdom</h3>
     <div style="padding:4px 24px 0;font-size:12.5px;color:var(--wc-text-2)">Every name in DOORS carries the source that produced it. Wired sources run today; candidates are in review.</div>
-    <div id="src-rows" style="padding:10px 24px;max-height:420px;overflow:auto"></div>
+    <div id="src-rows" style="padding:10px 24px;max-height:360px;overflow:auto"></div>
+    <div style="padding:10px 24px 0;border-top:1px solid var(--wc-border-soft)">
+      <div style="font-family:var(--font-display);font-weight:600;font-size:13px;margin-bottom:6px">Plug in a source</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <input id="src-new-label" placeholder="Chamber of commerce, cadastre, trade register&#8230;" style="flex:2;min-width:200px;border:1px solid var(--wc-border);background:var(--wc-surface-blue);border-radius:4px;padding:8px;font-size:13px;font-family:var(--font-body)">
+        <select id="src-new-purpose" style="flex:1;min-width:150px;border:1px solid var(--wc-border);background:var(--wc-surface-blue);border-radius:4px;padding:8px;font-size:13px">
+          <option value="owner">Owner sources</option>
+          <option value="building">Building discovery</option>
+          <option value="people">People at the company</option>
+          <option value="imagery">Door imagery</option>
+        </select>
+        <button class="btn" onclick="addSource()">Add as candidate</button>
+      </div>
+      <div style="font-size:11.5px;color:var(--wc-text-2);margin-top:5px">A new source lands as a candidate. The research pass wires it in once it proves out, and every name it produces carries it as proof.</div>
+    </div>
     <div class="foot"><button class="btn" onclick="closeSources()">Close</button></div>
   </div>
 </div>
