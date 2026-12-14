@@ -237,7 +237,7 @@ function tabFiltered(list){
 }
 
 /* ---------- render ---------- */
-function render(){ renderWallet(); renderTabs(); renderVerts(); renderScan(); renderPanel(); renderPins(); if(S.sel) openCard(S.sel,true); if(S.page) openLeadPage(S.page,true); }
+function render(){ renderWallet(); renderTabs(); renderVerts(); renderScan(); renderPanel(); renderPins(); if(S.sel) openCard(S.sel,true); if(S.page) openLeadPage(S.page,true); if(S.cpage) openContactPage(S.cpage,true); }
 
 function renderWallet(){
   const q=document.getElementById('qchip');
@@ -257,9 +257,18 @@ function renderTabs(){
   document.getElementById('tabs').innerHTML=T.map(([k,l])=>
     `<button class="tab ${S.tab===k?'active':''}" onclick="S.tab='${k}';render()">${l} <b>${counts[k]}</b></button>`).join('');
   const cm=document.getElementById('crumbmode');
+  if(cm&&S.cpage){
+    const [cp,cb]=personById(S.cpage);
+    cm.innerHTML='<a href="#" onclick="closeContactPage();return false" style="color:var(--wc-text-2);font-weight:400">'+(S.page?esc(cb?cb.name:'Lead'):'Lead finder')+'</a> <span style="color:var(--wc-text-3)">›</span> '+esc(cp?cp.full_name:'Contact');
+    return;
+  }
   if(cm&&S.page){
     const pb=S.buildings.find(x=>x.id===S.page);
-    cm.innerHTML='<a href="#" onclick="closeLeadPage();return false" style="color:var(--wc-text-2);font-weight:400">Lead finder</a> <span style="color:var(--wc-text-3)">›</span> '+esc(pb?pb.name:'Lead');
+    const handed=pb&&handedB(pb);
+    cm.innerHTML=(handed
+      ?'<a href="#" onclick="closeLeadPage();openIBList();return false" style="color:var(--wc-text-2);font-weight:400">Sites</a>'
+      :'<a href="#" onclick="closeLeadPage();return false" style="color:var(--wc-text-2);font-weight:400">Lead finder</a>')
+      +' <span style="color:var(--wc-text-3)">›</span> '+esc(pb?pb.name:'Lead');
     return;
   }
   if(cm) cm.innerHTML='Lead finder · '
@@ -584,13 +593,13 @@ function openBasket(){
   const btn=document.getElementById('pm-enrich'); btn.style.display='none';
   document.getElementById('pmodal').classList.add('open');
 }
-/* the installed base: every handed-over site, with its tagged frame; a row reopens the building */
+/* the installed base: every handed-over site, with its tagged frame; a row opens the site page */
 function openIBList(){
   const rows=[];
   S.buildings.forEach(b=>{ const l=leadOf(b); if(l&&l.atlas_site_id) rows.push([b,l]); });
   document.getElementById('pm-name').textContent='Installed base · '+rows.length+' sites';
   document.getElementById('pm-body').innerHTML=rows.length
-    ? rows.map(([b,l])=>`<div class="cand" onclick="closePerson();openCard('${b.id}')">
+    ? rows.map(([b,l])=>`<div class="cand" onclick="closePerson();openLeadPage('${b.id}')">
         <img src="${svUrl(b,96,64)}" style="width:96px;height:64px;object-fit:cover;border-radius:4px;flex:none">
         <div style="flex:1;min-width:0">
           <div class="nm">${esc(b.name)}</div>
@@ -943,24 +952,7 @@ async function verifyAllCL(){
 }
 function closeCL(){ document.getElementById('clmodal').classList.remove('open'); }
 function personById(pid){ for(const b of S.buildings){ const p=peopleOf(b).find(x=>x.id===pid); if(p) return [p,b]; } return [null,null]; }
-function openPerson(pid){
-  const [p,b]=personById(pid); if(!p) return;
-  document.getElementById('pm-name').textContent=p.full_name;
-  document.getElementById('pm-body').innerHTML=`
-    <div class="kv"><div class="l">Title</div><div class="v">${esc(p.title||'Unknown')}</div></div>
-    <div class="kv"><div class="l">Building</div><div class="v">${esc(b.name)}</div></div>
-    <div class="kv"><div class="l">Side</div><div class="v">${cap(p.side||'occupant')}</div></div>
-    <div class="kv"><div class="l">Confidence</div><div class="v">${confChip(p)} <span style="font-weight:400;font-size:12.5px;color:var(--wc-text-2)">${CONFT[confOf(p)]}</span></div></div>
-    <div class="kv"><div class="l">Email</div><div class="v">${p.email?esc(p.email):'None on file'} ${p.email?`<span class="estat ${p.email_status}" style="cursor:pointer" title="The proof behind this verdict" onclick="openProof('${p.id}');event.stopPropagation()">${estLabel(p.email_status)}</span> <a href="${teamsUrl(p.email)}" target="_blank" rel="noopener" style="font-size:12px">Check in Teams &#8599;</a>`:''}</div></div>
-    <div class="kv"><div class="l">Phone</div><div class="v">${p.phone?esc(p.phone):'None on file'}</div></div>
-    <div class="kv"><div class="l">Source</div><div class="v">${esc(p.source||'')}</div></div>
-    <div class="kv"><div class="l">Contact list</div><div class="v">${p.in_contact_list?'In the list':'Off the list'}</div></div>`;
-  const btn=document.getElementById('pm-enrich');
-  btn.style.display='';
-  btn.textContent='Pull more from sources · 3 cr';
-  btn.onclick=async()=>{ await queueAct('find_contacts', b.id); toast('Source pull running…'); closePerson(); };
-  document.getElementById('pmodal').classList.add('open');
-}
+function openPerson(pid){ closePerson(); closeCL(); openContactPage(pid); }
 function closePerson(){ document.getElementById('pmodal').classList.remove('open'); }
 /* proof popup: the chip is a claim, this is its evidence — who found the person, who checked the email, when */
 function openProof(pid){
@@ -1353,7 +1345,7 @@ document.querySelectorAll('.modal-bg').forEach(m=>{
   m.addEventListener('mousedown',e=>{ m._downSelf=(e.target===m); });
   m.addEventListener('click',e=>{ if(e.target===m&&m._downSelf){ m.classList.remove('open'); if(m.id==='svmodal') svFor=null; } m._downSelf=false; });
 });
-document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ const om=document.querySelectorAll('.modal-bg.open'); if(om.length){ om.forEach(m=>{ m.classList.remove('open'); if(m.id==='svmodal') svFor=null; }); } else if(S.page){ closeLeadPage(); } } });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ const om=document.querySelectorAll('.modal-bg.open'); if(om.length){ om.forEach(m=>{ m.classList.remove('open'); if(m.id==='svmodal') svFor=null; }); } else if(S.cpage){ closeContactPage(); } else if(S.page){ closeLeadPage(); } } });
 
 function copyPitch(){ const p=window._pitch; if(!p) return; navigator.clipboard.writeText(p.subject+'\n\n'+p.body).then(()=>toast('Pitch copied.')).catch(()=>toast('The browser refused the copy.')); }
 /* plug in a source: lands as a candidate in the inventory */
@@ -1367,19 +1359,91 @@ async function addSource(){
   el.value=''; toast(label+' · added as a candidate source.');
   openSources();
 }
+/* ---------- contact record page (Object record: a contact) ---------- */
+function closeContactPage(){
+  S.cpage=null;
+  if(S.page){ openLeadPage(S.page); return; }
+  const lp=document.getElementById('leadpage'); if(lp) lp.classList.remove('open');
+  renderTabs();
+}
+function openContactPage(pid){
+  const [p,b]=personById(pid); if(!p) return;
+  S.cpage=pid;
+  const lp=document.getElementById('leadpage'); if(!lp) return;
+  const l=leadOf(b);
+  const g=confOf(p);
+  const initials=esc((p.full_name||'?').split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase());
+  const teams=p.email?`<a href="${teamsUrl(p.email)}" target="_blank" rel="noopener">Check in Teams &#8599;</a>`:'';
+  const proofRef=p.source_ref?(/^https?:/.test(p.source_ref)?`<a href="${esc(p.source_ref)}" target="_blank" rel="noopener">${esc(p.source_ref.replace(/^https?:\/\//,'').slice(0,56))}</a>`:esc(p.source_ref)):'unrecorded';
+  const kvi=(k,v)=>`<div class="kvi"><dt>${k}</dt><dd>${v}</dd></div>`;
+  lp.innerHTML=`<div class="lp-wrap">
+    <section class="lcard lp-head">
+      <span style="width:44px;height:44px;flex:none;border-radius:50%;background:var(--wc-blue-d50);color:#fff;display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-weight:600;font-size:15px">${initials}</span>
+      <div style="flex:1 1 280px;min-width:0;display:flex;flex-direction:column;gap:4px">
+        <span class="lp-kick" style="color:#4b5361">Contact</span>
+        <h1 style="font-size:24px">${esc(p.full_name)} ${confChip(p)}</h1>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:24px">
+        <div class="lp-fig"><span class="l">Job title</span><span class="v">${esc(p.title||'Unknown')}</span></div>
+        <div class="lp-fig"><span class="l">Building</span><span class="v"><a href="#" onclick="openLeadPage('${b.id}');return false">${esc(b.name)}</a></span></div>
+        <div class="lp-fig"><span class="l">Added</span><span class="v">${fmtD(p.created_at)||'—'} · ${esc((p.source||'unrecorded').split(' · ')[0])}</span></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" onclick="closeContactPage()">Back</button>
+        ${p.email&&p.email_status!=='valid'?`<button class="btn" onclick="queueAct('check_email','${b.id}').then(()=>{toast('Verification running…');refresh();})">Verify email · 1 cr</button>`:''}
+        <button class="btn ${p.in_contact_list?'':'primary'}" onclick="toggleCL('${p.id}',${p.in_contact_list?'false':'true'})">${p.in_contact_list?'Remove from contact list':'Add to contact list'}</button>
+      </div>
+    </section>
+    <div class="lp-cols">
+      <div style="flex:2 1 480px;min-width:0;display:flex;flex-direction:column;gap:20px">
+        <section class="lcard"><div class="ch"><h2>Details</h2></div><dl class="lp-kv">
+          ${kvi('Name',esc(p.full_name))}
+          ${kvi('Job title',esc(p.title||'Unknown'))}
+          ${kvi('Email',p.email?`<a href="mailto:${esc(p.email)}" style="font-family:var(--font-mono);font-weight:400">${esc(p.email)}</a> <span class="estat ${p.email_status}" style="cursor:pointer" onclick="openProof('${p.id}')">${estLabel(p.email_status)}</span><span class="src">${teams}</span>`:'No email yet')}
+          ${kvi('Phone',p.phone?`<a href="tel:${esc(p.phone)}" style="font-family:var(--font-mono);font-weight:400">${esc(p.phone)}</a>`:(l&&l.company_phone?`<a href="tel:${esc(l.company_phone)}" style="font-family:var(--font-mono);font-weight:400">${esc(l.company_phone)}</a><span class="src">company switchboard · listing</span>`:'No direct phone yet'))}
+          ${kvi('Side',cap(p.side||'occupant'))}
+          ${kvi('Confidence',confChip(p)+' <span style="font-weight:400;font-size:12.5px;color:var(--wc-text-2)">'+CONFT[g]+'</span>')}
+        </dl></section>
+        <section class="lcard"><div class="ch"><h2>Proof</h2></div><dl class="lp-kv">
+          ${kvi('Found by',esc(p.source||'unrecorded'))}
+          ${kvi('Reference',proofRef)}
+          ${kvi('Email check',p.verifier?esc(p.verifier)+' · '+String(p.verified_at||'').slice(0,10):'Open · the Verify button files the verdict')}
+        </dl></section>
+      </div>
+      <div style="flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:20px">
+        <section class="lcard"><div class="ch"><h2>Building</h2><span class="n">1</span></div>
+          <div class="lprow" style="cursor:pointer" onclick="openLeadPage('${b.id}')">
+            <div style="flex:1;min-width:0">
+              <div class="pn">${esc(b.name)}</div>
+              <div class="pt">${esc(catLbl(b))}${l&&l.occupant_name?' · '+esc(l.occupant_name):''}</div>
+              <div class="pt">${esc(b.address||CITY)}</div>
+            </div>
+          </div>
+        </section>
+        <section class="lcard"><div class="ch"><h2>Outreach</h2></div><dl class="lp-kv" style="grid-template-columns:1fr">
+          ${kvi('Contact list',p.in_contact_list?'In the list':'Off the list')}
+          ${kvi('Email status','<span class="estat '+p.email_status+'">'+estLabel(p.email_status)+'</span>')}
+        </dl></section>
+      </div>
+    </div>
+  </div>`;
+  lp.classList.add('open');
+  renderTabs();
+}
 /* ---------- lead record page (Record: Lead template) ---------- */
-function closeLeadPage(){ S.page=null; const lp=document.getElementById('leadpage'); if(lp) lp.classList.remove('open'); renderTabs(); }
+function closeLeadPage(){ S.page=null; S.cpage=null; const lp=document.getElementById('leadpage'); if(lp) lp.classList.remove('open'); renderTabs(); }
 function lpToMap(bid){ closeLeadPage(); const b=S.buildings.find(x=>x.id===bid); if(b&&b.lat&&window._gmap){ window._gmap.setCenter({lat:b.lat,lng:b.lng}); if((window._gmap.getZoom()||14)<16) window._gmap.setZoom(16); } openCard(bid); }
 function openLeadPage(bid){
   const b=S.buildings.find(x=>x.id===bid); if(!b) return;
-  S.page=bid;
+  S.page=bid; S.cpage=null;
   const lp=document.getElementById('leadpage'); if(!lp) return;
   const l=leadOf(b), ppl=peopleOf(b).slice().sort((x,y)=>pRank(y)-pRank(x));
   const lt=leadType(l), d=l&&l.door_check;
-  const kick=b.excluded_reason?'Excluded building':(l&&l.atlas_site_id?'Installed base site':(b.vertical==='imported'?'Lead · imported':(l?'Lead · map scan':'Building · map scan')));
+  const handed=!!(l&&l.atlas_site_id);
+  const kick=b.excluded_reason?'Excluded building':(handed?'Site':(b.vertical==='imported'?'Lead · imported':(l?'Lead · map scan':'Building · map scan')));
   const gmapLink='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(b.name+' '+(b.address||CITY))+(b.place_id&&b.place_id.startsWith('ChIJ')?'&query_place_id='+b.place_id:'');
   /* header figures */
-  const figs=[['Category',esc(catLbl(b))],['Door presence',d?(DOORLBL[d]||esc(d)):'Unchecked'],['Contacts',String(ppl.length)],['Credits spent',String(l?(l.credits_spent||0):0)],['Captured',fmtD(b.created_at)||'—']]
+  const figs=(handed?[['Site ID',l.atlas_site_id]]:[]).concat([['Category',esc(catLbl(b))],['Door presence',d?(DOORLBL[d]||esc(d)):'Unchecked'],['Contacts',String(ppl.length)],['Credits spent',String(l?(l.credits_spent||0):0)],['Captured',fmtD(b.created_at)||'—']])
     .map(([k,v])=>`<div class="lp-fig"><span class="l">${k}</span><span class="v">${v}</span></div>`).join('');
   /* header actions */
   const doorGood=!!(l&&(l.door_check==='Automatic door visible'||MODERNISE(l.door_check)));
@@ -1528,7 +1592,7 @@ function openLeadPage(bid){
       <div style="flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:20px">
         <section class="lcard"><div class="ch"><h2>Account</h2>${l?`<button class="lnk" onclick="openSrcInfo('${b.id}')">Proof ›</button>`:''}</div><dl class="lp-kv" style="grid-template-columns:1fr">${accHtml}</dl></section>
         <section class="lcard"><div class="ch"><h2>Position</h2><button class="lnk" onclick="lpToMap('${b.id}')">Open on the map</button></div><div class="lp-pos"><div class="pat" aria-hidden="true"></div><span class="pp" aria-hidden="true" style="background:${lt&&lt.cls==='out'?'#9ca3af':(l&&l.atlas_site_id?'var(--wc-green-d25)':(doorGood?'var(--wc-turq)':'var(--wc-blue)'))}"></span></div><p style="margin:0;padding:12px 18px;font-size:13px;color:var(--wc-text-2)">${esc(b.address||CITY)}</p></section>
-        <section class="lcard"><div class="ch"><h2>History</h2></div><ol class="lphist">${histHtml}</ol></section>
+        <section class="lcard"><div class="ch"><h2>${handed?'Activities':'History'}</h2></div><ol class="lphist">${histHtml}</ol></section>
       </div>
     </div>
   </div>`;
