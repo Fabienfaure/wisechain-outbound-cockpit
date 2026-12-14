@@ -237,7 +237,7 @@ function tabFiltered(list){
 }
 
 /* ---------- render ---------- */
-function render(){ renderWallet(); renderTabs(); renderVerts(); renderScan(); renderPanel(); renderPins(); if(S.sel) openCard(S.sel,true); }
+function render(){ renderWallet(); renderTabs(); renderVerts(); renderScan(); renderPanel(); renderPins(); if(S.sel) openCard(S.sel,true); if(S.page) openLeadPage(S.page,true); }
 
 function renderWallet(){
   const q=document.getElementById('qchip');
@@ -257,6 +257,11 @@ function renderTabs(){
   document.getElementById('tabs').innerHTML=T.map(([k,l])=>
     `<button class="tab ${S.tab===k?'active':''}" onclick="S.tab='${k}';render()">${l} <b>${counts[k]}</b></button>`).join('');
   const cm=document.getElementById('crumbmode');
+  if(cm&&S.page){
+    const pb=S.buildings.find(x=>x.id===S.page);
+    cm.innerHTML='<a href="#" onclick="closeLeadPage();return false" style="color:var(--wc-text-2);font-weight:400">Lead finder</a> <span style="color:var(--wc-text-3)">›</span> '+esc(pb?pb.name:'Lead');
+    return;
+  }
   if(cm) cm.innerHTML='Lead finder · '
     +`<a href="#" onclick="setMode('scan');return false" style="${S.mode==='scan'?'color:var(--wc-blue-d50);font-weight:600':'color:var(--wc-text-2);font-weight:400'}">Map scan</a>`
     +' <span style="color:var(--wc-text-3)">·</span> '
@@ -433,7 +438,7 @@ function openCard(id,silent){
       </div>
     </div>
     </div>
-    <div class="cfoot">${foot}</div>`;
+    <div class="cfoot"><button class="btn" onclick="openLeadPage('${b.id}')">Full page</button>${foot}</div>`;
   c.classList.add('open');
   if(b.lat&&window.google&&google.maps&&google.maps.StreetViewService&&!((window._svCache||{})[b.id])){
     resolvePano(b,(hit)=>{ if(hit&&S.sel===b.id){ const im=document.querySelector('#card .img img'); if(im) im.src=svUrl(b,150,118); } });
@@ -664,7 +669,7 @@ async function act(kind,bid){
       await loadAll();
       const fin=await sb.from('intents').select('status,result').eq('id',it.id).single();
       if(fin.data&&fin.data.status==='error') toast(fin.data.result||'The check failed.');
-      renderPanel(); if(S.sel===bid) openCard(bid,true);
+      renderPanel(); if(S.sel===bid) openCard(bid,true); if(S.page===bid) openLeadPage(bid,true);
     });
     pollLead(bid,8);
   }
@@ -692,7 +697,7 @@ async function queueAct(kind,bid){
 /* live follow-up: the card refreshes itself every few seconds while the machine works */
 function pollLead(bid,left){
   if(left<=0) return;
-  setTimeout(async()=>{ await loadAll(); renderPanel(); if(S.sel===bid) openCard(bid,true); pollLead(bid,left-1); },5000);
+  setTimeout(async()=>{ await loadAll(); renderPanel(); if(S.sel===bid) openCard(bid,true); if(S.page===bid) openLeadPage(bid,true); pollLead(bid,left-1); },5000);
 }
 
 /* ---------- door check overlay ---------- */
@@ -1330,4 +1335,149 @@ document.querySelectorAll('.modal-bg').forEach(m=>{
   m.addEventListener('mousedown',e=>{ m._downSelf=(e.target===m); });
   m.addEventListener('click',e=>{ if(e.target===m&&m._downSelf){ m.classList.remove('open'); if(m.id==='svmodal') svFor=null; } m._downSelf=false; });
 });
-document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ document.querySelectorAll('.modal-bg.open').forEach(m=>{ m.classList.remove('open'); if(m.id==='svmodal') svFor=null; }); } });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ const om=document.querySelectorAll('.modal-bg.open'); if(om.length){ om.forEach(m=>{ m.classList.remove('open'); if(m.id==='svmodal') svFor=null; }); } else if(S.page){ closeLeadPage(); } } });
+
+/* ---------- lead record page (Record: Lead template) ---------- */
+function closeLeadPage(){ S.page=null; const lp=document.getElementById('leadpage'); if(lp) lp.classList.remove('open'); renderTabs(); }
+function lpToMap(bid){ closeLeadPage(); const b=S.buildings.find(x=>x.id===bid); if(b&&b.lat&&window._gmap){ window._gmap.setCenter({lat:b.lat,lng:b.lng}); if((window._gmap.getZoom()||14)<16) window._gmap.setZoom(16); } openCard(bid); }
+function openLeadPage(bid){
+  const b=S.buildings.find(x=>x.id===bid); if(!b) return;
+  S.page=bid;
+  const lp=document.getElementById('leadpage'); if(!lp) return;
+  const l=leadOf(b), ppl=peopleOf(b).slice().sort((x,y)=>pRank(y)-pRank(x));
+  const lt=leadType(l), d=l&&l.door_check;
+  const kick=b.excluded_reason?'Excluded building':(l&&l.atlas_site_id?'Installed base site':(b.vertical==='imported'?'Lead · imported':(l?'Lead · map scan':'Building · map scan')));
+  const gmapLink='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(b.name+' '+(b.address||CITY))+(b.place_id&&b.place_id.startsWith('ChIJ')?'&query_place_id='+b.place_id:'');
+  /* header figures */
+  const figs=[['Category',esc(catLbl(b))],['Door presence',d?(DOORLBL[d]||esc(d)):'Unchecked'],['Contacts',String(ppl.length)],['Credits spent',String(l?(l.credits_spent||0):0)],['Captured',fmtD(b.created_at)||'—']]
+    .map(([k,v])=>`<div class="lp-fig"><span class="l">${k}</span><span class="v">${v}</span></div>`).join('');
+  /* header actions */
+  const doorGood=!!(l&&(l.door_check==='Automatic door visible'||MODERNISE(l.door_check)));
+  let acts=`<button class="btn" onclick="closeLeadPage()">Back to the map</button>`
+    +`<button class="btn" onclick="openSV('${b.id}')">Door check</button>`;
+  if(l&&l.occupant_name&&!ppl.length) acts+=`<button class="btn" onclick="act('find_contacts','${b.id}')">Find contacts · <b>${CR.find_contacts} cr</b></button>`;
+  if(l&&l.atlas_site_id) acts+=`<button class="btn" onclick="openIBList()">In Installed base · ${l.atlas_site_id}</button>`;
+  else if(doorGood&&l&&l.occupant_name) acts+=`<button class="btn primary" onclick="openIB('${b.id}')">Save lead for activation</button>`;
+  /* photos */
+  const dv=l&&l.door_view;
+  let slots='';
+  if(GMAPS_KEY&&b.lat){
+    if(dv&&dv.pano) slots+=`<div><div class="slot"><img src="${dvUrl(dv,400,300)}" onclick="openSV('${b.id}')" alt="Tagged door"></div><div class="capt">The door and frame, as tagged</div><div class="srcl">Door check · ${fmtD(l.door_check_at)}</div></div>`;
+    slots+=`<div><div class="slot"><img src="${svUrlPlain(b,400,300)}" onclick="openSV('${b.id}','out')" alt="Street view"></div><div class="capt">The building from the street</div><div class="srcl">Street View</div></div>`;
+    if(!(dv&&dv.pano)) slots+=`<div><div class="slot">Door check pending</div><div class="capt">The door and frame</div><div class="srcl">The door check captures this frame</div></div>`;
+  } else slots='<div><div class="slot">Photo</div><div class="capt">The building and door</div><div class="srcl">Turns on with the Google Maps key</div></div>';
+  const nph=(dv&&dv.pano?2:1);
+  /* equipment seen */
+  const eq=[];
+  eq.push(['Door presence', d?(DOORLBL[d]||esc(d)):'Unchecked', d?('Street View · '+fmtD(l.door_check_at)):'']);
+  if(l&&l.door_subtype) eq.push(['Door type',esc(l.door_subtype),'']);
+  if(lt) eq.push(['Lead type',esc(lt.lbl),'']);
+  eq.push(['Category',esc(catLbl(b)),'']);
+  if(b.parent_group) eq.push(['Chain',esc(b.parent_group),'one lead at group level']);
+  if(b.containing_place) eq.push(['In',esc(b.containing_place),'']);
+  const eqHtml=eq.map(([k,v,s2])=>`<div class="kvi"><dt>${k}</dt><dd>${v}${s2?`<span class="src">${s2}</span>`:''}</dd></div>`).join('');
+  /* contacts — the full record, nothing shortened */
+  const crows=ppl.length? ppl.map(p=>`
+    <div class="lprow">
+      <div style="flex:1;min-width:0">
+        <div class="pn" onclick="openPerson('${p.id}')">${esc(p.full_name)}</div>
+        <div class="pt">${esc(p.title||'Title unknown')} · ${cap(p.side||'occupant')}</div>
+        <div class="pe">${p.email?`<a href="mailto:${esc(p.email)}">${esc(p.email)}</a> <span class="estat ${p.email_status}" style="cursor:pointer" title="The proof behind this verdict" onclick="openProof('${p.id}')">${estLabel(p.email_status)}</span>`:'No email yet'}</div>
+        <div class="pe">${p.phone?`<a href="tel:${esc(p.phone)}">${esc(p.phone)}</a> · direct`:'No direct phone'}</div>
+        <div class="pt">${esc(p.source||'unrecorded')}${p.source_ref?' · '+(/^https?:/.test(p.source_ref)?`<a href="${esc(p.source_ref)}" target="_blank" rel="noopener">${esc(p.source_ref.replace(/^https?:\/\//,'').slice(0,46))}</a>`:esc(p.source_ref)):''} · added ${fmtD(p.created_at)}${p.verifier?' · checked by '+esc(p.verifier):''}</div>
+      </div>
+      <div class="right">
+        ${p.email&&p.email_status!=='valid'?`<button class="clbtn" onclick="verifyOneCL('${b.id}')">Verify · 1 cr</button><br>`:''}
+        <button class="clbtn ${p.in_contact_list?'in':''}" onclick="${p.in_contact_list?'openCL()':`toggleCL('${p.id}',true)`}">${p.in_contact_list?'View list':'Add to contact list'}</button>
+      </div>
+    </div>`).join('')
+    : `<div class="lprow"><div class="empty">${l&&l.occupant_name?'No contacts yet. Find contacts searches the live sources.':'No contacts yet. Identify the occupier first.'}</div></div>`;
+  const cphone=l&&l.company_phone?`<div class="lprow"><div style="flex:1"><div class="pt">Company switchboard</div><div class="pe"><a href="tel:${esc(l.company_phone)}">${esc(l.company_phone)}</a> · company listing</div></div></div>`:'';
+  /* account */
+  const sideLbl=l&&l.decision_side?({owner:'Owner',occupant:'Occupant',fm:'Facilities company'})[l.decision_side]:'To determine';
+  const accHtml=l?`
+    <div class="kvi"><dt>Occupier</dt><dd>${esc(l.occupant_name||'To identify')}${l.occupant_source?`<span class="src">${esc(l.occupant_source)}</span>`:''}</dd></div>
+    <div class="kvi"><dt>Owner</dt><dd>${esc(l.owner_name||'To identify')}${l.owner_source?`<span class="src">${esc(l.owner_source)}</span>`:''}</dd></div>
+    <div class="kvi"><dt>Contract signer</dt><dd>${sideLbl}</dd></div>
+    <div class="kvi"><dt>Company phone</dt><dd>${l.company_phone?`<a href="tel:${esc(l.company_phone)}">${esc(l.company_phone)}</a>`:'—'}${l.company_phone?'<span class="src">company listing</span>':''}</dd></div>`
+    :'<div class="kvi"><dd class="empty" style="font-weight:400">Run Identify occupier &amp; owner from the card.</dd></div>';
+  /* checks — every process, its status and its cost, in the open */
+  const pend=(l&&S.intentsByLead[l.id])?S.intentsByLead[l.id]:[];
+  const pk=k=>pend.find(i=>i.kind===k);
+  const errs=(l&&S.errByLead&&S.errByLead[l.id])||{};
+  const nxt=new Date(); nxt.setMinutes(49,0,0); if(Date.now()>nxt.getTime()) nxt.setHours(nxt.getHours()+1);
+  const nt=nxt.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+  const stepR=(cls,name,cost,v,s2,btn)=>`<div class="lpstep ${cls}"><div class="k"><div class="t">${name}</div><div class="c">${cost}</div></div><div class="bdy"><div class="v">${v}</div>${s2?`<div class="s">${s2}</div>`:''}</div>${btn?`<div class="act2">${btn}</div>`:''}</div>`;
+  const steps=[];
+  /* door check */
+  if(d) steps.push(stepR(d==='Manual door visible'?'out':'done','Door check','1 cr charged',DOORLBL[d]+(l.door_subtype?' · '+esc(l.door_subtype):''),'Street View · tagged '+fmtD(l.door_check_at),`<button class="btn" onclick="openSV('${b.id}')">Reopen</button>`));
+  else steps.push(stepR('cur','Door check','1 cr','Unchecked','Street View opens and one tap tags the door.',`<button class="btn" onclick="openSV('${b.id}')">Run ›</button>`));
+  /* occupier & owner */
+  const roPend=pk('resolve_owner'), roErr=errs.resolve_owner;
+  if(roPend&&!(l&&l.occupant_name)) steps.push(stepR('run','Occupier &amp; owner','2 cr charged','<i class="spinb"></i>Identifying…','Google listing first, then the company register (Companies House, KVK, Bolagsverket, KBO). Queued '+new Date(roPend.created_at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})+' · the AI worker closes open items at '+nt+'.'));
+  else if(l&&l.occupant_name) steps.push(stepR('done','Occupier &amp; owner','2 cr charged',esc(l.occupant_name)+(l.owner_name?' · owner '+esc(l.owner_name):''),esc((l.occupant_source||'unrecorded'))+(roPend?' · register check still running':'')+(l.company_phone?' · '+esc(l.company_phone):''),`<button class="btn" onclick="openSrcInfo('${b.id}')">Proof</button>`));
+  else if(roErr&&!(l&&l.occupant_name)) steps.push(stepR('out','Occupier &amp; owner','2 cr per run','Lookup came back empty',esc((roErr.result||'').slice(0,140)),`<button class="btn" onclick="act('resolve_owner','${b.id}')">Retry · 2 cr</button>`));
+  else steps.push(stepR('cur','Occupier &amp; owner','2 cr','To run','Names who occupies and who owns the building, with the source for each.',l?`<button class="btn" onclick="act('resolve_owner','${b.id}')">Run · 2 cr</button>`:`<button class="btn" onclick="act('resolve_owner','${b.id}')">Run · 2 cr</button>`));
+  /* contact search */
+  const fcPend=pk('find_contacts'), fcErr=errs.find_contacts;
+  if(fcPend&&!ppl.length){
+    const fresh=fcPend.created_at&&(Date.now()-new Date(fcPend.created_at).getTime()<120000);
+    if(fresh) steps.push(stepR('run','Contact search','3 cr charged','<i class="spinb"></i>Searching the live sources…','Apollo answers first, Lusha second. A miss queues for the AI pass at '+nt+'.'));
+    else steps.push(stepR('run','Contact search','3 cr charged','Queued for the AI pass','The live sources answered empty. The AI worker finishes it at '+nt+' with LinkedIn research and web proof.'));
+  }
+  else if(ppl.length){
+    const srcs=[...new Set(ppl.map(p=>(p.source||'').split(' · ')[0]).filter(Boolean))].join(', ');
+    steps.push(stepR('done','Contact search','3 cr charged',ppl.length+' contact'+(ppl.length>1?'s':'')+' on file','Sources: '+esc(srcs||'unrecorded')+'. Each contact below carries its proof link.',l&&l.occupant_name?`<button class="btn" onclick="act('find_contacts','${b.id}')">Pull more · 3 cr</button>`:''));
+  }
+  else if(fcErr) steps.push(stepR('out','Contact search','3 cr per run','Search came back empty',esc((fcErr.result||'').slice(0,140)),`<button class="btn" onclick="act('find_contacts','${b.id}')">Retry · 3 cr</button>`));
+  else if(l&&l.occupant_name) steps.push(stepR('cur','Contact search','3 cr','To run','Apollo first, Lusha second, the AI pass as the last link. Always answers.',`<button class="btn" onclick="act('find_contacts','${b.id}')">Run · 3 cr</button>`));
+  else steps.push(stepR('cur','Contact search','3 cr','Waiting on the occupier','The search needs a company name to aim at.'));
+  /* email checks */
+  const ecPend=pk('check_email');
+  const nval=ppl.filter(p=>p.email_status==='valid').length, nmail=ppl.filter(p=>p.email).length;
+  if(ecPend) steps.push(stepR('run','Email check','1 cr per email','<i class="spinb"></i>Verifying…','Each address gets a deliverability verdict with its proof.'));
+  else if(nmail) steps.push(stepR(nval?'done':'cur','Email check','1 cr per email',nval+' of '+nmail+' verified','The Verify button on a contact charges 1 credit and files the verdict.'));
+  else steps.push(stepR('cur','Email check','1 cr per email','Zero emails on file yet','Verification unlocks once a contact carries an address.'));
+  const checksCard=`<section class="lcard"><div class="ch"><h2>Checks</h2><span class="n">live status · every credit accounted</span>${pend.length?`<button class="lnk" onclick="openBasket()">${pend.length} in progress ›</button>`:''}</div>${steps.join('')}<div class="lpledg" id="lp-ledger"><div class="lrow">Spend on this lead<b>${l?(l.credits_spent||0):0} cr</b></div></div></section>`;
+  /* history */
+  const hist=[];
+  if(b.created_at) hist.push([b.created_at, b.vertical==='imported'?'Imported from the address list.':'Captured by the map scan.']);
+  if(l&&l.created_at&&l.created_at!==b.created_at) hist.push([l.created_at,'Opened as a lead.']);
+  if(l&&l.occupant_name) hist.push([l.updated_at||l.created_at,'Occupier identified · '+esc(l.occupant_name)+(l.occupant_source?' · '+esc((l.occupant_source||'').split(' · ')[0]):'')]);
+  if(l&&l.door_check_at) hist.push([l.door_check_at,'Door check · '+(DOORLBL[l.door_check]||esc(l.door_check))+(l.door_subtype?' · '+esc(l.door_subtype):'')]);
+  ppl.forEach(p=>{ if(p.created_at) hist.push([p.created_at,'Contact found · '+esc(p.full_name)+' · '+esc(p.source||'')]); });
+  if(l&&l.atlas_site_id) hist.push([l.updated_at,'Saved to Activation · '+l.atlas_site_id]);
+  hist.sort((a2,b2)=>new Date(a2[0])-new Date(b2[0]));
+  const histHtml=hist.map(([t,x])=>`<li><span class="d">${fmtD(t)}</span>${x}</li>`).join('')||'<li class="empty">Zero events so far.</li>';
+  lp.innerHTML=`<div class="lp-wrap">
+    <section class="lcard lp-head">
+      <div style="flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:6px">
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="lp-kick">${kick}</span>${lt?`<span class="pillt ${lt.cls}">${lt.lbl}</span>`:''}</div>
+        <h1>${esc(b.name)}</h1>
+        <span style="font-size:14px;color:var(--wc-text-2)">${esc(b.address||CITY)} <a class="maplink" href="${gmapLink}" target="_blank" rel="noopener">Maps &#8599;</a></span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:24px">${figs}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">${acts}</div>
+    </section>
+    <div class="lp-cols">
+      <div style="flex:2 1 520px;min-width:0;display:flex;flex-direction:column;gap:20px">
+        ${checksCard}
+        <section class="lcard"><div class="ch"><h2>Photos</h2><span class="n">${nph}</span></div><div class="lpph">${slots}</div></section>
+        <section class="lcard"><div class="ch"><h2>Contacts</h2><span class="n">${ppl.length}</span>${l&&l.occupant_name?`<button class="lnk" onclick="act('find_contacts','${b.id}')">Find contacts · ${CR.find_contacts} cr</button>`:''}</div>${crows}${cphone}</section>
+        <section class="lcard"><div class="ch"><h2>Equipment seen</h2></div><dl class="lp-kv">${eqHtml}</dl></section>
+      </div>
+      <div style="flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:20px">
+        <section class="lcard"><div class="ch"><h2>Account</h2>${l?`<button class="lnk" onclick="openSrcInfo('${b.id}')">Proof ›</button>`:''}</div><dl class="lp-kv" style="grid-template-columns:1fr">${accHtml}</dl></section>
+        <section class="lcard"><div class="ch"><h2>Position</h2><button class="lnk" onclick="lpToMap('${b.id}')">Open on the map</button></div><div class="lp-pos"><div class="pat" aria-hidden="true"></div><span class="pp" aria-hidden="true" style="background:${lt&&lt.cls==='out'?'#9ca3af':(l&&l.atlas_site_id?'var(--wc-green-d25)':(doorGood?'var(--wc-turq)':'var(--wc-blue)'))}"></span></div><p style="margin:0;padding:12px 18px;font-size:13px;color:var(--wc-text-2)">${esc(b.address||CITY)}</p></section>
+        <section class="lcard"><div class="ch"><h2>History</h2></div><ol class="lphist">${histHtml}</ol></section>
+      </div>
+    </div>
+  </div>`;
+  lp.classList.add('open');
+  renderTabs();
+  if(l) sb.from('credit_ledger').select('action,credits,note,created_at').eq('ref_id',l.id).order('created_at',{ascending:false}).limit(14).then(({data})=>{
+    if(S.page!==bid) return; const el=document.getElementById('lp-ledger'); if(!el||!data||!data.length) return;
+    const tot=data.reduce((a2,r)=>a2+Math.abs(r.credits||0),0);
+    el.innerHTML='<div class="lrow">Spend on this lead<b>'+tot+' cr</b></div>'+data.map(r=>'<div class="lrow"><span class="d2">'+new Date(r.created_at).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'</span><span>'+esc(KLABEL[r.action]||r.action)+(r.note?' · '+esc(r.note.slice(0,40)):'')+'</span><b>−'+Math.abs(r.credits||0)+' cr</b></div>').join('');
+  });
+}
