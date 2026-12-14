@@ -1,0 +1,1 @@
+app.js ends by loading app2.js and app3.js with document.write, so index.html stays untouched and the three modules execute in order.
