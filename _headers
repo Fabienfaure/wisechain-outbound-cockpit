@@ -1,8 +1,2 @@
-/*.js
-  Cache-Control: no-cache
-/*.html
-  Cache-Control: no-cache
-/
-  Cache-Control: no-cache
 /doors/*
   Cache-Control: no-cache

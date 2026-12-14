@@ -156,6 +156,16 @@ document.head.insertAdjacentHTML('beforeend','<style>'+
 '</style>');
 document.head.insertAdjacentHTML('beforeend','<style>@keyframes wcspin{to{transform:rotate(360deg)}}.spinb{display:inline-block;width:11px;height:11px;border:2px solid var(--wc-yellow-d25);border-top-color:transparent;border-radius:50%;animation:wcspin .7s linear infinite;vertical-align:-1px;margin-right:5px}</style>');
 
+/* temporary: one button that pulls the latest build */
+(function(){
+  const rb=document.createElement('button');
+  rb.textContent='↻ Refresh';
+  rb.title='Reload the app and pull the latest build';
+  rb.style.cssText='position:fixed;bottom:110px;right:14px;z-index:9999;padding:5px 13px;font:600 11.5px "IBM Plex Sans",sans-serif;border:1px solid #d5d9e0;border-radius:999px;background:#fff;color:#2D323E;cursor:pointer;box-shadow:0 2px 8px rgba(45,50,62,.12)';
+  rb.onclick=async()=>{ try{ if(window.caches){ const ks=await caches.keys(); for(const k of ks) await caches.delete(k); } }catch(_){ } location.reload(); };
+  const add=()=>document.body.appendChild(rb);
+  if(document.body) add(); else document.addEventListener('DOMContentLoaded',add);
+})();
 /* ---------- auth ---------- */
 async function doLogin(){
   const email=document.getElementById('li-email').value.trim(), pass=document.getElementById('li-pass').value;
