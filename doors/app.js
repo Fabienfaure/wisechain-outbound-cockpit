@@ -408,7 +408,7 @@ function openCard(id,silent){
     <div class="cbody">
     <div class="klbl">${b.excluded_reason?'Excluded building':(l&&l.atlas_site_id?'Installed base site':(l?'Lead':'Building'))}</div>
     <div style="display:flex;align-items:flex-start;gap:10px;padding-right:26px">
-      <h2 style="flex:1;min-width:0;margin:0;padding-right:0">${esc(b.name)}</h2>
+      <h2 style="flex:1;min-width:0;margin:0;padding-right:0;cursor:pointer" title="Open the full page" onclick="openLeadPage('${b.id}')">${esc(b.name)}</h2>
       <div style="flex:none;display:flex;flex-direction:column;gap:5px;align-items:flex-end;margin-top:2px">
         ${lt?`<span class="pillt ${lt.cls}">${lt.lbl}</span>`:''}
         <button class="pillo" style="cursor:pointer" title="Correct the category" onclick="openCatPick('${b.id}')">${esc(catLbl(b))}</button>
@@ -430,7 +430,7 @@ function openCard(id,silent){
     <div class="sec"><div class="sl">Contacts</div>
       <div class="clist">
       ${ppl.length? ppl.map(p=>`<div class="prow"><div style="flex:1;min-width:0">
-          <div class="pn" style="cursor:pointer;color:var(--wc-blue-d50)" onclick="openPerson('${p.id}');event.stopPropagation()">${esc(p.full_name)}</div>
+          <div class="pn" style="cursor:pointer;color:var(--wc-blue-d50)" onclick="openPerson('${p.id}');event.stopPropagation()">${esc(p.full_name)} ${confChip(p)}</div>
           <div class="pt">${esc(p.title||'')}${p.email?' · '+esc(p.email):''}</div>
         </div>${p.email?`<span class="estat ${p.email_status}" style="cursor:pointer;flex:none" title="The proof behind this verdict" onclick="openProof('${p.id}')">${estLabel(p.email_status)}</span>`:''}
         <button class="clbtn ${p.in_contact_list?'in':''}" style="flex:none" onclick="${p.in_contact_list?'openCL()':`toggleCL('${p.id}',true)`};event.stopPropagation()">${p.in_contact_list?'View list':'Add to contact list'}</button></div>`).join('')
@@ -620,6 +620,23 @@ async function discardB(bid){
 function maskEmail(e){ const [u,d]=e.split('@'); return (u[0]||'')+'•••••@'+d; }
 function cap(s){ return s[0].toUpperCase()+s.slice(1); }
 function estLabel(s){ return {valid:'Email verified',risky:'Email not verified',invalid:'Invalid',unchecked:'Email not verified'}[s]||cap(s||''); }
+/* confidence A–E: the grade states how far the proof carries */
+const CONFT={A:'Verified email on a matched role',B:'Verified email on file',C:'Email on file, verification open',D:'Named with a proof link, email open',E:'Name only so far'};
+function confOf(p){
+  const proof=p.source_ref&&/^https?:/.test(p.source_ref);
+  if(p.email&&p.email_status==='valid') return pRank(p)>=40?'A':'B';
+  if(p.email) return 'C';
+  if(proof) return 'D';
+  return 'E';
+}
+function confChip(p){ const g=confOf(p); return `<span class="qbadge q${g}" title="${CONFT[g]}">${g}</span>`; }
+function confOcc(l){ const s=((l&&l.occupant_source)||'').toLowerCase();
+  if(!(l&&l.occupant_name)) return 'E';
+  if(/register|companies house|kvk|bolagsverket|kbo|picked by user/.test(s)) return 'A';
+  if(/google listing|apollo|lusha/.test(s)) return 'B';
+  return 'C';
+}
+const teamsUrl=em=>'https://teams.microsoft.com/l/chat/0/0?users='+encodeURIComponent(em);
 /* the tagged frame leads everywhere: thumbnail, popup and handover show what was tagged */
 function dvUrl(dv,w,h){ return `https://maps.googleapis.com/maps/api/streetview?size=${w}x${h}&pano=${dv.pano}&heading=${Math.round(dv.heading||0)}&pitch=${Math.round(dv.pitch||0)}&fov=${Math.round(dv.fov||90)}&key=${GMAPS_KEY}`; }
 function svUrl(b,w,h){
@@ -901,7 +918,7 @@ function openCL(){
   document.getElementById('cl-sub').textContent=rows.length+' contacts selected for outreach';
   document.getElementById('cl-rows').innerHTML=rows.length?rows.map(([p,b])=>`
     <div class="prow"><div>
-      <div class="pn" style="cursor:pointer;color:var(--wc-blue-d50)" onclick="openPerson('${p.id}')">${esc(p.full_name)}</div>
+      <div class="pn" style="cursor:pointer;color:var(--wc-blue-d50)" onclick="openPerson('${p.id}')">${esc(p.full_name)} ${confChip(p)}</div>
       <div class="pt">${esc(p.title||'')} · ${esc(b.name)}</div>
       ${p.email?`<div class="pe">${esc(p.email)} <span class="estat ${p.email_status}" style="cursor:pointer" title="The proof behind this verdict" onclick="openProof('${p.id}');event.stopPropagation()">${estLabel(p.email_status)}</span></div>`:'<div class="pe" style="color:var(--wc-text-3)">No email yet</div>'}
     </div><div class="right">
@@ -933,7 +950,8 @@ function openPerson(pid){
     <div class="kv"><div class="l">Title</div><div class="v">${esc(p.title||'Unknown')}</div></div>
     <div class="kv"><div class="l">Building</div><div class="v">${esc(b.name)}</div></div>
     <div class="kv"><div class="l">Side</div><div class="v">${cap(p.side||'occupant')}</div></div>
-    <div class="kv"><div class="l">Email</div><div class="v">${p.email?esc(p.email):'None on file'} ${p.email?`<span class="estat ${p.email_status}" style="cursor:pointer" title="The proof behind this verdict" onclick="openProof('${p.id}');event.stopPropagation()">${estLabel(p.email_status)}</span>`:''}</div></div>
+    <div class="kv"><div class="l">Confidence</div><div class="v">${confChip(p)} <span style="font-weight:400;font-size:12.5px;color:var(--wc-text-2)">${CONFT[confOf(p)]}</span></div></div>
+    <div class="kv"><div class="l">Email</div><div class="v">${p.email?esc(p.email):'None on file'} ${p.email?`<span class="estat ${p.email_status}" style="cursor:pointer" title="The proof behind this verdict" onclick="openProof('${p.id}');event.stopPropagation()">${estLabel(p.email_status)}</span> <a href="${teamsUrl(p.email)}" target="_blank" rel="noopener" style="font-size:12px">Check in Teams &#8599;</a>`:''}</div></div>
     <div class="kv"><div class="l">Phone</div><div class="v">${p.phone?esc(p.phone):'None on file'}</div></div>
     <div class="kv"><div class="l">Source</div><div class="v">${esc(p.source||'')}</div></div>
     <div class="kv"><div class="l">Contact list</div><div class="v">${p.in_contact_list?'In the list':'Off the list'}</div></div>`;
@@ -1337,6 +1355,18 @@ document.querySelectorAll('.modal-bg').forEach(m=>{
 });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ const om=document.querySelectorAll('.modal-bg.open'); if(om.length){ om.forEach(m=>{ m.classList.remove('open'); if(m.id==='svmodal') svFor=null; }); } else if(S.page){ closeLeadPage(); } } });
 
+function copyPitch(){ const p=window._pitch; if(!p) return; navigator.clipboard.writeText(p.subject+'\n\n'+p.body).then(()=>toast('Pitch copied.')).catch(()=>toast('The browser refused the copy.')); }
+/* plug in a source: lands as a candidate in the inventory */
+async function addSource(){
+  const el=document.getElementById('src-new-label'); const label=(el&&el.value||'').trim();
+  if(!label){ toast('Name the source first.'); return; }
+  const purpose=(document.getElementById('src-new-purpose')||{}).value||'owner';
+  const slug='custom_'+label.toLowerCase().replace(/[^a-z0-9]+/g,'_').slice(0,40)+'_'+Date.now().toString(36);
+  const {error}=await sb.from('sources').insert({slug:slug,label:label,kind:'custom',country:CITIES[CITY].country,links:'',status:'candidate',purpose:purpose,notes:'Plugged in from the app'});
+  if(error){ toast(error.message); return; }
+  el.value=''; toast(label+' · added as a candidate source.');
+  openSources();
+}
 /* ---------- lead record page (Record: Lead template) ---------- */
 function closeLeadPage(){ S.page=null; const lp=document.getElementById('leadpage'); if(lp) lp.classList.remove('open'); renderTabs(); }
 function lpToMap(bid){ closeLeadPage(); const b=S.buildings.find(x=>x.id===bid); if(b&&b.lat&&window._gmap){ window._gmap.setCenter({lat:b.lat,lng:b.lng}); if((window._gmap.getZoom()||14)<16) window._gmap.setZoom(16); } openCard(bid); }
@@ -1380,9 +1410,9 @@ function openLeadPage(bid){
   const crows=ppl.length? ppl.map(p=>`
     <div class="lprow">
       <div style="flex:1;min-width:0">
-        <div class="pn" onclick="openPerson('${p.id}')">${esc(p.full_name)}</div>
+        <div class="pn" onclick="openPerson('${p.id}')">${esc(p.full_name)} ${confChip(p)}</div>
         <div class="pt">${esc(p.title||'Title unknown')} · ${cap(p.side||'occupant')}</div>
-        <div class="pe">${p.email?`<a href="mailto:${esc(p.email)}">${esc(p.email)}</a> <span class="estat ${p.email_status}" style="cursor:pointer" title="The proof behind this verdict" onclick="openProof('${p.id}')">${estLabel(p.email_status)}</span>`:'No email yet'}</div>
+        <div class="pe">${p.email?`<a href="mailto:${esc(p.email)}">${esc(p.email)}</a> <span class="estat ${p.email_status}" style="cursor:pointer" title="The proof behind this verdict" onclick="openProof('${p.id}')">${estLabel(p.email_status)}</span> · <a href="${teamsUrl(p.email)}" target="_blank" rel="noopener">Check in Teams &#8599;</a>`:'No email yet'}</div>
         <div class="pe">${p.phone?`<a href="tel:${esc(p.phone)}">${esc(p.phone)}</a> · direct`:'No direct phone'}</div>
         <div class="pt">${esc(p.source||'unrecorded')}${p.source_ref?' · '+(/^https?:/.test(p.source_ref)?`<a href="${esc(p.source_ref)}" target="_blank" rel="noopener">${esc(p.source_ref.replace(/^https?:\/\//,'').slice(0,46))}</a>`:esc(p.source_ref)):''} · added ${fmtD(p.created_at)}${p.verifier?' · checked by '+esc(p.verifier):''}</div>
       </div>
@@ -1396,11 +1426,39 @@ function openLeadPage(bid){
   /* account */
   const sideLbl=l&&l.decision_side?({owner:'Owner',occupant:'Occupant',fm:'Facilities company'})[l.decision_side]:'To determine';
   const accHtml=l?`
-    <div class="kvi"><dt>Occupier</dt><dd>${esc(l.occupant_name||'To identify')}${l.occupant_source?`<span class="src">${esc(l.occupant_source)}</span>`:''}</dd></div>
+    <div class="kvi"><dt>Occupier</dt><dd>${esc(l.occupant_name||'To identify')}${l.occupant_name?` <span class="qbadge q${confOcc(l)}" title="Confidence · ${confOcc(l)==='A'?'register-grade proof':(confOcc(l)==='B'?'live source':'single source')}">${confOcc(l)}</span>`:''}${l.occupant_source?`<span class="src">${esc(l.occupant_source)}</span>`:''}</dd></div>
     <div class="kvi"><dt>Owner</dt><dd>${esc(l.owner_name||'To identify')}${l.owner_source?`<span class="src">${esc(l.owner_source)}</span>`:''}</dd></div>
     <div class="kvi"><dt>Contract signer</dt><dd>${sideLbl}</dd></div>
     <div class="kvi"><dt>Company phone</dt><dd>${l.company_phone?`<a href="tel:${esc(l.company_phone)}">${esc(l.company_phone)}</a>`:'—'}${l.company_phone?'<span class="src">company listing</span>':''}</dd></div>`
     :'<div class="kvi"><dd class="empty" style="font-weight:400">Run Identify occupier &amp; owner from the card.</dd></div>';
+  /* pitch — the play the door check earns, drafted for the seller to edit */
+  let pitch=null;
+  {
+    const first=((ppl[0]&&ppl[0].full_name)||'').split(' ')[0]||'there';
+    const town=b.city||CITY;
+    if(d&&MODERNISE(d)){
+      const frame=d.indexOf('wood')>=0?'wood':'aluminium';
+      const CATL={pharmacies:'For a pharmacy that means hands-free entry for patients, prams and couriers, and a door that shuts itself behind each one.',hotels:'For a hotel that means guests, luggage and trolleys move through with every hand full.',supermarkets:'For a store that means trolleys and baskets roll straight through, and the heating bill drops with every self-closing cycle.',shopping_centres:'For a centre that means footfall flows instead of queuing at a heavy door.',clinics:'For a practice that means wheelchairs, crutches and prams come through without help from the desk.',hospitals:'For a hospital that means beds, wheelchairs and visitors move through hands-free.',elder_care:'For a care home that means residents with walkers and wheelchairs come and go without waiting for a hand.'};
+      pitch={play:'Modernisation play',subject:'The '+frame+'-frame door at '+b.name,
+        body:'Hi '+first+',\n\nThe entrance at '+b.name+' on '+(b.address||town)+' runs on a manual '+frame+'-frame door. Doors like that drag, swell and bleed heat, and every visitor fights them with full hands.\n\nrecord fits an automatic sliding door into an existing '+frame+' opening in a day. '+(CATL[b.vertical]||'Your visitors walk in hands-free and the door shuts itself behind each one.')+'\n\nGive me 15 minutes this week and I will bring the exact model and the price for your opening.\n\nrecord UK'};
+    } else if(d==='Automatic door visible'){
+      const st2=(l.door_subtype||'automatic door').toLowerCase();
+      pitch={play:'Service contract play',subject:'The '+st2+' at '+b.name,
+        body:'Hi '+first+',\n\nThe '+st2+' at '+b.name+' carries your whole entrance. The day it stops, the entrance stops with it.\n\nrecord services '+st2+'s across '+town+': the EN 16005 safety inspection, wear parts on the van, and a fixed response time when it matters.\n\nGive me 15 minutes this week and I will put a number on keeping it running.\n\nrecord UK'};
+    } else if(d==='No door visible from the street'){
+      pitch={play:'Service play · confirm the door by call',subject:'Your entrance at '+b.name,
+        body:'Hi '+first+',\n\nrecord services and modernises entrance doors across '+town+'. A two minute call tells me what runs at '+b.name+' today, and I will bring a concrete number for keeping it running or replacing it.\n\nrecord UK'};
+    }
+  }
+  window._pitch=pitch;
+  const pitchCard=pitch
+    ? `<section class="lcard"><div class="ch"><h2>Pitch</h2><span class="n">${pitch.play} · drafted from the door check</span><button class="lnk" onclick="copyPitch()">Copy pitch</button></div>
+       <div style="padding:14px 18px">
+         <div style="font-family:var(--font-display);font-weight:600;font-size:14px">${esc(pitch.subject)}</div>
+         <div style="white-space:pre-wrap;font-size:13.5px;line-height:1.6;margin-top:8px;font-family:var(--font-body)">${esc(pitch.body)}</div>
+         <div class="srcl" style="margin-top:10px">The full app reads the street capture with AI and pulls the recommended model from the record catalog.</div>
+       </div></section>`
+    : `<section class="lcard"><div class="ch"><h2>Pitch</h2><span class="n">drafts itself after the door check</span></div><div style="padding:14px 18px" class="empty">Run the door check first. A frame door earns the modernisation play; an automatic door earns the service play. The draft lands here with the capture behind it.</div></section>`;
   /* checks — every process, its status and its cost, in the open */
   const pend=(l&&S.intentsByLead[l.id])?S.intentsByLead[l.id]:[];
   const pk=k=>pend.find(i=>i.kind===k);
@@ -1415,7 +1473,7 @@ function openLeadPage(bid){
   /* occupier & owner */
   const roPend=pk('resolve_owner'), roErr=errs.resolve_owner;
   if(roPend&&!(l&&l.occupant_name)) steps.push(stepR('run','Occupier &amp; owner','2 cr charged','<i class="spinb"></i>Identifying…','Google listing first, then the company register (Companies House, KVK, Bolagsverket, KBO). Queued '+new Date(roPend.created_at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})+' · the AI worker closes open items at '+nt+'.'));
-  else if(l&&l.occupant_name) steps.push(stepR('done','Occupier &amp; owner','2 cr charged',esc(l.occupant_name)+(l.owner_name?' · owner '+esc(l.owner_name):''),esc((l.occupant_source||'unrecorded'))+(roPend?' · register check still running':'')+(l.company_phone?' · '+esc(l.company_phone):''),`<button class="btn" onclick="openSrcInfo('${b.id}')">Proof</button>`));
+  else if(l&&l.occupant_name) steps.push(stepR('done','Occupier &amp; owner','2 cr charged',esc(l.occupant_name)+' <span class="qbadge q'+confOcc(l)+'">'+confOcc(l)+'</span>'+(l.owner_name?' · owner '+esc(l.owner_name):''),esc((l.occupant_source||'unrecorded'))+(roPend?' · register check still running':'')+(l.company_phone?' · '+esc(l.company_phone):''),`<button class="btn" onclick="openSrcInfo('${b.id}')">Proof</button>`));
   else if(roErr&&!(l&&l.occupant_name)) steps.push(stepR('out','Occupier &amp; owner','2 cr per run','Lookup came back empty',esc((roErr.result||'').slice(0,140)),`<button class="btn" onclick="act('resolve_owner','${b.id}')">Retry · 2 cr</button>`));
   else steps.push(stepR('cur','Occupier &amp; owner','2 cr','To run','Names who occupies and who owns the building, with the source for each.',l?`<button class="btn" onclick="act('resolve_owner','${b.id}')">Run · 2 cr</button>`:`<button class="btn" onclick="act('resolve_owner','${b.id}')">Run · 2 cr</button>`));
   /* contact search */
@@ -1461,6 +1519,7 @@ function openLeadPage(bid){
     </section>
     <div class="lp-cols">
       <div style="flex:2 1 520px;min-width:0;display:flex;flex-direction:column;gap:20px">
+        ${pitchCard}
         ${checksCard}
         <section class="lcard"><div class="ch"><h2>Photos</h2><span class="n">${nph}</span></div><div class="lpph">${slots}</div></section>
         <section class="lcard"><div class="ch"><h2>Contacts</h2><span class="n">${ppl.length}</span>${l&&l.occupant_name?`<button class="lnk" onclick="act('find_contacts','${b.id}')">Find contacts · ${CR.find_contacts} cr</button>`:''}</div>${crows}${cphone}</section>
