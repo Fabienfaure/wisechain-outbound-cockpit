@@ -23,6 +23,7 @@ function bucketKey(p){return p.scope==='intl'?HQK:(p.cn||'Unknown')}
 function recompute(c){
   c.byc={}; c.n=c.ppl.length;
   c.ppl.forEach(p=>{const k=bucketKey(p);(c.byc[k]=c.byc[k]||{});c.byc[k][p.rf]=(c.byc[k][p.rf]||0)+1});
+  if(!c.ppl.length&&c.fo){c.byc[c.hqc||'Unknown']=c.byc[c.hqc||'Unknown']||{};}
 }
 const SEQ_OPTS=['\u2014','ordering','van5s','handover','survey','alerting','siteinspection','aftersales','DM (canon)'];
 const DEF_SEQ={'EHS':'ordering','CI / Lean':'van5s','Service / Ops':'van5s','Aftermarket':'aftersales','Operations':'siteinspection','Sales':'aftersales','General Mgmt':'siteinspection'};
@@ -75,6 +76,15 @@ function brandsSilentIn(v,cn){
 const SEQS=[];
 
 function esc(s){return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+/* fit-out certainty: how sure we are the account runs fitted van interiors, from converter customer stories */
+const FO_LBL={confirmed:'Fitted vans',trial:'Fit-out trial',demo:'Demo van',partial:'Partial fit-out',workshop:'Workshop fit-out',to_verify:'Fit-out \u00b7 verify'};
+function foChip(c){
+  if(!c||!c.fo)return '';
+  const st=c.fo==='confirmed'?'background:var(--wc-green-l80,#c2ffc2);color:#0a5d0a'
+    :(c.fo==='to_verify'?'background:var(--wc-border-soft,#f1f3f5);color:var(--wc-text-2,#6c757d)'
+    :'background:var(--wc-yellow-l80,#fef0db);color:#8a5503');
+  return '<span class="fochip" title="'+esc(c.foe||'')+'" style="margin-left:6px;border-radius:999px;padding:1px 7px;font-size:.62rem;font-weight:600;vertical-align:2px;white-space:nowrap;'+st+'">'+(FO_LBL[c.fo]||esc(c.fo))+'</span>';
+}
 /* favorites: each user stars the verticals and countries they work; Focus keeps the home view to those */
 function favStar(kind,name){
   const on=FAVS[kind].has(name);
@@ -337,7 +347,7 @@ function vertPage(v){
   cos.sort((a,b)=>sortMode==='az'?a.co.localeCompare(b.co):b.n-a.n).forEach(c=>{
     const ctr=Object.keys(c.byc).filter(k=>k!=='Unknown'&&k!==HQK);
     R+='<div class="cocard" role="button" tabindex="0" onclick="go({co:\''+c.co.replace(/'/g,"\\'")+'\'})">'+
-      '<div class="nm">'+esc(c.co)+'<span class="playtag '+(c.play==='SENTINEL'?'S':'A')+'">'+c.play+'</span></div>'+
+      '<div class="nm">'+esc(c.co)+'<span class="playtag '+(c.play==='SENTINEL'?'S':'A')+'">'+c.play+'</span>'+foChip(c)+'</div>'+
       (c.pg?'<div class="meta">'+esc(c.pg)+' group</div>':'')+
       '<div class="meta"><b>'+c.n+'</b> names \u00b7 <b>'+ctr.length+'</b> '+(ctr.length===1?'country':'countries')+(c.byc['Unknown']?' \u00b7 '+Object.values(c.byc['Unknown']).reduce((a,b)=>a+b,0)+' no country yet':'')+'</div>'+
       '<div class="meta">'+(ctr.slice(0,5).join(' \u00b7 ')||'country backfill needed')+(ctr.length>5?' \u00b7 +'+(ctr.length-5):'')+'</div></div>';
@@ -408,7 +418,7 @@ function cnPage(cn){
   let R='<div class="secttl">Companies in '+esc(cn)+' <span class="n">'+inC.length+' with names here</span></div><div class="colist">';
   inC.slice().sort((a,b)=>sortMode==='az'?a.co.localeCompare(b.co):byN(b)-byN(a)).forEach(c=>{
     R+='<div class="cocard '+(coMotion(c,cn)?'motion':'zero')+'" role="button" tabindex="0" onclick="go({co:\''+c.co.replace(/'/g,"\\'")+'\'})">'+
-      '<div class="nm">'+esc(c.co)+'<span class="playtag '+(c.play==='SENTINEL'?'S':'A')+'">'+c.play+'</span></div>'+
+      '<div class="nm">'+esc(c.co)+'<span class="playtag '+(c.play==='SENTINEL'?'S':'A')+'">'+c.play+'</span>'+foChip(c)+'</div>'+
       '<div class="meta">'+esc(c.v)+(c.pg?' \u00b7 '+esc(c.pg)+' group':'')+'</div>'+
       '<div class="meta"><b>'+byN(c)+'</b> people here</div></div>';
   });
@@ -438,7 +448,7 @@ function rfPage(rf){
   let L='<div class="secttl">'+esc(rf)+' \u2014 companies <span class="n">'+have.length+' hold this role</span></div><div class="colist">';
   have.sort((a,b)=>sortMode==='az'?a.c.co.localeCompare(b.c.co):b.n-a.n).forEach(x=>{
     L+='<div class="cocard" role="button" tabindex="0" onclick="axis=\'v\';path={v:\''+x.c.v.replace(/'/g,"\\'")+'\',cn:null,co:\''+x.c.co.replace(/'/g,"\\'")+'\',rf:null};render()">'+
-      '<div class="nm">'+esc(x.c.co)+'<span class="playtag '+(x.c.play==='SENTINEL'?'S':'A')+'">'+x.c.play+'</span></div>'+
+      '<div class="nm">'+esc(x.c.co)+'<span class="playtag '+(x.c.play==='SENTINEL'?'S':'A')+'">'+x.c.play+'</span>'+foChip(x.c)+'</div>'+
       '<div class="meta">'+esc(x.c.v)+(x.c.pg?' \u00b7 '+esc(x.c.pg)+' group':'')+'</div>'+
       '<div class="meta"><b>'+x.n+'</b> '+esc(rf)+'</div></div>';
   });
@@ -472,7 +482,7 @@ function companyList(v,cn){
   const card=c=>{
     const m=c.byc[cn]||{};
     return '<div class="cocard '+(coMotion(c,cn)?'motion':'zero')+'" role="button" tabindex="0" onclick="go({co:\''+c.co.replace(/'/g,"\\'")+'\'})">'+
-      '<div class="nm">'+esc(c.co)+'<span class="playtag '+(c.play==='SENTINEL'?'S':'A')+'">'+c.play+'</span></div>'+
+      '<div class="nm">'+esc(c.co)+'<span class="playtag '+(c.play==='SENTINEL'?'S':'A')+'">'+c.play+'</span>'+foChip(c)+'</div>'+
       (c.pg?'<div class="meta">'+esc(c.pg)+' group</div>':'')+
       '<div class="meta">'+Object.entries(m).map(([r,n])=>r+' '+n).join(' \u00b7 ')+'</div></div>';
   };
@@ -504,8 +514,8 @@ function companyPage(coName){
   const keys=Object.keys(c.byc);
   const bk=(path.cn && c.byc[path.cn])?path.cn:(keys.includes(HQK)?HQK:keys[0]);
   const rmix=m=>Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([r,n])=>(RKEY[r]||r[0])+' '+n).join(' \u00b7 ');
-  let L='<div style="padding:14px 14px 0"><div class="cohead"><div class="nm">'+esc(c.co)+'<span class="playtag '+(c.play==='SENTINEL'?'S':'A')+'">'+c.play+' play</span></div>'+
-    '<div class="meta">'+esc(c.v)+' \u00b7 '+c.n+' people'+(c.pg?' \u00b7 part of '+esc(c.pg):'')+'</div></div></div>';
+  let L='<div style="padding:14px 14px 0"><div class="cohead"><div class="nm">'+esc(c.co)+'<span class="playtag '+(c.play==='SENTINEL'?'S':'A')+'">'+c.play+' play</span>'+foChip(c)+'</div>'+
+    '<div class="meta">'+esc(c.v)+' \u00b7 '+c.n+' people'+(c.pg?' \u00b7 part of '+esc(c.pg):'')+'</div>'+(c.foe?'<div class="meta" style="color:#006600">'+esc(c.foe)+'</div>':'')+'</div></div>';
   const sibs=c.pg?fcos().filter(x=>x.pg===c.pg&&x.co!==c.co):[];
   if(sibs.length){
     L+='<div class="secttl">'+esc(c.pg)+' group <span class="n">each affiliate runs its own org \u00b7 effort counted separately</span></div>'+
@@ -672,7 +682,7 @@ async function fetchAll(table,cols){
 let SEQROWS=[],STEPROWS=[],APPROVED={};
 async function loadData(){
   const [cos,ppl,seqs,steps,appr,tgt,favs]=await Promise.all([
-    fetchAll('companies','id,name,parent_group,segment_name,play,hq_lat,hq_lng'),
+    fetchAll('companies','id,name,parent_group,segment_name,play,hq_lat,hq_lng,hq_country,fitout_certainty,fitout_evidence'),
     fetchAll('people','id,full_name,title,company_name,segment_name,play,country,scope,region,role_family,state,email,email_quality,phone,linkedin_url'),
     fetchAll('sequences','id,use_case,name,channel,status,instantly_campaign_id,senders,senders_ok,senders_checked_at'),
     fetchAll('sequence_steps','id,sequence_id,step_no,timing,subject,body'),
@@ -689,13 +699,13 @@ async function loadData(){
   FAVS={vertical:new Set(),country:new Set()};
   (favs||[]).forEach(f=>{if(FAVS[f.kind])FAVS[f.kind].add(f.name)});
   const byName={};
-  cos.forEach(c=>{byName[c.name]={co:c.name,v:c.segment_name||'Unmapped',play:c.play||'ATLAS',pg:c.parent_group||null,lat:c.hq_lat,lng:c.hq_lng,n:0,byc:{},ppl:[]}});
+  cos.forEach(c=>{byName[c.name]={co:c.name,v:c.segment_name||'Unmapped',play:c.play||'ATLAS',pg:c.parent_group||null,lat:c.hq_lat,lng:c.hq_lng,hqc:c.hq_country||null,fo:c.fitout_certainty||null,foe:c.fitout_evidence||null,n:0,byc:{},ppl:[]}});
   ppl.forEach(p=>{
     const c=byName[p.company_name]; if(!c)return;
     c.ppl.push({id:p.id,n:p.full_name,t:p.title||'',cn:p.country||'Unknown',scope:p.scope,rg:p.region||null,
       rf:RF_LABEL[p.role_family]||'Other',st:p.state,uc:null,em:p.email,eq:p.email_quality,ph:p.phone,li:p.linkedin_url,co:p.company_name});
   });
-  COS=Object.values(byName).filter(c=>c.ppl.length);
+  COS=Object.values(byName).filter(c=>c.ppl.length||c.fo);
   COS.forEach(recompute);
   buildSeqs();
 }
