@@ -71,6 +71,8 @@ td{padding:8px 10px;border-bottom:1px solid var(--wc-border-soft);font-family:va
 td.t{font-family:var(--font-display);font-weight:600;font-size:12.5px}
 td .sub{font-family:var(--font-body);font-weight:400;font-size:11.5px;color:var(--wc-text-2)}
 tr:hover td{background:var(--wc-surface-blue)}
+tr.rowlink{cursor:pointer}
+tr.hl td{background:var(--wc-blue-l80);transition:background .3s ease}
 .estat{border-radius:999px;padding:1px 8px;font-size:10.5px;font-family:var(--font-display);white-space:nowrap}
 .estat.valid{background:var(--wc-green-l80);color:#0a5d0a}
 .estat.risky{background:var(--wc-yellow-l80);color:#8a5503}
@@ -230,10 +232,10 @@ function drawSplit(){
     '<span><span class="dot" style="background:'+COLS.contract+'"></span>Live contract</span>'+
     '<span><span class="dot" style="background:'+COLS.off+'"></span>Off contract · retarget</span>'+
     '<span><span class="dot" style="background:'+COLS.candidate+'"></span>Google candidate</span>'+
-    '<span><span class="dot" style="background:'+COLS.lead+'"></span>Lead</span>'+
+    '<span><span class="dot" style="background:'+COLS.lead+'"></span>Lead · click a dot and its row lights up</span>'+
     '<a style="margin-left:auto;font-size:12px" href="./">Open the Lead finder for scans and door checks</a>'+
     '</div></div>'+
-    '<div class="card"><div class="hd"><h2>Activation</h2><div class="n">'+cellLeads.length+' leads · '+ppl.length+' contacts · work the list top down</div>'+
+    '<div class="card"><div class="hd"><h2>Activation</h2><div class="n">'+cellLeads.length+' leads · '+ppl.length+' contacts · click a row and the map flies to it</div>'+
     '<button class="abtn" style="margin-left:auto" onclick="pick(D.seg)">↻ Refresh</button></div>'+
     '<div class="act">'+actTable(cellLeads, byB)+'</div></div>'+
     '</div>';
@@ -259,12 +261,35 @@ function actTable(cellLeads, byB){
     var acts = '<button class="abtn" onclick="queueAct(\'resolve_owner\',\''+l.id+'\')" '+(l.occupant_name?'disabled title="Occupant known"':'')+'>Owner · 2 cr</button> '+
       '<button class="abtn" onclick="queueAct(\'find_contacts\',\''+l.id+'\')">Contacts · 3 cr</button> '+
       '<button class="abtn" onclick="queueAct(\'check_email\',\''+l.id+'\')" '+(ps.some(function(p){return p.email&&p.email_status==='unchecked';})?'':'disabled title="Zero unchecked emails"')+'>Check · 1 cr</button>';
-    return '<tr><td class="t">'+who+'<div class="sub">'+esc(b.address||'')+'</div>'+phone+'</td><td>'+st+'</td><td>'+contacts+'</td><td>'+acts+'</td></tr>';
+    return '<tr class="rowlink" id="row-'+l.id+'" onclick="rowFocus(event,\''+b.id+'\')" title="Click the row and the map flies to this building"><td class="t">'+who+'<div class="sub">'+esc(b.address||'')+'</div>'+phone+'</td><td>'+st+'</td><td>'+contacts+'</td><td>'+acts+'</td></tr>';
   }).join('');
   return '<table><thead><tr><th>Business</th><th>State</th><th>Contacts</th><th>Actions</th></tr></thead><tbody>'+rows+'</tbody></table>';
 }
 
-var GMAP = null;
+var GMAP = null, MK = {}, IW = null;
+
+/* table row -> map: pan to the building and bounce its dot */
+function rowFocus(ev, bid){
+  var tg = ev.target;
+  while(tg && tg !== ev.currentTarget){ if(tg.tagName==='A' || tg.tagName==='BUTTON') return; tg = tg.parentNode; }
+  var m = MK[bid];
+  if(!m || !GMAP) return;
+  GMAP.panTo(m.getPosition());
+  if(GMAP.getZoom() < 14) GMAP.setZoom(15);
+  m.setAnimation(google.maps.Animation.BOUNCE);
+  setTimeout(function(){ m.setAnimation(null); }, 1500);
+}
+
+/* map dot -> table: scroll to the row and flash it */
+function hlRow(leadId){
+  var tr = document.getElementById('row-'+leadId);
+  if(!tr) return false;
+  tr.scrollIntoView({behavior:'smooth', block:'center'});
+  tr.classList.add('hl');
+  setTimeout(function(){ tr.classList.remove('hl'); }, 2200);
+  return true;
+}
+
 function loadG(){
   return new Promise(function(res){
     if(window.google && window.google.maps){ res(true); return; }
@@ -285,7 +310,8 @@ async function drawMap(bl){
   if(!ok){ mel.innerHTML = '<div class="empty">The live map turns on with the Google Maps key.</div>'; return; }
   GMAP = new google.maps.Map(mel, { center:{lat:52,lng:10}, zoom:5, mapTypeControl:false, streetViewControl:false, fullscreenControl:false });
   D.markers.forEach(function(m){ m.setMap(null); });
-  D.markers = [];
+  D.markers = []; MK = {};
+  IW = IW || new google.maps.InfoWindow();
   var bounds = new google.maps.LatLngBounds();
   var leadByB = {}; D.leads.forEach(function(l){ leadByB[l.building_id]=l; });
   bl.forEach(function(b){
@@ -299,7 +325,14 @@ async function drawMap(bl){
       icon:{path:google.maps.SymbolPath.CIRCLE, scale:7, fillColor:col, fillOpacity:.95, strokeColor:'#fff', strokeWeight:1.5},
       title:(b.name||'')+' · '+what
     });
+    m.addListener('click', function(){
+      var lead = leadByB[b.id];
+      if(lead && hlRow(lead.id)) return;
+      IW.setContent('<div style="font-family:IBM Plex Sans,sans-serif;font-size:13px"><b>'+esc(b.name||'')+'</b><br>'+esc(b.subtype||'')+'<br><span style="color:#6c757d">'+esc(b.address||'')+'</span><br>'+esc(what)+' · <a href="./">qualify it in the Lead finder</a></div>');
+      IW.open(GMAP, m);
+    });
     D.markers.push(m);
+    MK[b.id] = m;
     bounds.extend({lat:b.lat,lng:b.lng});
   });
   if(D.markers.length) GMAP.fitBounds(bounds, 40);
