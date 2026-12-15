@@ -140,6 +140,15 @@ async function boot(){
 function scopeRows(){
   return D.rows.filter(function(x){ return x.country===D.country && (D.province==='All' || x.province===D.province); });
 }
+
+/* a scope switch keeps the working segment: sweeping provinces with one segment stays one click per province */
+function setScope(kind, val){
+  if(kind==='country'){ D.country = val; D.province = 'All'; }
+  else D.province = val;
+  var seg = D.seg;
+  var has = seg && scopeRows().some(function(x){ return x.vertical===seg; });
+  pick(has ? seg : null, true);
+}
 function tot(list){
   var t = {ib_contract:0, ib_off:0, candidates:0, leads:0, handed:0};
   list.forEach(function(x){ Object.keys(t).forEach(function(k){ t[k]+=x[k]; }); });
@@ -152,14 +161,14 @@ function render(){
   var byC = {};
   D.rows.forEach(function(x){ byC[x.country]=(byC[x.country]||0)+x.ib_contract+x.ib_off+x.candidates+x.leads; });
   var cChips = Object.keys(byC).sort(function(a,b){return byC[b]-byC[a];}).map(function(c){
-    return '<button class="chip'+(D.country===c?' active':'')+'" onclick="D.country=\''+esc(c)+'\';D.province=\'All\';pick(null)">'+esc(c)+' <b>'+num(byC[c])+'</b></button>';
+    return '<button class="chip'+(D.country===c?' active':'')+'" onclick="setScope(\'country\',\''+esc(c)+'\')">'+esc(c)+' <b>'+num(byC[c])+'</b></button>';
   }).join('');
 
   var byP = {};
   D.rows.filter(function(x){return x.country===D.country;}).forEach(function(x){ byP[x.province]=(byP[x.province]||0)+x.ib_contract+x.ib_off+x.candidates+x.leads; });
-  var pChips = '<button class="chip'+(D.province==='All'?' active':'')+'" onclick="D.province=\'All\';pick(null)">Whole country</button>'+
+  var pChips = '<button class="chip'+(D.province==='All'?' active':'')+'" onclick="setScope(\'province\',\'All\')">Whole country</button>'+
     Object.keys(byP).sort(function(a,b){return byP[b]-byP[a];}).map(function(p){
-      return '<button class="chip'+(D.province===p?' active':'')+'" onclick="D.province=\''+esc(p).replace(/'/g,"\\'")+'\';pick(null)">'+esc(p)+' <b>'+num(byP[p])+'</b></button>';
+      return '<button class="chip'+(D.province===p?' active':'')+'" onclick="setScope(\'province\',\''+esc(p).replace(/'/g,"\\'")+'\')">'+esc(p)+' <b>'+num(byP[p])+'</b></button>';
     }).join('');
 
   var segs = {};
@@ -191,20 +200,32 @@ function render(){
   if(D.seg && sKeys.indexOf(D.seg)>=0) drawSplit();
 }
 
-async function pick(v){
-  D.seg = v; D.sub = 'All'; D.b = [];
+async function pick(v, keepSub){
+  var fresh = v && D.seg !== v;
+  D.seg = v; if(!keepSub) D.sub = 'All'; D.b = [];
   render();
   if(!v) return;
+  var el = document.getElementById('split');
+  if(el) el.innerHTML = '<div class="card"><div class="empty">Loading '+esc(v)+'\u2026</div></div>';
   var q = SB.from('buildings').select('id,name,vertical,subtype,lat,lng,address,city,province,country,ib_status,ib_customer,excluded_reason,parent_group').eq('country', D.country).eq('vertical', v).range(0,999);
   if(D.province!=='All') q = q.eq('province', D.province);
   var r = await q;
   if(r.error){ toast('The building read failed: '+r.error.message); return; }
   D.b = r.data||[];
   drawSplit();
+  if(fresh && el) el.scrollIntoView({behavior:'smooth', block:'start'});
 }
 
 function cellPeople(leadIds){
   return D.people.filter(function(p){ return leadIds[p.lead_id] && p.dismissed!==true; });
+}
+
+function cellCtx(){
+  var bl = D.b.filter(function(b){ return D.sub==='All' || ((b.subtype||'Other').trim()||'Other')===D.sub; });
+  var byB = {}; bl.forEach(function(b){ byB[b.id]=b; });
+  var cellLeads = D.leads.filter(function(l){ return byB[l.building_id]; });
+  var leadIds = {}; cellLeads.forEach(function(l){ leadIds[l.id]=l; });
+  return { bl: bl, byB: byB, cellLeads: cellLeads, ppl: cellPeople(leadIds) };
 }
 
 function drawSplit(){
@@ -219,11 +240,8 @@ function drawSplit(){
       return '<button class="schip'+(D.sub===s?' active':'')+'" onclick="D.sub=\''+esc(s).replace(/'/g,"\\'")+'\';drawSplit()">'+esc(s)+' <b>'+subs[s]+'</b></button>';
     }).join('')+'</div>';
 
-  var bl = D.b.filter(function(b){ return D.sub==='All' || ((b.subtype||'Other').trim()||'Other')===D.sub; });
-  var byB = {}; bl.forEach(function(b){ byB[b.id]=b; });
-  var cellLeads = D.leads.filter(function(l){ return byB[l.building_id]; });
-  var leadIds = {}; cellLeads.forEach(function(l){ leadIds[l.id]=l; });
-  var ppl = cellPeople(leadIds);
+  var ctx = cellCtx();
+  var bl = ctx.bl, byB = ctx.byB, cellLeads = ctx.cellLeads, ppl = ctx.ppl;
 
   el.innerHTML = '<div class="split">'+
     '<div class="card"><div class="hd"><h2>'+esc(scopeName)+'</h2><div class="n">'+bl.length+' buildings on the map</div>'+subChips+'</div>'+
@@ -235,9 +253,9 @@ function drawSplit(){
     '<span><span class="dot" style="background:'+COLS.lead+'"></span>Lead · click a dot and its row lights up</span>'+
     '<a style="margin-left:auto;font-size:12px" href="./">Open the Lead finder for scans and door checks</a>'+
     '</div></div>'+
-    '<div class="card"><div class="hd"><h2>Activation</h2><div class="n">'+cellLeads.length+' leads · '+ppl.length+' contacts · click a row and the map flies to it</div>'+
-    '<button class="abtn" style="margin-left:auto" onclick="pick(D.seg)">↻ Refresh</button></div>'+
-    '<div class="act">'+actTable(cellLeads, byB)+'</div></div>'+
+    '<div class="card"><div class="hd"><h2>Activation</h2><div class="n" id="acthead">'+cellLeads.length+' leads · '+ppl.length+' contacts · click a row and the map flies to it</div>'+
+    '<button class="abtn" style="margin-left:auto" onclick="pick(D.seg,true)">↻ Refresh</button></div>'+
+    '<div class="act" id="actbody">'+actTable(cellLeads, byB)+'</div></div>'+
     '</div>';
   drawMap(bl);
 }
@@ -355,7 +373,13 @@ async function reloadLeadData(){
   var r = await Promise.all([ SB.from('leads').select('*'), SB.from('people').select('*') ]);
   if(r[0].data) D.leads = r[0].data;
   if(r[1].data) D.people = r[1].data;
-  drawSplit();
+  /* refresh the table alone, so the map keeps its zoom while you work the list */
+  var body = document.getElementById('actbody');
+  if(!body){ drawSplit(); return; }
+  var ctx = cellCtx();
+  body.innerHTML = actTable(ctx.cellLeads, ctx.byB);
+  var hd = document.getElementById('acthead');
+  if(hd) hd.textContent = ctx.cellLeads.length+' leads · '+ctx.ppl.length+' contacts · click a row and the map flies to it';
 }
 
 boot();
