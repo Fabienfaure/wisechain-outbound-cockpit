@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Territories — ATLAS Lead Finder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Open+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{
+  --wc-blue:#58BEEF;--wc-blue-l80:#dcf2fc;--wc-blue-l60:#b9e5f9;--wc-blue-l40:#95d8f7;
+  --wc-blue-d25:#129ede;--wc-blue-d50:#0C6994;
+  --wc-dark:#2D323E;--wc-dark-grad:#3d4451;
+  --wc-yellow:#FBB24C;--wc-yellow-l80:#fef0db;--wc-yellow-d25:#f08e05;--wc-yellow-d50:#a05f04;
+  --wc-red:#D93235;--wc-red-l80:#f7d6d7;--wc-red-d50:#711517;--wc-turq:#10A8A9;--wc-turq-l80:#c4f9f9;
+  --wc-green:#00cc00;--wc-green-d25:#009900;--wc-green-l80:#c2ffc2;
+  --wc-text:#1a1a1a;--wc-text-2:#6c757d;--wc-text-3:#9ca3af;
+  --wc-border:#e1e4e8;--wc-border-soft:#f1f3f5;--wc-bg:#f8f9fa;--wc-surface:#ffffff;--wc-surface-blue:#f8fbff;
+  --radius-sm:4px;--radius-md:6px;--radius-lg:8px;
+  --shadow-subtle:0 2px 12px rgba(0,0,0,0.04);--shadow-medium:0 4px 16px rgba(0,0,0,0.08);
+  --font-display:'IBM Plex Sans',sans-serif;--font-mono:'IBM Plex Mono',ui-monospace,monospace;--font-body:'Open Sans',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font-body);color:var(--wc-text);background:var(--wc-bg);font-size:14px}
+button{font-family:inherit;cursor:pointer}
+a{color:var(--wc-blue-d50)}
+.topbar{height:52px;background:#fff;border-bottom:3px solid var(--wc-blue);display:flex;align-items:center;padding:0 20px;gap:14px}
+.topbar .wclogo{height:26px;display:block}
+.topbar .brand{margin-left:auto;font-family:var(--font-display);font-weight:700;font-size:13px;letter-spacing:.04em;color:var(--wc-dark)}
+.crumb{min-height:48px;background:#fff;border-bottom:1px solid #d5d9e0;display:flex;align-items:center;gap:10px;padding:0 32px;font-family:var(--font-display);font-size:15px;font-weight:600}
+.crumb span{color:var(--wc-text-3)}
+.crumb a{color:var(--wc-text-2);font-weight:400;text-decoration:none}
+.wrap{max-width:1240px;margin:0 auto;padding:24px 24px 56px;display:flex;flex-direction:column;gap:20px}
+.filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chip{background:#fff;border:1px solid #d5d9e0;border-radius:16px;min-height:32px;display:inline-flex;align-items:center;padding:0 13px;font-family:var(--font-display);font-size:13px;font-weight:600;box-shadow:var(--shadow-subtle)}
+.chip.active{background:var(--wc-dark);border-color:var(--wc-dark);color:#fff}
+.chip b{font-family:var(--font-mono);font-weight:600;color:var(--wc-text-2);margin-left:5px}
+.chip.active b{color:var(--wc-blue)}
+.card{background:#fff;border:1px solid var(--wc-border);border-radius:var(--radius-md);box-shadow:var(--shadow-subtle)}
+.card .hd{display:flex;align-items:baseline;gap:10px;padding:13px 18px;border-bottom:1px solid var(--wc-border-soft)}
+.card .hd h2{font-family:var(--font-display);font-size:15px;font-weight:600}
+.card .hd .n{color:var(--wc-text-2);font-size:12.5px}
+.card .bd{padding:14px 18px}
+table{width:100%;border-collapse:collapse}
+th{font-family:var(--font-display);font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--wc-text-2);text-align:left;padding:8px 10px;background:var(--wc-bg);border-bottom:1px solid var(--wc-border)}
+td{padding:7px 8px;border-bottom:1px solid var(--wc-border-soft);font-family:var(--font-mono);font-size:12.5px}
+td.t{font-family:var(--font-display);font-weight:600;font-size:13px;white-space:nowrap}
+tr:hover td{background:var(--wc-surface-blue)}
+.mx{border:0;border-radius:6px;padding:5px 9px;font-family:var(--font-mono);font-size:12px;font-weight:600;white-space:nowrap;min-width:72px;text-align:center}
+.mx.strong{background:var(--wc-green-l80);color:#0a5d0a}
+.mx.mixed{background:var(--wc-yellow-l80);color:var(--wc-yellow-d50)}
+.mx.weak{background:var(--wc-red-l80);color:var(--wc-red-d50)}
+.mx.zero{background:transparent;border:1px dashed #d5d9e0;color:var(--wc-text-3);font-weight:500}
+.mx.sel{outline:2px solid var(--wc-blue);outline-offset:1px}
+.legend{display:flex;gap:16px;align-items:center;font-family:var(--font-display);font-size:12.5px;padding:10px 18px;border-top:1px solid var(--wc-border-soft);flex-wrap:wrap}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.detail{background:var(--wc-surface-blue);border-top:1px solid var(--wc-border-soft);padding:14px 18px}
+.detail .who{font-family:var(--font-display);font-weight:600;font-size:14.5px}
+.detail .cmp{display:flex;gap:18px;margin:10px 0 12px;flex-wrap:wrap}
+.detail .cmp .s .l{font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--wc-text-2);font-family:var(--font-display);font-weight:600}
+.detail .cmp .s .v{font-family:var(--font-mono);font-weight:700;font-size:19px;color:var(--wc-blue-d50)}
+.detail .cmp .s.g .v{color:var(--wc-green-d25)}
+.detail .cmp .s.y .v{color:var(--wc-yellow-d25)}
+.btn{border-radius:var(--radius-sm);font-family:var(--font-display);font-size:12.5px;padding:7px 13px;border:1px solid var(--wc-border);background:#fff;color:var(--wc-text);text-decoration:none;display:inline-block}
+.btn.primary{background:var(--wc-dark);border-color:var(--wc-dark);color:#fff;font-weight:600}
+.gate{max-width:420px;margin:80px auto;background:#fff;border:1px solid var(--wc-border);border-radius:var(--radius-lg);box-shadow:var(--shadow-medium);padding:30px 34px;font-family:var(--font-display)}
+.gate h1{font-size:18px;margin-bottom:6px}
+.gate p{font-family:var(--font-body);font-size:13.5px;color:var(--wc-text-2)}
+.empty{padding:18px;color:var(--wc-text-2);font-size:13px}
+</style>
+</head>
+<body>
+<div class="topbar"><img class="wclogo" id="wclogo" alt="Wisechain" style="display:none"><div class="brand">ATLAS Lead Finder</div></div>
+<div class="crumb"><a href="./">Home</a> <span>›</span> <a href="./">Installed base</a> <span>›</span> Territories</div>
+<div id="main" class="wrap"><div class="empty">Loading the territory matrix…</div></div>
+
+<script>
+var SB = supabase.createClient('https://eecffqtgogdbwgcbfstw.supabase.co','sb_publishable_kk_5pzbhCNyu5hWutPMwwg_hEd4ALcT');
+var D = { country:null, sel:null, rows:[] };
+
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+function num(n){ return (n||0).toLocaleString('en-GB').replace(/,/g,' '); }
+
+fetch('./').then(function(r){return r.text();}).then(function(t){
+  var m = t.match(/src="(data:image\/png;base64,[^"]+)"/);
+  var img = document.getElementById('wclogo');
+  if(m && img){ img.src = m[1]; img.style.display='block'; }
+}).catch(function(){});
+
+async function boot(){
+  var s = await SB.auth.getSession();
+  if(!s.data.session){
+    document.getElementById('main').innerHTML =
+      '<div class="gate"><h1>Sign in first</h1><p>This page reads the live workspace. <a href="./">Open the Lead finder</a>, sign in, and come back here.</p></div>';
+    return;
+  }
+  var r = await SB.from('v_matrix').select('*').range(0, 4999);
+  if(r.error){ document.getElementById('main').innerHTML = '<div class="gate"><h1>The data read failed</h1><p>'+esc(r.error.message)+'</p></div>'; return; }
+  D.rows = (r.data||[]).filter(function(x){ return x.country; });
+  var byC = {};
+  D.rows.forEach(function(x){ byC[x.country]=(byC[x.country]||0)+x.ib_contract+x.ib_off+x.candidates+x.leads; });
+  var cs = Object.keys(byC).sort(function(a,b){return byC[b]-byC[a];});
+  D.country = cs[0] || null;
+  render();
+}
+
+function tot(list){
+  var t = {ib_contract:0, ib_off:0, candidates:0, leads:0, handed:0};
+  list.forEach(function(x){ Object.keys(t).forEach(function(k){ t[k]+=x[k]; }); });
+  return t;
+}
+function cellCls(t){
+  var all = t.ib_contract + t.ib_off + t.candidates;
+  if(!all && !t.leads) return 'zero';
+  var score = all ? t.ib_contract/all : 0;
+  return score>=0.5 ? 'strong' : score>=0.2 ? 'mixed' : 'weak';
+}
+
+function render(){
+  var rows = D.rows.filter(function(x){ return x.country===D.country; });
+
+  var byC = {};
+  D.rows.forEach(function(x){ byC[x.country]=(byC[x.country]||0)+x.ib_contract+x.ib_off+x.candidates+x.leads; });
+  var filt = '<div class="filters">'+Object.keys(byC).sort(function(a,b){return byC[b]-byC[a];}).map(function(c){
+    return '<button class="chip'+(D.country===c?' active':'')+'" onclick="D.country=\''+esc(c)+'\';D.sel=null;render()">'+esc(c)+' <b>'+num(byC[c])+'</b></button>';
+  }).join('')+'</div>';
+
+  if(!rows.length){
+    document.getElementById('main').innerHTML = filt+'<div class="card"><div class="empty">This country holds zero buildings so far. Run a scan or upload addresses from the Lead finder.</div></div>';
+    return;
+  }
+
+  var vTot = {};
+  rows.forEach(function(x){ vTot[x.vertical]=(vTot[x.vertical]||0)+x.ib_contract+x.ib_off+x.candidates+x.leads; });
+  var cols = Object.keys(vTot).sort(function(a,b){return vTot[b]-vTot[a];}).slice(0,8);
+
+  var provs = {};
+  rows.forEach(function(x){
+    provs[x.province] = provs[x.province] || {cells:{}, total:0};
+    var p = provs[x.province];
+    p.cells[x.vertical] = p.cells[x.vertical] || [];
+    p.cells[x.vertical].push(x);
+    p.total += x.ib_contract+x.ib_off+x.candidates+x.leads;
+  });
+  var pKeys = Object.keys(provs).sort(function(a,b){return provs[b].total-provs[a].total;});
+
+  var head = '<tr><th>Province</th>'+cols.map(function(v){return '<th>'+esc(v)+'</th>';}).join('')+'<th>Total IB</th><th>Total open</th></tr>';
+  var body = pKeys.map(function(pk){
+    var p = provs[pk];
+    var all = [];
+    cols.forEach(function(v){ all = all.concat(p.cells[v]||[]); });
+    Object.keys(p.cells).forEach(function(v){ if(cols.indexOf(v)<0) all = all.concat(p.cells[v]); });
+    var pt = tot(all);
+    return '<tr><td class="t">'+esc(pk)+'</td>'+cols.map(function(v){
+      var list = p.cells[v]||[];
+      if(!list.length) return '<td><span class="mx zero">—</span></td>';
+      var t = tot(list);
+      var id = pk+'|'+v;
+      var sel = D.sel===id ? ' sel' : '';
+      return '<td><button class="mx '+cellCls(t)+sel+'" onclick="D.sel=D.sel===\''+esc(id)+'\'?null:\''+esc(id)+'\';render()" title="in contract '+t.ib_contract+' · off contract '+t.ib_off+' · open '+t.candidates+' · leads '+t.leads+'">'+t.ib_contract+(t.ib_off?'+'+t.ib_off:'')+' · '+t.candidates+'</button></td>';
+    }).join('')+'<td>'+(pt.ib_contract+pt.ib_off)+'</td><td>'+pt.candidates+'</td></tr>';
+  }).join('');
+
+  var detail = '';
+  if(D.sel){
+    var parts = D.sel.split('|');
+    var list = (provs[parts[0]] && provs[parts[0]].cells[parts[1]]) || [];
+    var t = tot(list);
+    var subs = list.slice().sort(function(a,b){return (b.ib_contract+b.ib_off+b.candidates)-(a.ib_contract+a.ib_off+a.candidates);});
+    detail = '<div class="detail"><div class="who">'+esc(parts[0])+' · '+esc(parts[1])+'</div>'+
+      '<div class="cmp">'+
+      '<div class="s g"><div class="l">Active IB</div><div class="v">'+t.ib_contract+'</div></div>'+
+      '<div class="s y"><div class="l">Off contract</div><div class="v">'+t.ib_off+'</div></div>'+
+      '<div class="s"><div class="l">Open candidates</div><div class="v">'+t.candidates+'</div></div>'+
+      '<div class="s"><div class="l">Leads</div><div class="v">'+t.leads+'</div></div>'+
+      '<div class="s g"><div class="l">Handed over</div><div class="v">'+t.handed+'</div></div>'+
+      '</div>'+
+      '<table><thead><tr><th>Subsegment</th><th>In contract</th><th>Off contract</th><th>Open candidates</th><th>Leads</th></tr></thead><tbody>'+
+      subs.map(function(x){ return '<tr><td class="t">'+esc(x.subtype)+'</td><td>'+x.ib_contract+'</td><td>'+x.ib_off+'</td><td>'+x.candidates+'</td><td>'+x.leads+'</td></tr>'; }).join('')+
+      '</tbody></table>'+
+      '<div style="margin-top:12px"><a class="btn primary" href="./">Find new leads on the map</a></div></div>';
+  }
+
+  var matrix = '<div class="card"><div class="hd"><h2>Territory matrix · '+esc(D.country)+'</h2><div class="n">a cell shows active IB'+' (plus off contract) · open candidates — click it for the subsegment breakdown</div></div>'+
+    '<div class="bd" style="overflow-x:auto"><table><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div>'+detail+
+    '<div class="legend"><span><span class="dot" style="background:var(--wc-green-d25)"></span>Strong presence · in contract majority</span><span><span class="dot" style="background:var(--wc-yellow-d25)"></span>Mixed</span><span><span class="dot" style="background:var(--wc-red)"></span>Open ground · candidates lead</span><span class="note" style="font-family:var(--font-body);color:var(--wc-text-2);font-size:12px">Provinces come from postcodes · fix a border town in postcode_regions and it holds for good</span></div></div>';
+
+  document.getElementById('main').innerHTML = filt + matrix;
+}
+
+boot();
+</script>
+</body>
+</html>

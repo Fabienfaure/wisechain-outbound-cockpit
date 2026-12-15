@@ -158,5 +158,13 @@
     if(t && t.textContent==='Activity') b.onclick = function(){ location.href='activity.html'; };
   });
 
+  /* Territories joins the Installed base group, after Street leads */
+  var subs = document.querySelectorAll('.rail .rr.sub');
+  var lastSub = subs[subs.length-1];
+  if(lastSub && !document.getElementById('rr-terr')){
+    lastSub.insertAdjacentHTML('afterend',
+      '<button class="rr sub" id="rr-terr" onclick="location.href=\'territories.html\'"><span class="rt">Territories</span></button>');
+  }
+
   legendDraw();
 })();
