@@ -1,7 +1,7 @@
 /* Installed base overlay · ASSA ABLOY 1k upload · 15 Dec 2026
-   Loads after app.js/app2.js/app3.js. Adds cities, installed-base pins, map modes
-   (Prospection, Installed base, Presence), ghost presence pins, the presence tint,
-   the AA progress colors and the saved map position. */
+   Loads after app.js/app2.js/app3.js. Installed base is a full workspace: its own
+   segment chips, panel list and info-first card. Prospection shows the base as
+   ghosted circles beside the teardrop scan pins. */
 (function(){
   /* new cities so the AT, PT and US rows of the upload have a home on the map */
   CITIES['Vienna']={country:'Austria',areas:{
@@ -18,11 +18,14 @@
     'Longwood':[42.3300,-71.1150,42.3500,-71.0900]}};
 
   document.head.insertAdjacentHTML('beforeend','<style>'+
-    /* installed-base pins keep their category symbol; only the fill changes */
+    /* installed-base pins are circles; scan pins keep the teardrop: two shapes side by side */
     '.pin.ibc{background:var(--wc-green-d25)!important;border-color:#fff!important}'+
     '.pin.ibo{background:var(--wc-yellow-d25)!important;border-color:#fff!important}'+
-    /* ghosted presence in Prospection: visible, quiet, behind the fresh dots */
-    '.pin.ghost{opacity:.42;border-style:dashed!important;z-index:4}'+
+    '.pin.ibshape{border-radius:50%!important;transform:translate(-50%,-50%) rotate(-45deg)!important}'+
+    '.pin.ibshape.sel{transform:translate(-50%,-50%) rotate(-45deg)!important}'+
+    /* ghosted base in Prospection: present, quiet, dashed */
+    '.pin.ghost{opacity:.45;border-style:dashed!important;z-index:4}'+
+    '.pinc.ghostc{opacity:.55;border-style:dashed}'+
     /* AA progress ramp: candidate, confirmed, with contact walk the ASSA blues light to deep */
     '.pin.D{background:#09C3F1!important}'+
     '.pin.lead{background:#38819C!important}'+
@@ -30,29 +33,31 @@
     '.q-D .dot,.dot.D{background:#09C3F1!important}'+
     '.q-lead .dot,.dot.lead{background:#38819C!important}'+
     '.q-B .dot,.dot.B{background:#0B1D47!important}'+
-    /* the legend wraps instead of spilling over the map */
     '.legend{flex-wrap:wrap;row-gap:5px;border-radius:14px;max-width:calc(100% - 460px)}'+
-    /* the category chip on the card stays a chip: capped width, wrapped text, the name keeps its room */
     '#card .pillo{max-width:190px;white-space:normal;text-align:right;line-height:1.35}'+
     '.mmode{border:1px solid #d5d9e0;background:#fff;color:var(--wc-text);border-radius:999px;'+
     'padding:4px 12px;font-family:var(--font-display);font-size:12px;font-weight:600;cursor:pointer}'+
     '.mmode.on{background:var(--wc-dark);border-color:var(--wc-dark);color:#fff}'+
     '</style>');
 
-  /* three map modes. The session starts from the installed base: see presence first,
-     evaluate it, then move to Prospection to find new doors. */
+  /* the session starts from the installed base; Prospection and Presence sit one click away */
   S.mapMode = 'ib';
   S.showIB = true;
+  S.ibSeg = null;
+  S.ibSub = null;
 
-  window.ibList = function(){
-    if(!S.showIB) return [];
+  /* one filter feeds the pins, the chips and the panel list, so the three always match */
+  window.ibFiltered = function(){
     var q = S.q ? S.q.toLowerCase() : '';
     var everywhere = S.mapMode === 'ib';
     return S.buildings.filter(function(b){
       return b.ib_status && (everywhere || inCountry(b)) && b.lat != null &&
+        (!S.ibSeg || (b.segment||'Unassigned')===S.ibSeg) &&
+        (!S.ibSub || (b.subsegment||'Unassigned')===S.ibSub) &&
         (!q || ((b.name||'')+' '+(b.address||'')+' '+(b.ib_customer||'')).toLowerCase().indexOf(q)>=0);
     });
   };
+  window.ibList = function(){ return S.showIB ? ibFiltered() : []; };
 
   /* the full installed base: the main load returns the first 1000 buildings,
      so the overlay fetches every ib row itself, in pages, and merges */
@@ -73,73 +78,193 @@
   loadAll = async function(){ await _loadAll(); await mergeIB(); };
   if(S.buildings && S.buildings.length) mergeIB();
 
-  /* the scan funnel keeps its own rows; the overlay rides on top of the map alone */
+  /* the scan funnel keeps its own rows */
   var _scoped = scoped;
   scoped = function(){ return _scoped().filter(function(b){ return !b.ib_status; }); };
 
-  /* overlay pins take the installed-base colors and keep their category symbol */
+  /* installed-base pins: circle shape, status color, category symbol kept; ghosts in Prospection */
   var _pinEl = pinEl;
   pinEl = function(b){
     var el = _pinEl(b);
     if(b.ib_status){
       el.classList.remove('D','lead','B','x','chain');
       el.classList.add(b.ib_status==='contract' ? 'ibc' : 'ibo');
+      el.classList.add('ibshape');
+      if(S.mapMode==='prospect') el.classList.add('ghost');
       el.title = (b.ib_customer||b.name)+' · '+(b.ib_status==='contract' ? 'in contract' : 'off contract');
     }
     return el;
   };
 
-  /* a cluster of installed-base pins reads green: full green when every door is in contract,
-     deep green when off-contract doors ride inside */
+  /* clusters of installed-base pins read green: bright when all in contract, deep when mixed */
   var _clusterEl = clusterEl;
   clusterEl = function(ents){
     var el = _clusterEl(ents);
     var ib = ents.filter(function(b){ return b.ib_status; });
     if(ib.length === ents.length && ents.length){
       el.style.background = ib.every(function(b){ return b.ib_status==='contract'; }) ? '#009900' : '#006600';
+      if(S.mapMode==='prospect') el.classList.add('ghostc');
     }
     return el;
   };
 
-  /* Prospection: the installed base stays visible as ghosts, drawn in their own pass
-     so the cluster counts stay pure scan-funnel numbers */
-  function clearGhosts(){ (window._ghostOvs||[]).forEach(function(o){ o.setMap(null); }); window._ghostOvs = []; }
-  function addGhosts(){
-    clearGhosts();
-    if(S.mapMode!=='prospect' || !window._gmap || !window.google || !google.maps.OverlayView) return;
-    S.buildings.filter(function(b){ return b.ib_status && inCountry(b) && b.lat!=null; }).forEach(function(b){
-      var ov = new google.maps.OverlayView();
-      ov.onAdd = function(){
-        this.el = pinEl(b);
-        this.el.classList.add('ghost');
-        this.el.style.position = 'absolute';
-        this.getPanes().overlayMouseTarget.appendChild(this.el);
-      };
-      ov.draw = function(){
-        var pr = this.getProjection(); if(!pr || !this.el) return;
-        var p = pr.fromLatLngToDivPixel(new google.maps.LatLng(b.lat, b.lng));
-        if(p){ this.el.style.left = p.x+'px'; this.el.style.top = p.y+'px'; }
-      };
-      ov.onRemove = function(){ if(this.el){ this.el.remove(); this.el = null; } };
-      ov.setMap(window._gmap);
-      window._ghostOvs.push(ov);
-    });
-  }
-
-  /* the pin pass follows the mode */
+  /* the pin pass: every mode shows the base beside the funnel; Prospection ghosts it */
   var _renderPins = renderPins;
   renderPins = function(){
     var _tf = tabFiltered;
     if(S.mapMode==='ib') tabFiltered = function(){ return ibList(); };
-    else if(S.mapMode==='both') tabFiltered = function(list){ return _tf(list).concat(ibList()); };
+    else tabFiltered = function(list){ return _tf(list).concat(ibList()); };
     try { _renderPins(); } finally { tabFiltered = _tf; }
-    addGhosts();
   };
 
-  window.setMapMode = function(m){
+  window.setMapMode = function(m, keepScan){
     S.mapMode = m;
-    S.showIB = (m !== 'prospect');
+    S.showIB = true;
+    if(m==='prospect' && !keepScan){
+      /* leaving the base resets the funnel: Prospection opens on the full category offer */
+      S.ibSeg = null; S.ibSub = null;
+      S.vert = 'all'; S.showVerts = true; S.tab = 'all'; S.subtype=''; S.brand='';
+    }
+    S.sel = null; closeCard();
     render();
+  };
+
+  /* Installed base mode: the category chips are the segment taxonomy of the base */
+  var _renderVerts = renderVerts;
+  renderVerts = function(){
+    if(S.mapMode!=='ib'){ _renderVerts(); return; }
+    var el = document.getElementById('vchips');
+    if(!el) return;
+    var base = S.buildings.filter(function(b){ return b.ib_status; });
+    var byS = {};
+    base.forEach(function(b){ var s=b.segment||'Unassigned'; byS[s]=(byS[s]||0)+1; });
+    var keys = Object.keys(byS).sort(function(a,b){ return byS[b]-byS[a]; });
+    el.innerHTML = '<button class="chip '+(S.ibSeg?'':'active')+'" onclick="S.ibSeg=null;S.ibSub=null;render()">All segments <b>'+base.length+'</b></button>'+
+      keys.map(function(s){
+        return '<button class="chip '+(S.ibSeg===s?'active':'')+'" onclick="S.ibSeg=\''+s.replace(/'/g,"\\'")+'\';S.ibSub=null;render()">'+esc(s)+' <b>'+byS[s]+'</b></button>';
+      }).join('');
+  };
+
+  /* Installed base mode: the top tabs rest */
+  var _renderTabs = renderTabs;
+  renderTabs = function(){
+    if(S.mapMode!=='ib'){ _renderTabs(); return; }
+    var el = document.getElementById('tabs');
+    if(el) el.innerHTML = '<span style="font-family:var(--font-display);font-size:13px;color:var(--wc-text-2);padding:0 8px">Installed base view · every country</span>';
+  };
+
+  /* Installed base mode: the white panel lists the base itself */
+  var _renderPanel = renderPanel;
+  renderPanel = function(){
+    var bb1 = document.getElementById('bulkbtn'), bb2 = document.getElementById('bulkbtn2');
+    var miss = document.getElementById('ib-missing');
+    if(S.mapMode!=='ib'){
+      if(bb1) bb1.style.display=''; if(bb2) bb2.style.display='';
+      if(miss) miss.style.display='none';
+      _renderPanel(); return;
+    }
+    var list = ibFiltered();
+    var inC = list.filter(function(b){ return b.ib_status==='contract'; }).length;
+    document.getElementById('p-title').textContent = (S.ibSeg||'All segments')+' · '+list.length;
+    document.getElementById('p-stats').innerHTML = [
+      ['In contract', inC], ['Off contract', list.length-inC],
+      ['Countries', Object.keys(list.reduce(function(m,b){ m[b.country||'?']=1; return m; },{})).length]
+    ].map(function(x){ return '<div class="s"><div class="l">'+x[0]+'</div><div class="v">'+x[1]+'</div></div>'; }).join('');
+    /* subsegment pills follow the picked segment */
+    var scope = S.buildings.filter(function(b){ return b.ib_status && (!S.ibSeg || (b.segment||'Unassigned')===S.ibSeg); });
+    var bySub = {};
+    scope.forEach(function(b){ var s=b.subsegment||'Unassigned'; bySub[s]=(bySub[s]||0)+1; });
+    document.getElementById('p-subs').innerHTML =
+      '<button class="spill '+(S.ibSub?'':'active')+'" onclick="S.ibSub=null;render()">All<b>'+scope.length+'</b></button>'+
+      Object.keys(bySub).sort(function(a,b){ return bySub[b]-bySub[a]; }).slice(0,6).map(function(s){
+        return '<button class="spill '+(S.ibSub===s?'active':'')+'" onclick="S.ibSub=\''+s.replace(/'/g,"\\'")+'\';render()">'+esc(s)+'<b>'+bySub[s]+'</b></button>';
+      }).join('');
+    var ordered = list.slice().sort(function(a,b){ return (a.name||'').localeCompare(b.name||''); }).slice(0,300);
+    document.getElementById('rows').innerHTML = ordered.map(function(b){
+      var on = b.ib_status==='contract';
+      return '<div class="row'+(S.sel===b.id?' sel':'')+'" onclick="focusIB(\''+b.id+'\')">'+
+        '<div class="r1"><span class="nm">'+esc(b.name||'')+'</span><span class="dt">'+esc(b.country||'')+'</span></div>'+
+        '<div class="meta">'+esc(b.ib_customer||'')+(b.subsegment?' · '+esc(b.subsegment):'')+'</div>'+
+        '<div class="tags"><span class="tagp '+(on?'ok':'warn')+'">'+(on?'In contract':'Off contract · retarget')+'</span>'+
+        (b.aqs!=null?'<span class="tagp mut">AQS '+b.aqs+'</span>':'')+'</div></div>';
+    }).join('') + (list.length>300 ? '<div style="padding:12px 16px;font-size:12px;color:var(--wc-text-2)">Showing 300 of '+list.length+' · narrow with a segment, a country or the search box.</div>' : '');
+    if(bb1) bb1.style.display='none';
+    if(bb2) bb2.style.display='none';
+    if(!miss && bb1 && bb1.parentNode){
+      bb1.insertAdjacentHTML('beforebegin','<button class="btn primary" id="ib-missing" onclick="ibToProspect()">Find the missing · Prospection</button>');
+      miss = document.getElementById('ib-missing');
+    }
+    if(miss) miss.style.display='';
+    var note = document.getElementById('p-note');
+    if(note) note.textContent = S.ibSeg ? 'Prospection scans for every '+S.ibSeg+' door beside this base.' : 'Pick a segment, then hunt what the base misses.';
+  };
+
+  /* list row -> map: open the info card and fly to the site */
+  window.focusIB = function(id){
+    var b = S.buildings.find(function(x){ return x.id===id; });
+    if(!b) return;
+    openCard(id);
+    if(window._gmap && b.lat!=null){
+      window._gmap.panTo({lat:b.lat, lng:b.lng});
+      if(window._gmap.getZoom() < 13) window._gmap.setZoom(14);
+    }
+  };
+
+  /* the base-to-funnel bridge: keep the segment, switch the mode, aim the scan */
+  var SUB2VERT = {'Pharmacy':'pharmacies','Hospital':'hospitals','Clinic & Medical Practice':'clinics','Elder Care & Nursing':'elder_care','School':'schools','Higher Education':'universities','Hotel & Resort':'hotels','Grocery & Supermarket':'supermarkets','Specialty & High Street Store':'shopping_centres','Shopping Centre & Mall':'shopping_centres','Sports & Fitness':'gyms','Bank & Branch':'banks','Government & Civic':'government','Emergency & Safety':'police_fire','Rail & Transit':'transport','Dealership & Showroom':'car_dealers','Warehouse & Distribution':'logistics','Corporate Office Building':'offices'};
+  var SEG2VERT = {'Healthcare':'clinics','Education':'schools','Hospitality & Leisure':'hotels','Retail':'shopping_centres','Financial Services':'banks','Public Sector':'government','Transport':'transport','Automotive':'car_dealers','Industrial & Logistics':'logistics','Office & Professional':'offices'};
+  window.ibToProspect = function(){
+    var v = (S.ibSub && SUB2VERT[S.ibSub]) || (S.ibSeg && SEG2VERT[S.ibSeg]) || 'all';
+    if(v!=='all' && !(S.verts||[]).some(function(x){ return x.slug===v; })) v = 'all';
+    setMapMode('prospect', true);
+    S.vert = v; S.showVerts = (v==='all'); S.tab = 'all'; S.subtype=''; S.brand='';
+    render();
+  };
+
+  /* the installed-base card leads with what is known; research sits one click away */
+  function renderIBCard(b){
+    var c = document.getElementById('card');
+    if(!c) return;
+    var l = (typeof leadOf==='function') ? leadOf(b) : null;
+    var ppl = (typeof peopleOf==='function') ? (peopleOf(b)||[]) : [];
+    var on = b.ib_status==='contract';
+    var gurl = 'https://www.google.com/maps/search/?api=1&query='+b.lat+','+b.lng;
+    var contacts = ppl.length ? ppl.map(function(p){
+      return '<div class="prow"><div><div class="pn">'+esc(p.full_name||'')+'</div><div class="pt">'+esc(p.title||'')+'</div>'+
+        (p.email?'<div class="pe">'+esc(p.email)+' <span class="estat '+esc(p.email_status||'unchecked')+'">'+esc(p.email_status||'unchecked')+'</span></div>':'')+
+        (p.phone?'<div class="pe">'+esc(p.phone)+'</div>':'')+'</div></div>';
+    }).join('') : '<div class="empty">Contact research stays one click away under Research actions.</div>';
+    c.innerHTML =
+      '<button class="close" onclick="closeCard()">×</button>'+
+      '<div class="klbl">'+(on?'Installed base · in contract':'Installed base · off contract · retarget')+'</div>'+
+      '<h2>'+esc(b.name||'')+'</h2>'+
+      '<div class="addr">'+esc(b.address||'')+' <a class="maplink" href="'+gurl+'" target="_blank" rel="noopener">Maps &#8599;</a></div>'+
+      '<div class="chips"><span class="pillo">'+esc(b.segment||'Unassigned')+(b.subsegment?' · '+esc(b.subsegment):'')+'</span>'+
+      (on?'<span class="pillf wc">In contract</span>':'<span class="pillf" style="background:var(--wc-yellow-d25);color:#fff">Off contract</span>')+'</div>'+
+      '<div class="sec"><div class="sl">What the record holds</div>'+
+      '<div class="kv"><div class="l">Customer</div><div class="v">'+esc(b.ib_customer||'On file at head office')+'</div></div>'+
+      (b.aqs!=null?'<div class="kv"><div class="l">Address quality</div><div class="v">AQS '+b.aqs+(b.aqs_label?' · '+esc(b.aqs_label):'')+'</div></div>':'')+
+      (l&&l.occupant_name?'<div class="kv"><div class="l">Occupant</div><div class="v">'+esc(l.occupant_name)+'</div></div>':'')+
+      (l&&l.company_phone?'<div class="kv"><div class="l">Phone</div><div class="v">'+esc(l.company_phone)+'</div></div>':'')+
+      '</div>'+
+      '<div class="sec"><div class="sl">Known contacts</div>'+contacts+'</div>'+
+      '<div class="actions">'+
+      '<button class="clbtn" onclick="openSV(\''+b.id+'\',\'out\')">Street view</button>'+
+      '<button class="clbtn" onclick="ibResearch(\''+b.id+'\')">Research actions</button>'+
+      '</div>';
+    c.classList.add('open');
+    S.sel = b.id;
+  }
+  window.ibResearch = function(id){ window._ibRaw = true; openCard(id); window._ibRaw = false; };
+  var _openCard = openCard;
+  openCard = function(id, silent){
+    var b = S.buildings.find(function(x){ return x.id===id; });
+    if(b && b.ib_status && !window._ibRaw){ renderIBCard(b); return; }
+    _openCard(id, silent);
+    if(b && b.ib_status){
+      var k = document.querySelector('#card .klbl');
+      if(k) k.textContent = b.ib_status==='contract' ? 'Installed base · in contract' : 'Installed base · off contract · retarget';
+    }
   };
 
   /* the legend switches the mode and shows the colors of the active view */
@@ -153,7 +278,7 @@
     if(m==='prospect') dots =
       dot('#09C3F1','Candidate')+dot('#38819C','Confirmed')+
       dot('#0B1D47','With contact')+dot('#9ca3af','Excluded')+
-      '<span class="li"><span class="dot" style="background:var(--wc-green-d25);opacity:.45"></span>Installed base · ghosted</span>';
+      '<span class="li"><span class="dot" style="background:var(--wc-green-d25);opacity:.45"></span>Base · ghost circles</span>';
     if(m==='ib') dots =
       dot('var(--wc-green-d25)','In contract')+dot('var(--wc-yellow-d25)','Off contract')+dot('#006600','Cluster · mixed, green holds');
     if(m==='both') dots =
@@ -195,17 +320,6 @@
   var _render = render;
   render = function(){ _render(); legendDraw(); presenceRects(); };
 
-  /* the card header names the overlay state */
-  var _openCard = openCard;
-  openCard = function(id,silent){
-    _openCard(id,silent);
-    var b = S.buildings.find(function(x){return x.id===id;});
-    if(b && b.ib_status){
-      var k = document.querySelector('#card .klbl');
-      if(k) k.textContent = b.ib_status==='contract' ? 'Installed base · in contract' : 'Installed base · off contract · retarget';
-    }
-  };
-
   /* the map remembers where you were: position and zoom survive a refresh */
   var savedView = null;
   try { savedView = JSON.parse(localStorage.getItem('doors.view')||'null'); } catch(e){}
@@ -223,7 +337,7 @@
     } else viewApplied = true;
   }, 300);
 
-  /* the Installed base crumb behaves as the pill: installed-base view, framed on the country you work in */
+  /* the Installed base crumb behaves as the pill: base view, framed on the country you work in */
   window.crumbIB = function(){
     S.mapMode = 'ib'; S.showIB = true;
     render();
