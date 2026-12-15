@@ -1,639 +1,405 @@
-/* ATLAS DOORS — Lead finder. Cockpit DNA, ATLAS grammar. */
-const SB_URL = 'https://eecffqtgogdbwgcbfstw.supabase.co';
-const SB_KEY = 'sb_publishable_kk_5pzbhCNyu5hWutPMwwg_hEd4ALcT';
-let GMAPS_KEY = localStorage.getItem('doors_gmaps_key') || ''; // tenant row overrides once the Google key is in
-const sb = supabase.createClient(SB_URL, SB_KEY);
+/* DOORS · ATLAS lead finder · record UK
+   app.js — config, state, data, map, panel. Pages live in app2.js (loaded at the end). */
 
-// Cities and their drawn-map bounding boxes [latS,lngW,latN,lngE]; the city chip cycles them
-const CITIES = {
-  'Bristol': {country:'United Kingdom', areas:{
-    'City centre': [51.4425, -2.6150, 51.4680, -2.5680],
-    'Clifton':     [51.4530, -2.6330, 51.4720, -2.6020],
-    'Bedminster':  [51.4310, -2.6180, 51.4460, -2.5760]}},
-  'The Hague': {country:'Netherlands', areas:{
-    'City centre':  [52.0660, 4.2900, 52.0885, 4.3330],
-    'Scheveningen': [52.0950, 4.2550, 52.1180, 4.3010],
-    'Binckhorst':   [52.0590, 4.3250, 52.0760, 4.3560]}},
-  'Malmö': {country:'Sweden', areas:{
-    'City centre':    [55.5930, 12.9800, 55.6130, 13.0280],
-    'Västra Hamnen': [55.6090, 12.9680, 55.6230, 12.9990],
-    'Triangeln':      [55.5850, 12.9900, 55.6010, 13.0130]}},
-  'Brussels': {country:'Belgium', areas:{
-    'City centre': [50.8380, 4.3350, 50.8580, 4.3700],
-    'EU Quarter':  [50.8330, 4.3650, 50.8480, 4.3950],
-    'Ixelles':     [50.8150, 4.3450, 50.8350, 4.3800]}},
-  'Antwerp': {country:'Belgium', areas:{
-    'City centre': [51.2090, 4.3900, 51.2280, 4.4250],
-    'Zuid':        [51.1950, 4.3850, 51.2120, 4.4050],
-    'Berchem':     [51.1880, 4.4150, 51.2050, 4.4450]}}
+/* ---------- supabase ---------- */
+const SB_URL='https://eecffqtgogdbwgcbfstw.supabase.co';
+const SB_KEY='sb_publishable_kk_5pzbhCNyu5hWutPMwwg_hEd4ALcT';
+const sb=window.supabase.createClient(SB_URL,SB_KEY);
+let GMAPS_KEY=null; /* served per-tenant after sign-in */
+
+/* ---------- constants ---------- */
+const CR={scan:5,resolve_owner:2,find_contacts:3,verify_email:1,door_check:1,import:1,enrich:3};
+const CITIES={
+  Bristol:{country:'United Kingdom',lat:51.4545,lng:-2.5879,areas:{'City centre':{lat:51.4545,lng:-2.5879,r:900},'Clifton':{lat:51.4625,lng:-2.6160,r:800},'Harbourside':{lat:51.4480,lng:-2.5980,r:700}}},
+  Manchester:{country:'United Kingdom',lat:53.4808,lng:-2.2426,areas:{'City centre':{lat:53.4808,lng:-2.2426,r:900},'Northern Quarter':{lat:53.4845,lng:-2.2350,r:600},'Deansgate':{lat:53.4770,lng:-2.2510,r:700}}},
+  Birmingham:{country:'United Kingdom',lat:52.4862,lng:-1.8904,areas:{'City centre':{lat:52.4862,lng:-1.8904,r:900},'Jewellery Quarter':{lat:52.4885,lng:-1.9100,r:700},'Digbeth':{lat:52.4740,lng:-1.8830,r:700}}}
 };
 let CITY='Bristol';
-function AREASOF(){ return CITIES[CITY].areas; }
+const VERTS=[
+  {k:'hotel',label:'Hotels',icon:'bed'},
+  {k:'office',label:'Offices',icon:'briefcase'},
+  {k:'retail',label:'Retail',icon:'bag'},
+  {k:'healthcare',label:'Healthcare',icon:'cross'},
+  {k:'education',label:'Education',icon:'cap'},
+  {k:'imported',label:'Imported',icon:'pin'}
+];
+const DOORLBL={'Automatic door visible':'Automatic door · service lead','Manual door - wood frame':'Manual · wood frame · modernisation','Manual door - aluminium frame':'Manual · aluminium · modernisation','Manual door visible':'Manual door · closed','No door visible from the street':'Other door · confirm by call'};
+const MODERNISE=t=>t==='Manual door - wood frame'||t==='Manual door - aluminium frame';
 
-const S = {
-  tenant: null, verts: [], buildings: [], leads: {}, people: {}, wallet: {balance:0, spent:0, cost_gbp:0},
-  vert: 'pharmacies', area: 'City centre', tab: 'all', q: '', sort: 'status', subtype: '', mode: 'scan', brand: '',
-  sel: null, openChains: {}, lastScan: null
-};
-/* credit ladder follows value: the door check rides cheap Google imagery, a revealed contact carries the most */
-const CR = { scan:5, resolve_owner:2, find_contacts:3, check_email:1, door_check:1, import:1 };
-const VGLYPH = { hospitals:'H', clinics:'GP', pharmacies:'✚', elder_care:'EC', schools:'SC', universities:'UN', hotels:'HT', supermarkets:'SM', shopping_centres:'MC', gyms:'GY', banks:'BK', government:'GV', police_fire:'PF', transport:'TR', car_dealers:'CD', logistics:'LG', offices:'OF', imported:'IM' };
-const glyph = slug => VGLYPH[slug] || (vlabel(slug)[0]||'?').toUpperCase();
-const KLABEL = { resolve_owner:'Owner lookup', find_contacts:'Contact search', check_email:'Email check', door_check:'Door check' };
-const DOORLBL = { 'Automatic door visible':'Automatic door', 'Manual door - wood frame':'Manual door · wood frame', 'Manual door - aluminium frame':'Manual door · aluminium frame', 'Manual door visible':'Traditional manual door', 'No door visible from the street':'No door visible' };
-const MODERNISE = t => t==='Manual door - wood frame'||t==='Manual door - aluminium frame';
-const ICON = {
- hospitals:'<path d="M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z"/>',
- pharmacies:'<circle cx="12" cy="12" r="8.6" fill="none" stroke="#fff" stroke-width="2.2"/><path d="M11 7.5h2V11h3.5v2H13v3.5h-2V13H7.5v-2H11z"/>',
- clinics:'<path d="M3.5 12h4l2-5 3 9.5 2.2-4.5h5.8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>',
- elder_care:'<path d="M12 20.2S4.8 15.4 4.8 10.8A4.1 4.1 0 0112 8.1a4.1 4.1 0 017.2 2.7c0 4.6-7.2 9.4-7.2 9.4z"/>',
- schools:'<path d="M12 4.5L2.5 8.5 12 12.5l7.5-3.1v4.1h1.8V8.5z"/><path d="M6.2 11.9v3.4c0 1.3 2.6 2.4 5.8 2.4s5.8-1.1 5.8-2.4v-3.4L12 14.3z"/>',
- universities:'<path d="M4.5 5.5c2.4-1 5-1 7.5.4v13c-2.5-1.4-5.1-1.4-7.5-.4z"/><path d="M19.5 5.5c-2.4-1-5-1-7.5.4v13c2.5-1.4 5.1-1.4 7.5-.4z"/>',
- hotels:'<path d="M4 6.5h2v8h6V9h5a3 3 0 013 3v5.5h-2v-2H6v2H4z"/><circle cx="8.6" cy="11" r="1.8"/>',
- supermarkets:'<circle cx="9.5" cy="19" r="1.6"/><circle cx="16.5" cy="19" r="1.6"/><path d="M3.5 4h2.6l2.3 9h9.6l2.5-6.5H7.2" fill="none" stroke="#fff" stroke-width="2.1" stroke-linejoin="round"/>',
- shopping_centres:'<path d="M6.2 8.5h11.6L16.6 20H7.4z"/><path d="M8.8 8.5a3.2 3.2 0 016.4 0" fill="none" stroke="#fff" stroke-width="2"/>',
- gyms:'<path d="M3.5 10h2v4h-2zM18.5 10h2v4h-2zM6.5 7.8h2.4v8.4H6.5zM15.1 7.8h2.4v8.4h-2.4zM8.9 10.9h6.2v2.2H8.9z"/>',
- banks:'<path d="M12 3.5l8.5 5h-17z"/><path d="M5 10h2.2v6H5zm5.9 0h2.2v6h-2.2zm5.9 0H19v6h-2.2zM4 17.5h16v2H4z"/>',
- government:'<path d="M6.5 3.5h2v17h-2z"/><path d="M8.5 5h9.5l-2.2 3.2 2.2 3.2H8.5z"/>',
- police_fire:'<path d="M12 3.2l7.2 2.9v5.2c0 4.9-3.6 8.4-7.2 9.9-3.6-1.5-7.2-5-7.2-9.9V6.1z"/>',
- transport:'<path d="M5 4.5h14a1 1 0 011 1v9.5a2 2 0 01-2 2H6a2 2 0 01-2-2V5.5a1 1 0 011-1z"/><circle cx="8" cy="18.8" r="1.5"/><circle cx="16" cy="18.8" r="1.5"/>',
- car_dealers:'<path d="M5 13.2l1.6-4.6A2 2 0 018.5 7.2h7a2 2 0 011.9 1.4L19 13.2v4.8h-2.2v-1.4H7.2V18H5z"/>',
- logistics:'<path d="M12 3.2l8 4.2v9.2l-8 4.2-8-4.2V7.4z"/>',
- offices:'<path d="M9.5 6.5v-2h5v2H20v12.5H4V6.5z"/>',
- imported:'<path d="M10.8 4h2.4v7.6h3.2L12 16.2 7.6 11.6h3.2z"/><path d="M5 18h14v2.2H5z"/>'
-};
-function pinIcon(slug){ const p=ICON[slug]; return p?'<svg viewBox="0 0 24 24" fill="#fff">'+p+'</svg>':glyph(slug); }
-const fmt = n => (n==null?'—':n);
-const esc = s => (s||'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* ---------- state ---------- */
+const S={tenant:null,user:null,buildings:[],leads:{},people:{},intents:[],spends:[],q:'',vert:null,tab:'all',sub:null,sel:null,page:null,il:false,sort:'status'};
 
-/* spinner: visible work the moment a step starts */
-document.head.insertAdjacentHTML('beforeend','<style>'+
-'.checks{flex:1;border:1px solid var(--wc-border);border-radius:6px;overflow:hidden;min-width:0}'+
-'.step{display:block;padding:7px 12px 9px 14px;border-top:1px solid var(--wc-border-soft);position:relative}'+
-'.shead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:1px}'+
-'.step:first-child{border-top:0}'+
-'.step::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--wc-border)}'+
-'.step .lbl{font-family:var(--font-display),"IBM Plex Sans",sans-serif;font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--wc-text-2)}'+
-'.step .val{min-width:0}'+
-'.step .val .v{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
-'.step .val .s{font-size:10.5px;color:var(--wc-text-2);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
-'.step .val .s:hover{color:var(--wc-blue-d50)}'+
-'.step .go{flex:none;font-size:12px;font-weight:600;color:var(--wc-text-3);white-space:nowrap}'+
-'.step.done::before{background:var(--wc-green)}'+
-'.step.cur{cursor:pointer}.step.cur::before{background:var(--wc-dark)}.step.cur:hover{background:var(--wc-bg)}.step.cur .go{color:var(--wc-blue-d50)}'+
-'.step.later .val .v{color:var(--wc-text-3);font-weight:400}'+
-'.step.out::before{background:var(--wc-red)}.step.out .val .v{color:var(--wc-red-d50)}'+
-'.step.mod::before{background:var(--wc-blue-d25)}.step.mod .val .v{color:var(--wc-blue-d50)}'+
-'.step.run::before{background:var(--wc-yellow)}'+
-'.pillt{display:inline-block;border:1px solid var(--wc-dark);border-radius:999px;padding:3px 11px;font-size:12px;color:var(--wc-dark);font-weight:600;white-space:nowrap}'+
-'.pillt.out{border-color:var(--wc-red);color:var(--wc-red-d50)}'+
-'.pillt.mod{border-color:var(--wc-blue-d25);color:var(--wc-blue-d50)}'+
-'.cand{display:flex;align-items:center;gap:10px;border:1px solid var(--wc-border);border-radius:6px;padding:9px 12px;cursor:pointer;margin:0 0 6px}'+
-'.cand:hover{border-color:var(--wc-blue-d25)}'+
-'.cand.sel{border-color:var(--wc-blue-d25);background:var(--wc-blue-l80)}'+
-'.cand .nm{font-weight:600;font-size:13px}'+
-'.cand .tt{font-size:11.5px;color:var(--wc-text-2)}'+
-'.cand .match{flex:none;text-align:right}'+
-'.cand .match .n{font-weight:700;font-size:14px;color:var(--wc-blue-d50)}'+
-'.cand .match .t{font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--wc-text-2)}'+
-'.mnote{font-size:12px;color:var(--wc-text-2);padding:2px 2px 8px}'+
-'.fnote{flex:1;font-size:12.5px;color:var(--wc-text-2)}'+
-'.chip{background:#fff;border:1px solid #d5d9e0;color:var(--wc-text);font-weight:600;box-shadow:0 2px 8px rgba(45,50,62,.12)}'+
-'.chip b{color:var(--wc-text-2);opacity:1}'+
-'.chip.active{background:var(--wc-dark);border-color:var(--wc-dark);color:#fff}'+
-'.chip.active b{color:#b9c0ca}'+
-'.chip.cat{background:var(--wc-dark);border-color:var(--wc-dark);color:#fff}'+
-'.chip.cat b{color:var(--wc-blue);opacity:1}'+
-'.chip.sub{padding:0 13px;font-size:12.5px;font-weight:500;border:1px solid #d5d9e0;color:var(--wc-text);background:#fff}'+
-'.chip.sub b{color:var(--wc-text-2);opacity:1}'+
-'.chip.subon{background:var(--wc-dark);border-color:var(--wc-dark);color:#fff;font-weight:600}'+
-'.chip.subon b{color:#b9c0ca}'+
-'.chip.sub.none{border-style:dashed;border-color:rgba(45,50,62,.35);color:var(--wc-text-2)}'+
-'.chip.sub.none b{color:var(--wc-text-2);opacity:1}'+
-'.chip.sub.brand{background:var(--wc-dark);border-color:var(--wc-dark);color:#fff;font-weight:600}'+
-'.chip.ghost{background:rgba(45,50,62,.85);color:#fff;border-color:transparent}'+
-'.chip.ghost b{color:#cdd3dc}'+
-'.lastscan{background:rgba(255,255,255,.92)}'+
-'.chiprow.verticals{top:94px}'+
-'.chiprow.territory{top:134px}'+
-'.panel{top:174px}'+
-'#card.open{display:flex;flex-direction:column}'+
-'#card .cbody{flex:1;min-height:0;overflow-y:auto;padding-right:2px}'+
-'#card .cfoot{flex:none;display:flex;align-items:center;gap:10px;border-top:1px solid var(--wc-border);background:#f6f7f9;padding:12px 16px;margin:8px -22px -20px}'+
-'.svrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;width:100%;margin:3px 0}'+
-'.svgl{font-size:11px;color:var(--wc-text-2);flex:none;width:118px;text-align:right}'+
-'.nbw{display:inline-flex;align-items:center;gap:1px}'+
-'.nbx{border:0;background:transparent;color:var(--wc-text-3);cursor:pointer;font-size:14px;padding:0 3px}'+
-'.nbx:hover{color:var(--wc-red)}'+
-'.pin.ibp{background:var(--wc-green-d25)!important;border-color:#fff}'+
-'.pin.ibp i svg{fill:#fff}'+
-'.clist{max-height:158px;overflow-y:auto;padding-right:3px}'+
-'.clist::-webkit-scrollbar{width:5px}'+
-'.clist::-webkit-scrollbar-thumb{background:var(--wc-border);border-radius:3px}'+
-'.pillbar .search{position:relative}'+
-'.qsug{display:none;position:absolute;top:40px;left:-1px;width:330px;background:#fff;border:1px solid var(--wc-border);border-radius:8px;box-shadow:var(--shadow-medium);z-index:40;overflow:hidden}'+
-'.qsug .qrow{padding:9px 13px;cursor:pointer;display:flex;flex-direction:column;gap:1px}'+
-'.qsug .qrow:hover,.qsug .qrow.on{background:var(--wc-surface-blue)}'+
-'.qsug .qrow b{font-family:var(--font-display);font-size:13px;color:var(--wc-text)}'+
-'.qsug .qrow span{font-size:11.5px;color:var(--wc-text-2)}'+
-'</style>');
-document.head.insertAdjacentHTML('beforeend','<style>'+
-'.wlrow{display:flex;gap:16px;align-items:flex-start;padding:16px 18px;border-top:1px solid var(--wc-border-soft)}'+
-'.wlrow .wimg{flex:none;width:132px}'+
-'.wlrow .wimg img{width:132px;height:88px;object-fit:cover;border-radius:6px;cursor:pointer}'+
-'.wlbar{display:flex;gap:4px;margin:8px 0 3px}'+
-'.wseg{flex:1;height:6px;border-radius:3px;background:var(--wc-border)}'+
-'.wseg.on{background:var(--wc-blue-d25)}'+
-'.wseg.ok{background:var(--wc-green-d25)}'+
-'.wseg.bad{background:var(--wc-red)}'+
-'.wlabels{display:flex;gap:4px}'+
-'.wlabels span{flex:1;font-size:8.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--wc-text-2);text-align:center}'+
-'.wpitch{margin-top:6px}'+
-'.wpitch summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--wc-blue-d50);list-style:none}'+
-'.wpitch .pbody{white-space:pre-wrap;font-size:12.5px;line-height:1.55;border:1px solid var(--wc-border);border-radius:6px;padding:10px 12px;margin-top:6px;background:var(--wc-bg);font-family:var(--font-body)}'+
-'.wchip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--wc-border);border-radius:999px;padding:4px 11px;font-size:11.5px;font-weight:600;cursor:pointer;background:#fff;color:var(--wc-text)}'+
-'.wchip.on{background:var(--wc-dark);border-color:var(--wc-dark);color:#fff}'+
-'</style>');
-document.head.insertAdjacentHTML('beforeend','<style>@keyframes wcspin{to{transform:rotate(360deg)}}.spinb{display:inline-block;width:11px;height:11px;border:2px solid var(--wc-yellow-d25);border-top-color:transparent;border-radius:50%;animation:wcspin .7s linear infinite;vertical-align:-1px;margin-right:5px}</style>');
-
-/* temporary: one button that pulls the latest build */
-(function(){
-  const rb=document.createElement('button');
-  rb.textContent='↻ Refresh';
-  rb.title='Reload the app and pull the latest build';
-  rb.style.cssText='position:fixed;bottom:110px;right:14px;z-index:9999;padding:5px 13px;font:600 11.5px "IBM Plex Sans",sans-serif;border:1px solid #d5d9e0;border-radius:999px;background:#fff;color:#2D323E;cursor:pointer;box-shadow:0 2px 8px rgba(45,50,62,.12)';
-  rb.onclick=async()=>{ try{ if(window.caches){ const ks=await caches.keys(); for(const k of ks) await caches.delete(k); } }catch(_){ } location.reload(); };
-  const add=()=>document.body.appendChild(rb);
-  if(document.body) add(); else document.addEventListener('DOMContentLoaded',add);
-})();
-/* ---------- auth ---------- */
+/* ---------- boot ---------- */
+async function boot(){
+  if(typeof drawBase!=='function'||typeof openLeadPage!=='function'){ setTimeout(boot,40); return; }
+  drawBase(); await loadAll(); if(GMAPS_KEY&&!window._gmap){document.getElementById('mapnote').style.display='none'; loadGoogle();} render(); }
+sb.auth.getSession().then(({data})=>{
+  if(data&&data.session){ document.getElementById('login').style.display='none'; boot(); }
+});
 async function doLogin(){
   const email=document.getElementById('li-email').value.trim(), pass=document.getElementById('li-pass').value;
-  const {error}=await sb.auth.signInWithPassword({email,password:pass});
-  if(error){document.getElementById('li-msg').textContent=error.message;return}
+  const {error}=await sb.auth.signInWithPassword({email:email,password:pass});
+  if(error){ document.getElementById('li-msg').textContent=error.message; return; }
   document.getElementById('login').style.display='none'; boot();
 }
 async function doSignup(){
   const email=document.getElementById('li-email').value.trim(), pass=document.getElementById('li-pass').value;
-  if(!email||pass.length<8){document.getElementById('li-msg').textContent='Email plus a password of 8 or more characters.';return}
-  const {error}=await sb.auth.signUp({email,password:pass});
-  if(error){document.getElementById('li-msg').textContent=error.message;return}
-  const {error:e2}=await sb.auth.signInWithPassword({email,password:pass});
-  if(e2){document.getElementById('li-msg').textContent='Account created. Confirm the email if asked, then sign in.';return}
-  document.getElementById('login').style.display='none'; boot();
+  if(!email||!pass){ document.getElementById('li-msg').textContent='Email and password first.'; return; }
+  const {error}=await sb.auth.signUp({email:email,password:pass});
+  document.getElementById('li-msg').textContent=error?error.message:'Account created. Sign in.';
 }
-sb.auth.getSession().then(({data})=>{ if(data.session){document.getElementById('login').style.display='none'; boot();} });
 
 /* ---------- data ---------- */
-async function boot(){
-  drawBase(); await loadAll(); if(GMAPS_KEY&&!window._gmap){document.getElementById('mapnote').style.display='none'; loadGoogle();} render(); }
 async function loadAll(){
-  const [t,v,b,l,p,w,sc,iq,eq] = await Promise.all([
-    sb.from('tenants').select('*').limit(1).single(),
-    sb.from('verticals').select('*').order('sort'),
-    sb.from('buildings').select('*'),
+  const t=await sb.from('tenants').select('*').limit(1).single();
+  if(t.data){ S.tenant=t.data; GMAPS_KEY=t.data.gmaps_key||null; }
+  const [b,l,p,i,sp]=await Promise.all([
+    sb.from('buildings').select('*').order('created_at'),
     sb.from('leads').select('*'),
     sb.from('people').select('*'),
-    sb.from('wallet').select('*').limit(1),
-    sb.from('scans').select('*').order('created_at',{ascending:false}).limit(1),
-    sb.from('intents').select('*').in('status',['pending','running']),
-    sb.from('intents').select('*').eq('status','error').gte('created_at',new Date(Date.now()-864e5).toISOString()).order('created_at')
+    sb.from('intents').select('*').order('created_at',{ascending:false}).limit(60),
+    sb.from('credit_spends').select('*').order('created_at',{ascending:false}).limit(200)
   ]);
-  S.intentsByLead={}; S.pendingIntents=iq.data||[]; S.pendingCount=(iq.data||[]).length;
-  (iq.data||[]).forEach(x=>{const lid=x.payload&&x.payload.lead_id; if(lid)(S.intentsByLead[lid]=S.intentsByLead[lid]||[]).push(x);});
-  S.errByLead={}; (eq.data||[]).forEach(x=>{const lid=x.payload&&x.payload.lead_id; if(lid)(S.errByLead[lid]=S.errByLead[lid]||{})[x.kind]=x;});
-  S.tenant=t.data; S.verts=v.data||[]; S.buildings=b.data||[];
-  if(S.tenant&&S.tenant.gmaps_browser_key) GMAPS_KEY=S.tenant.gmaps_browser_key;
-  S.leads={}; (l.data||[]).forEach(x=>S.leads[x.building_id]=x);
-  S.people={}; (p.data||[]).forEach(x=>{(S.people[x.lead_id]=S.people[x.lead_id]||[]).push(x)});
-  if(w.data&&w.data[0]) S.wallet=w.data[0];
-  S.lastScan=(sc.data||[])[0]||null;
+  S.buildings=b.data||[];
+  S.leads={}; (l.data||[]).forEach(x=>{S.leads[x.building_id]=x;});
+  S.people={}; (p.data||[]).forEach(x=>{(S.people[x.lead_id]=S.people[x.lead_id]||[]).push(x);});
+  S.intents=i.data||[]; S.spends=sp.data||[];
 }
-async function refresh(){ await loadAll(); render(); }
+const leadOf=b=>b?S.leads[b.id]:null;
+const peopleOf=b=>{const l=leadOf(b); return l?(S.people[l.id]||[]):[];};
+function balance(){
+  const start=(S.tenant&&S.tenant.credits_start)||500;
+  const spent=S.spends.reduce((a,x)=>a+(x.amount||0),0);
+  return start-spent;
+}
+async function spend(kind,amount,ref_kind,ref_id,note){
+  await sb.from('credit_spends').insert({tenant_id:S.tenant.id,kind:kind,amount:amount,ref_kind:ref_kind||null,ref_id:ref_id||null,note:note||null});
+  const r=await sb.from('credit_spends').select('*').order('created_at',{ascending:false}).limit(200);
+  S.spends=r.data||[]; paintWallet();
+}
+async function intent(kind,payload){
+  const r=await sb.from('intents').insert({tenant_id:S.tenant.id,kind:kind,payload:payload,status:'pending'}).select().single();
+  if(r.error){toast(r.error.message);return null}
+  S.intents.unshift(r.data); return r.data;
+}
 
-async function spend(action, credits, refType, refId, note){
-  await sb.from('credit_ledger').insert({tenant_id:S.tenant.id, action, credits:-credits, ref_type:refType, ref_id:refId||null, note:note||null});
+/* ---------- render root ---------- */
+function render(){ renderTabs(); renderVerts(); renderPins(); renderPanel(); paintWallet(); paintTerritory(); paintLastScan(); }
+function paintWallet(){
+  const el=document.getElementById('w-bal'); if(!el)return;
+  el.textContent=balance();
+  const sub=document.getElementById('w-sub');
+  const today=S.spends.filter(x=>new Date(x.created_at).toDateString()===new Date().toDateString()).reduce((a,x)=>a+(x.amount||0),0);
+  sub.textContent=today?('-'+today+' today'):'';
+  const w=document.querySelector('.wallet'); if(w)w.title='Scan view 5 · Occupant & owner 2 · Contacts 3 · Verify email 1 · Door check 1 · Import line 1';
 }
-async function intent(kind, payload){
-  const {data}=await sb.from('intents').insert({tenant_id:S.tenant.id, kind, payload, created_by:'app'}).select().single();
-  return data;
+function paintTerritory(){
+  const names=Object.keys(CITIES);
+  document.getElementById('ctrychip').innerHTML=CITIES[CITY].country+' <span class="x">×</span>';
+  document.getElementById('citychip').innerHTML=CITY+' <span class="x">×</span>';
+  const areas=Object.keys(CITIES[CITY].areas);
+  const cur=window._area||areas[0];
+  document.getElementById('areachip').innerHTML=cur+' <span class="x">×</span>';
+}
+function cycleCity(){
+  const names=Object.keys(CITIES);
+  CITY=names[(names.indexOf(CITY)+1)%names.length];
+  window._area=null; paintTerritory(); renderPins(); renderPanel();
+  toast(CITY+' · pick an area and scan');
+}
+function cycleArea(){
+  const areas=Object.keys(CITIES[CITY].areas);
+  const cur=window._area||areas[0];
+  window._area=areas[(areas.indexOf(cur)+1)%areas.length];
+  paintTerritory(); toast(window._area);
+}
+function paintLastScan(){
+  const el=document.getElementById('lastscan'); if(!el)return;
+  const sc=S.intents.find(x=>x.kind==='scan'&&x.status==='done');
+  el.textContent=sc?('Last scan · '+new Date(sc.created_at).toLocaleDateString('en-GB',{day:'numeric',month:'short'})+' · '+CITY):'Zero scans so far · 5 cr each';
 }
 
-/* ---------- derived ---------- */
-function inCountry(b){ return !b.country || b.country===CITIES[CITY].country; }
-function leadOf(b){ return S.leads[b.id]; }
-function handedB(b){ const l=S.leads[b.id]; return !!(l&&l.atlas_site_id); }
-function peopleOf(b){ const l=leadOf(b); return l?(S.people[l.id]||[]):[]; }
-/* the lead contact: title relevance decides who fronts the card */
-function pRank(p){const t=(p.title||'').toLowerCase();let s=0;
-  if(/facilit/.test(t))s+=50; if(/propert/.test(t))s+=44; if(/estate/.test(t))s+=40;
-  if(/operation/.test(t))s+=30; if(/superintendent|owner|practice manager|general manager/.test(t))s+=28;
-  if(/head of|director/.test(t))s+=10; if(/manager/.test(t))s+=5;
-  if(p.email)s+=15; if(p.email_status==='valid')s+=10;
-  return s;}
-function statusOf(b){
-  if(handedB(b)) return 'handed';
-  if(b.excluded_reason) return 'excluded';
-  const l=leadOf(b);
-  if(!l) return 'candidate';
-  if((S.people[l.id]||[]).length) return 'withcontact';
-  const d=l.door_check;
-  if(d==='Automatic door visible'||MODERNISE(d)) return 'confirmed';
-  return 'candidate';
+/* ---------- scan ---------- */
+async function scanView(){
+  const btn=document.getElementById('scanbtn'); btn.disabled=true; btn.textContent='Scanning…';
+  const area=window._area||Object.keys(CITIES[CITY].areas)[0];
+  const a=CITIES[CITY].areas[area];
+  const it=await intent('scan',{city:CITY,area:area,lat:a.lat,lng:a.lng,radius:a.r,verticals:S.vert?[S.vert]:VERTS.filter(v=>v.k!=='imported').map(v=>v.k)});
+  if(!it){btn.disabled=false;btn.textContent='Scan view';return}
+  const r=await sb.functions.invoke('drain',{body:{intent_id:it.id}}).catch(()=>null);
+  await spend('scan',CR.scan,'intent',it.id,CITY+' · '+area);
+  await loadAll(); render();
+  btn.disabled=false; btn.textContent='Scan view';
+  const n=r&&r.data&&r.data.found!=null?r.data.found:'—';
+  toast('Scan done · '+n+' buildings · 5 credits');
 }
-function chainGroups(list){
-  const g={}; list.forEach(b=>{ if(b.chain_key) (g[b.chain_key]=g[b.chain_key]||[]).push(b); });
-  return Object.fromEntries(Object.entries(g).filter(([k,v])=>v.length>1));
-}
-function inScope(b){
-  if(!inCountry(b)) return false;
-  if(b.vertical!==S.vert && S.vert!=='all') return false;
-  if(S.subtype){ if(S.subtype==='__none'){ if(b.subtype) return false; } else if(b.subtype!==S.subtype) return false; }
-  if(S.brand && (b.parent_group||'')!==S.brand) return false;
-  if(S.q && !(b.name+' '+(b.address||'')+' '+(b.parent_group||'')).toLowerCase().includes(S.q.toLowerCase())) return false;
-  return true;
-}
-/* two maps on one canvas: Map scan researches candidates, Activation works the validated leads */
-function inMode(b){ const st=statusOf(b); return S.mode==='act' ? (st==='confirmed'||st==='withcontact') : (st==='candidate'||st==='excluded'); }
-function setMode(m){ if(S.mode===m) return; S.mode=m; S.tab='all'; S.brand=''; S.sel=null; closeCard(); render(); }
-function scoped(){ return S.buildings.filter(b=>inScope(b)&&!handedB(b)&&inMode(b)); }
+
+/* ---------- tabs + chips ---------- */
 function tabFiltered(list){
-  if(S.tab==='all') return list;
-  if(S.tab==='chains'){ const g=chainGroups(list); return list.filter(b=>g[b.chain_key]); }
-  return list.filter(b=>statusOf(b)===S.tab);
+  switch(S.tab){
+    case 'leads': return list.filter(b=>{const l=leadOf(b);return l&&!b.excluded_reason;});
+    case 'doors': return list.filter(b=>{const l=leadOf(b);return l&&l.door_check&&!b.excluded_reason;});
+    case 'contacts': return list.filter(b=>peopleOf(b).length>0&&!b.excluded_reason);
+    case 'excluded': return list.filter(b=>!!b.excluded_reason);
+    default: return list.filter(b=>!b.excluded_reason);
+  }
 }
-
-/* ---------- render ---------- */
-function render(){ renderWallet(); renderTabs(); renderVerts(); renderScan(); renderPanel(); renderPins(); if(S.sel) openCard(S.sel,true); if(S.page) openLeadPage(S.page,true); if(S.cpage) openContactPage(S.cpage,true); if(S.wl) openWorkList(true); if(S.il) openImportList(true); }
-
-function renderWallet(){
-  const q=document.getElementById('qchip');
-  if(q){ q.style.display=S.pendingCount?'':'none'; q.innerHTML='In progress <b>'+S.pendingCount+'</b>';
-    q.onclick=openBasket; }
-  document.getElementById('w-bal').textContent=S.wallet.balance;
-  document.getElementById('w-sub').textContent='Auto top-up';
-  document.querySelector('.wallet').title='Auto top-up below '+(S.tenant?S.tenant.credit_floor:50)+' credits';
+function scoped(){
+  let list=S.buildings;
+  if(S.vert) list=list.filter(b=>b.vertical===S.vert);
+  if(S.q){const q=S.q.toLowerCase(); list=list.filter(b=>(b.name||'').toLowerCase().includes(q)||(b.address||'').toLowerCase().includes(q));}
+  return list;
 }
 function renderTabs(){
-  const list=scoped(); const g=chainGroups(list);
-  const counts={all:list.length, candidate:0, confirmed:0, withcontact:0, excluded:0, chains:Object.keys(g).length};
-  list.forEach(b=>counts[statusOf(b)]++);
-  const T=S.mode==='act'
-    ? [['all','All'],['confirmed','Confirmed'],['withcontact','With contact'],['chains','Chains']]
-    : [['all','All'],['candidate','Candidates'],['chains','Chains'],['excluded','Excluded']];
-  document.getElementById('tabs').innerHTML=T.map(([k,l])=>
-    `<button class="tab ${S.tab===k?'active':''}" onclick="S.tab='${k}';render()">${l} <b>${counts[k]}</b></button>`).join('');
-  const cm=document.getElementById('crumbmode');
-  if(cm&&S.il){
-    cm.innerHTML='<a href="#" onclick="closeImportList();return false" style="color:var(--wc-text-2);font-weight:400">Lead finder</a> <span style="color:var(--wc-text-3)">›</span> Imported file';
-    return;
-  }
-  if(cm&&S.wl){
-    cm.innerHTML='<a href="#" onclick="closeWorkList();return false" style="color:var(--wc-text-2);font-weight:400">Lead finder</a> <span style="color:var(--wc-text-3)">›</span> Work list';
-    return;
-  }
-  if(cm&&S.cpage){
-    const [cp,cb]=personById(S.cpage);
-    cm.innerHTML='<a href="#" onclick="closeContactPage();return false" style="color:var(--wc-text-2);font-weight:400">'+(S.page?esc(cb?cb.name:'Lead'):'Lead finder')+'</a> <span style="color:var(--wc-text-3)">›</span> '+esc(cp?cp.full_name:'Contact');
-    return;
-  }
-  if(cm&&S.page){
-    const pb=S.buildings.find(x=>x.id===S.page);
-    const handed=pb&&handedB(pb);
-    cm.innerHTML=(handed
-      ?'<a href="#" onclick="closeLeadPage();return false" style="color:var(--wc-text-2);font-weight:400">Sites</a>'
-      :'<a href="#" onclick="closeLeadPage();return false" style="color:var(--wc-text-2);font-weight:400">Lead finder</a>')
-      +' <span style="color:var(--wc-text-3)">›</span> '+esc(pb?pb.name:'Lead');
-    return;
-  }
-  if(cm) cm.innerHTML='Lead finder · '
-    +`<a href="#" onclick="setMode('scan');return false" style="${S.mode==='scan'?'color:var(--wc-blue-d50);font-weight:600':'color:var(--wc-text-2);font-weight:400'}">Map scan</a>`
-    +' <span style="color:var(--wc-text-3)">·</span> '
-    +`<a href="#" onclick="setMode('act');return false" style="${S.mode==='act'?'color:var(--wc-blue-d50);font-weight:600':'color:var(--wc-text-2);font-weight:400'}">Activation</a>`;
+  const base=scoped();
+  const counts={all:base.filter(b=>!b.excluded_reason).length,
+    leads:base.filter(b=>{const l=leadOf(b);return l&&!b.excluded_reason;}).length,
+    doors:base.filter(b=>{const l=leadOf(b);return l&&l.door_check&&!b.excluded_reason;}).length,
+    contacts:base.filter(b=>peopleOf(b).length>0&&!b.excluded_reason).length,
+    excluded:base.filter(b=>!!b.excluded_reason).length};
+  const T=[['all','Buildings'],['leads','Of interest'],['doors','Door checks'],['contacts','With contacts'],['excluded','Excluded']];
+  document.getElementById('tabs').innerHTML=T.map(([k,lbl])=>`<button class="tab ${S.tab===k?'active':''}" onclick="S.tab='${k}';S.sub=null;render()">${lbl} <b>${counts[k]}</b></button>`).join('');
 }
 function renderVerts(){
-  const byV={}; S.buildings.filter(b=>inCountry(b)&&!handedB(b)).forEach(b=>byV[b.vertical]=(byV[b.vertical]||0)+1);
-  if(S.vert==='all') S.showVerts=true;
-  if(!S.showVerts){
-    /* collapsed: the kept category leads the row, its subcategories follow, one chip reopens the full list */
-    const base=S.buildings.filter(x=>inCountry(x)&&x.vertical===S.vert&&!x.excluded_reason&&!handedB(x));
-    const stc={}; base.forEach(x=>{ if(x.subtype) stc[x.subtype]=(stc[x.subtype]||0)+1; });
-    window._subsTop=Object.keys(stc).sort((a2,b2)=>stc[b2]-stc[a2]);
-    const none=base.filter(x=>!x.subtype).length;
-    /* chains detected in the scan: a brand tag groups its branches for group-level targeting */
-    const bc={}; base.forEach(x=>{ if(x.parent_group) bc[x.parent_group]=(bc[x.parent_group]||0)+1; });
-    window._brands=Object.keys(bc).filter(k=>bc[k]>=2).sort((a2,b2)=>bc[b2]-bc[a2]).slice(0,6);
-    /* the numbers add up: category count = live base; every subtype shows; the unlabelled rest sits in To classify */
-    document.getElementById('vchips').innerHTML=
-      `<button class="chip cat" title="Change category" onclick="S.showVerts=true;render()">${esc(vlabel(S.vert))} <b>${base.length}</b></button>`
-      + window._subsTop.map((t,i2)=>`<button class="chip sub ${S.subtype===t?'subon':''}" onclick="togSubTop(${i2})">${esc(t)}<b>${stc[t]}</b></button>`).join('')
-      + (none?`<button class="chip sub none ${S.subtype==='__none'?'subon':''}" onclick="togNone()" title="Awaiting the AI subtype pass">To classify<b>${none}</b></button>`:'')
-      + window._brands.map((t,i2)=>`<button class="chip sub brand ${S.brand===t?'subon':''}" onclick="togBrand(${i2})" title="Chain · one lead at group level">⦿ ${esc(t)}<b>${bc[t]}</b></button>`).join('')
-      + `<button class="chip ghost" onclick="S.showVerts=true;render()">All categories ›</button>`;
-    return;
-  }
-  document.getElementById('vchips').innerHTML=
-    S.verts.map(v=>`<button class="chip ${S.vert===v.slug?'active':''}" onclick="S.vert='${v.slug}';S.subtype='';S.brand='';S.sel=null;S.showVerts=false;closeCard();render()">${esc(v.label)} ${byV[v.slug]?`<b>${byV[v.slug]}</b>`:''}</button>`).join('')
-    +`<button class="chip ghost" onclick="S.showVerts=false;render()">‹ Hide</button>`;
+  const el=document.getElementById('vchips');
+  el.innerHTML=VERTS.map(v=>{
+    const n=S.buildings.filter(b=>b.vertical===v.k&&!b.excluded_reason).length;
+    if(!n&&S.vert!==v.k)return '';
+    return `<button class="chip ${S.vert===v.k?'active':''}" onclick="S.vert=${S.vert===v.k?'null':`'${v.k}'`};render()">${v.label} <b>${n}</b></button>`;
+  }).join('');
 }
-function togSubTop(i){ const t=(window._subsTop||[])[i]; S.subtype=(S.subtype===t?'':t); render(); }
-function togNone(){ S.subtype=(S.subtype==='__none'?'':'__none'); render(); }
-function togBrand(i){ const t=(window._brands||[])[i]; S.brand=(S.brand===t?'':t); render(); }
-function renderScan(){
-  const btn=document.getElementById('scanbtn');
-  if(S.vert==='all'){ btn.innerHTML='Scan view · pick a category'; btn.disabled=true; }
-  else { btn.innerHTML=`Scan view · ${esc(vlabel(S.vert))} · <b>${CR.scan} credits</b>`; btn.disabled=false; }
-  document.getElementById('lastscan').textContent=S.lastScan?
-    ('Last scan · '+vlabel(S.lastScan.vertical)+' · '+new Date(S.lastScan.created_at).toLocaleDateString('en-GB',{day:'numeric',month:'short'})):'Zero scans so far.';
-  document.getElementById('areachip').firstChild.textContent=S.area+' ';
+
+/* ---------- drawn map ---------- */
+function drawBase(){
+  const c=document.getElementById('drawnmap'); if(!c)return;
+  const st=document.querySelector('.stage');
+  c.width=st.clientWidth; c.height=st.clientHeight;
+  const x=c.getContext('2d');
+  x.fillStyle='#eef2ee'; x.fillRect(0,0,c.width,c.height);
+  x.strokeStyle='#dde3dd'; x.lineWidth=22;
+  const rds=[[0,.32,1,.30],[0,.62,1,.66],[.24,0,.20,1],[.55,0,.58,1],[.82,0,.78,1]];
+  rds.forEach(r=>{x.beginPath();x.moveTo(r[0]*c.width,r[1]*c.height);x.lineTo(r[2]*c.width,r[3]*c.height);x.stroke();});
+  x.strokeStyle='#e6ebe6'; x.lineWidth=10;
+  for(let i=1;i<9;i++){x.beginPath();x.moveTo(i*c.width/9,0);x.lineTo(i*c.width/9+30,c.height);x.stroke();}
+  for(let i=1;i<6;i++){x.beginPath();x.moveTo(0,i*c.height/6);x.lineTo(c.width,i*c.height/6-20);x.stroke();}
+  x.fillStyle='#dceadf';
+  [[.08,.08,.14,.10],[.72,.70,.20,.16],[.42,.44,.10,.08]].forEach(p=>{x.beginPath();x.ellipse((p[0]+p[2]/2)*c.width,(p[1]+p[3]/2)*c.height,p[2]*c.width/2,p[3]*c.height/2,0,0,7);x.fill();});
+  x.fillStyle='#cfe3ef';
+  x.beginPath();x.moveTo(0,c.height*.86);x.bezierCurveTo(c.width*.3,c.height*.80,c.width*.6,c.height*.94,c.width,c.height*.88);x.lineTo(c.width,c.height);x.lineTo(0,c.height);x.fill();
 }
-function vlabel(slug){ if(slug==='all') return 'All categories'; const v=S.verts.find(x=>x.slug===slug); return v?v.label:slug; }
-/* one category label: the subtype shows when it adds information */
-function catLbl(b){ const vl=vlabel(b.vertical); if(!b.subtype) return vl;
-  const n=t=>t.toLowerCase().replace(/s$/,''); if(n(b.subtype)===n(vl)) return vl;
-  return vl+' · '+b.subtype; }
+window.addEventListener('resize',()=>{if(!window._gmap)drawBase();renderPins();});
 
-function renderPanel(){
-  const list=tabFiltered(scoped());
-  const leads=list.filter(b=>leadOf(b));
-  const ppl=list.flatMap(peopleOf);
-  document.getElementById('p-title').textContent=vlabel(S.vert)+' · '+list.length;
-  document.getElementById('p-stats').innerHTML=[
-    ['Leads',leads.length,''],['Contacts',ppl.length,''],
-    ['Valid emails',ppl.filter(p=>p.email_status==='valid').length,''],
-    ['Work list',ppl.filter(p=>p.in_contact_list).length,`style="cursor:pointer" onclick="openWorkList()" title="Open the work list"`]
-  ].map(([l,v,a])=>`<div class="s" ${a}><div class="l">${l}</div><div class="v">${v}</div></div>`).join('');
-  const g=chainGroups(scoped());
-  const subs=S.mode==='act'
-    ? [['all','All'],['confirmed','Confirmed'],['withcontact','With contact'],['chains','Chains']]
-    : [['all','All'],['candidate','Candidates'],['chains','Chains'],['excluded','Excluded']];
-  const counts={all:scoped().length,candidate:0,confirmed:0,withcontact:0,excluded:0,chains:Object.keys(g).length};
-  scoped().forEach(b=>counts[statusOf(b)]++);
-  document.getElementById('p-subs').innerHTML=subs.map(([k,l])=>
-    `<button class="spill ${S.tab===k?'active':''}" onclick="S.tab='${k}';render()">${l}<b>${counts[k]}</b></button>`).join('');
-
-  // rows: chains collapse
-  let rows=''; const done=new Set();
-  let ordered=[...list];
-  if(S.sort==='az') ordered.sort((a,b)=>a.name.localeCompare(b.name));
-  else ordered.sort((a,b)=>{const r={withcontact:0,confirmed:1,candidate:2,excluded:3}; return (r[statusOf(a)]-r[statusOf(b)])||a.name.localeCompare(b.name);});
-  for(const b of ordered){
-    if(b.chain_key && g[b.chain_key] && S.tab!=='excluded'){
-      if(done.has(b.chain_key)) continue; done.add(b.chain_key);
-      const grp=g[b.chain_key]; const open=S.openChains[b.chain_key];
-      rows+=`<div class="row" onclick="toggleChain('${b.chain_key}')">
-        <div class="r1"><span class="dot chain"></span><span class="nm">${esc(b.parent_group||b.chain_key)} · ${grp.length} branches</span><span class="dt">${open?'Hide':'Show'}</span></div>
-        <div class="meta">Chain · one lead at group level · facilities team at head office</div>
-        <div class="tags"><span class="tagp warn">1 lead for the group</span></div></div>`;
-      if(open) grp.forEach(x=>rows+=rowHTML(x,true));
-      continue;
+/* ---------- google map ---------- */
+function loadGoogle(){
+  if(window._gload)return; window._gload=true;
+  const s=document.createElement('script');
+  s.src='https://maps.googleapis.com/maps/api/js?key='+GMAPS_KEY+'&v=weekly&libraries=geometry&callback=gmapReady';
+  document.head.appendChild(s);
+}
+function gmapReady(){
+  const el=document.getElementById('map');
+  window._gmap=new google.maps.Map(el,{center:{lat:CITIES[CITY].lat,lng:CITIES[CITY].lng},zoom:15,disableDefaultUI:true,zoomControl:true,styles:[{featureType:'poi',elementType:'labels',stylers:[{visibility:'off'}]}]});
+  document.getElementById('drawnmap').style.display='none';
+  window._gmap.addListener('idle',renderPins);
+  renderPins();
+}
+function project(b){
+  if(window._gmap&&window._gmap.getProjection){
+    const p=window._gmap.getProjection();
+    if(p){
+      const sc=Math.pow(2,window._gmap.getZoom());
+      const nw=p.fromLatLngToPoint(window._gmap.getBounds().getNorthEast());
+      const sw=p.fromLatLngToPoint(window._gmap.getBounds().getSouthWest());
+      const pt=p.fromLatLngToPoint(new google.maps.LatLng(b.lat,b.lng));
+      return {x:(pt.x-sw.x)*sc,y:(pt.y-nw.y)*sc};
     }
-    rows+=rowHTML(b,false);
   }
-  if(!rows){
-    const other=S.buildings.filter(b=>inScope(b)&&!handedB(b)&&!inMode(b)).length;
-    rows=other
-      ?`<div class="row" style="cursor:pointer" onclick="setMode('${S.mode==='act'?'scan':'act'}')"><div class="meta" style="color:var(--wc-blue-d50);font-weight:600">${other} buildings sit in ${S.mode==='act'?'Map scan':'Activation'} ›</div></div>`
-      :'<div class="row"><div class="meta">No buildings in this view.</div></div>';
-  }
-  document.getElementById('rows').innerHTML=rows;
+  const a=CITIES[CITY];
+  const st=document.querySelector('.stage');
+  const dx=(b.lng-a.lng)/0.045, dy=(a.lat-b.lat)/0.028;
+  return {x:st.clientWidth*(.5+dx*.46), y:st.clientHeight*(.5+dy*.46)};
+}
+function pinSVG(v){
+  const I={bed:'<path d="M3 18v-8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v8"/><path d="M3 18h18"/><path d="M7 8V6"/>',briefcase:'<rect x="3" y="8" width="18" height="12" rx="2"/><path d="M9 8V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/>',bag:'<path d="M6 7h12l1 13H5z"/><path d="M9 7a3 3 0 0 1 6 0"/>',cross:'<path d="M12 5v14M5 12h14"/>',cap:'<path d="M2 9l10-4 10 4-10 4z"/><path d="M6 11v5c0 1 2.7 2 6 2s6-1 6-2v-5"/>',pin:'<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>'};
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+(I[v]||I.pin)+'</svg>';
+}
+function pinClass(b){
+  if(b.excluded_reason)return 'x';
+  const l=leadOf(b);
+  if(peopleOf(b).length)return 'B';
+  if(l&&l.door_check)return l.door_check==='Manual door visible'?'x':'lead';
+  if(l)return 'lead';
+  return 'D';
+}
+function renderPins(){
+  document.querySelectorAll('.pin,.pinc').forEach(e=>e.remove());
+  const st=document.querySelector('.stage');
+  const list=tabFiltered(scoped()).filter(b=>b.lat);
+  const groups={};
+  list.forEach(b=>{
+    const pt=project(b);
+    if(pt.x<-40||pt.y<-40||pt.x>st.clientWidth+40||pt.y>st.clientHeight+40)return;
+    const key=Math.round(pt.x/46)+'_'+Math.round(pt.y/46);
+    (groups[key]=groups[key]||[]).push({b:b,pt:pt});
+  });
+  Object.values(groups).forEach(g=>{
+    if(g.length===1){
+      const {b,pt}=g[0];
+      const d=document.createElement('div');
+      d.className='pin '+pinClass(b)+(S.sel===b.id?' sel':'');
+      d.style.left=pt.x+'px'; d.style.top=pt.y+'px';
+      d.innerHTML='<i>'+pinSVG(b.vertical)+'</i>';
+      d.onclick=()=>openCard(b.id);
+      st.appendChild(d);
+    } else {
+      const cx=g.reduce((a,x)=>a+x.pt.x,0)/g.length, cy=g.reduce((a,x)=>a+x.pt.y,0)/g.length;
+      const d=document.createElement('div');
+      d.className='pinc';
+      d.style.left=cx+'px'; d.style.top=cy+'px';
+      d.innerHTML='<i>'+pinSVG(g[0].b.vertical)+'</i><b>'+g.length+'</b>';
+      d.title=g.map(x=>x.b.name).join(', ');
+      d.onclick=()=>{
+        if(window._gmap){window._gmap.setZoom(window._gmap.getZoom()+2);window._gmap.setCenter({lat:g[0].b.lat,lng:g[0].b.lng});}
+        else openCard(g[0].b.id);
+      };
+      st.appendChild(d);
+    }
+  });
+}
 
-  const unowned=list.filter(b=>{const l=leadOf(b);return !b.excluded_reason&&(!l||(!l.owner_name));});
-  const bb=document.getElementById('bulkbtn');
-  bb.innerHTML=`Find owners · ${unowned.length} buildings <b>${unowned.length*CR.resolve_owner} credits</b>`;
-  bb.disabled=unowned.length===0;
-  const nocontact=list.filter(b=>!b.excluded_reason&&peopleOf(b).length===0);
-  const bb2=document.getElementById('bulkbtn2');
-  bb2.innerHTML=`Find contacts · ${nocontact.length} <b>${nocontact.length*CR.find_contacts} cr</b>`;
-  bb2.disabled=nocontact.length===0;
-  document.getElementById('p-note').textContent = GMAPS_KEY?'':'Sample data until the first live scan.';
+/* ---------- panel ---------- */
+function statusRank(b){
+  if(b.excluded_reason)return 5;
+  const l=leadOf(b);
+  if(peopleOf(b).length)return 1;
+  if(l&&l.door_check)return MODERNISE(l.door_check)||l.door_check==='Automatic door visible'?0:2;
+  if(l)return 2;
+  return 4;
 }
-function rowHTML(b,indent){
-  const l=leadOf(b), ppl=peopleOf(b), st=statusOf(b);
-  const dotc={candidate:'D',confirmed:'lead',withcontact:'B',excluded:'x',handed:'B'}[st];
-  const tags=[];
-  if(l&&l.owner_name) tags.push('<span class="tagp blue">Owner known</span>'); else if(!b.excluded_reason) tags.push('<span class="tagp mut">Owner unknown</span>');
-  if(ppl.length){const v=ppl.find(p=>p.email_status==='valid');const r=ppl.find(p=>p.email_status==='risky');
-    tags.push(`<span class="tagp ${v?'ok':(r?'warn':'mut')}">${ppl.length} contact${ppl.length>1?'s':''}${v?' · Verified':(r?' · Estimated':'')}</span>`);}
-  if(l&&l.credits_spent) tags.push(`<span class="tagp cr">${l.credits_spent} credits</span>`);
-  if(b.excluded_reason) tags.push(`<span class="tagp mut">${{under_contract:'Already served by record',closed:'Closed',duplicate:'Duplicate',out_of_scope:'Out of scope'}[b.excluded_reason]}</span>`);
-  if(b.containing_place) tags.push(`<span class="tagp mut">In ${esc(b.containing_place)}</span>`);
-  const d=new Date((l?l.updated_at:b.created_at)).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
-  return `<div class="row ${S.sel===b.id?'sel':''}" style="${indent?'padding-left:30px':''}" onclick="openCard('${b.id}')">
-    <div class="r1"><span class="dot ${dotc}"></span><span class="nm">${esc(b.name)}</span><span class="dt">${d}</span></div>
-    <div class="meta">${esc(catLbl(b))}${l&&l.occupant_name?' · '+esc(l.occupant_name):''}</div>
-    <div class="tags">${tags.join('')}</div></div>`;
+function toggleSort(){
+  S.sort=S.sort==='status'?'name':'status';
+  document.getElementById('sortbtn').textContent=S.sort==='status'?'Status':'Name';
+  renderPanel();
 }
-function toggleChain(k){ S.openChains[k]=!S.openChains[k]; render(); }
-function togSub(i){ const t=(window._subs||[])[i]; S.subtype=(S.subtype===t?'':t); render(); }
-function toggleSort(){ S.sort=S.sort==='status'?'az':'status'; document.getElementById('sortbtn').textContent=S.sort==='status'?'Status':'A–Z'; render(); }
+function renderPanel(){
+  const base=tabFiltered(scoped());
+  const list=[...base].sort(S.sort==='name'?(a,b)=>(a.name||'').localeCompare(b.name||''):(a,b)=>statusRank(a)-statusRank(b));
+  const titles={all:'Buildings',leads:'Of interest',doors:'Door checks',contacts:'With contacts',excluded:'Excluded'};
+  document.getElementById('p-title').textContent=titles[S.tab]||'Buildings';
+  const leads=base.filter(b=>leadOf(b));
+  const stats=[['Buildings',base.length],['Of interest',leads.length],['Door checks',leads.filter(b=>leadOf(b).door_check).length],['Contacts',base.reduce((a,b)=>a+peopleOf(b).length,0)],['Work list',Object.values(S.people).flat().filter(p=>p.in_contact_list).length]];
+  document.getElementById('p-stats').innerHTML=stats.map(([l,v],i)=>`<div class="s" ${i===4?'style="cursor:pointer" onclick="openCL()"':''}><div class="l">${l}</div><div class="v">${v}</div></div>`).join('');
+  const subs={all:null,leads:[['hot','Service + contact'],['door','Door tagged'],['new','New']],doors:[['auto','Automatic'],['frame','Frame · modernisation'],['other','Other']],contacts:null,excluded:null};
+  const sdef=subs[S.tab];
+  document.getElementById('p-subs').innerHTML=sdef?sdef.map(([k,l])=>`<button class="spill ${S.sub===k?'active':''}" onclick="S.sub=S.sub==='${k}'?null:'${k}';renderPanel()">${l}</button>`).join(''):'';
+  let rows=list;
+  if(S.tab==='doors'&&S.sub){
+    rows=rows.filter(b=>{const d=leadOf(b).door_check;
+      if(S.sub==='auto')return d==='Automatic door visible';
+      if(S.sub==='frame')return MODERNISE(d);
+      return d&&d!=='Automatic door visible'&&!MODERNISE(d);});
+  }
+  if(S.tab==='leads'&&S.sub){
+    rows=rows.filter(b=>{const l=leadOf(b);
+      if(S.sub==='hot')return l.door_check==='Automatic door visible'&&peopleOf(b).length;
+      if(S.sub==='door')return !!l.door_check;
+      return !l.door_check;});
+  }
+  document.getElementById('rows').innerHTML=rows.length?rows.map(b=>{
+    const l=leadOf(b), ppl=peopleOf(b);
+    const cls=pinClass(b);
+    const date=new Date(b.created_at).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+    const tags=[];
+    if(l&&l.door_check)tags.push(`<span class="tagp ${l.door_check==='Automatic door visible'?'ok':MODERNISE(l.door_check)?'warn':'mut'}">${DOORLBL[l.door_check].split(' · ')[0]}${l.door_subtype?' · '+esc(l.door_subtype):''}</span>`);
+    if(ppl.length)tags.push(`<span class="tagp blue">${ppl.length} contact${ppl.length>1?'s':''}</span>`);
+    if(l&&l.occupant_name)tags.push(`<span class="tagp mut">${esc(l.occupant_name)}</span>`);
+    if(l&&l.credits_spent)tags.push(`<span class="tagp cr">${l.credits_spent} cr</span>`);
+    if(b.excluded_reason)tags.push('<span class="tagp mut">Excluded</span>');
+    return `<div class="row ${S.sel===b.id?'sel':''} q-${cls}" onclick="openCard('${b.id}')">
+      <div class="r1"><span class="dot ${cls}"></span><span class="nm">${esc(b.name)}</span><span class="dt">${date}</span></div>
+      <div class="meta">${esc(b.address||'')}</div>
+      ${tags.length?`<div class="tags">${tags.join('')}</div>`:''}
+    </div>`;
+  }).join(''):'<div class="empty" style="padding:30px 16px">Zero buildings here. Scan the view or import addresses.</div>';
+  const bulk=document.getElementById('bulkbtn'), bulk2=document.getElementById('bulkbtn2');
+  const need1=tabFiltered(scoped()).filter(b=>{const l=leadOf(b);return !b.excluded_reason&&(!l||!l.owner_name);}).length;
+  const need2=tabFiltered(scoped()).filter(b=>{const l2=leadOf(b);return !b.excluded_reason&&l2&&l2.occupant_name&&peopleOf(b).length===0;}).length;
+  bulk.innerHTML='Find owners · <b>'+need1*CR.resolve_owner+' cr</b>'; bulk.disabled=!need1;
+  bulk2.innerHTML='Find contacts · <b>'+need2*CR.find_contacts+' cr</b>'; bulk2.disabled=!need2;
+  document.getElementById('p-note').textContent=rows.length+' shown';
+}
+
+/* ---------- search suggest ---------- */
+function qSuggest(v){
+  const box=document.getElementById('qsug'); if(!box)return;
+  if(!v||v.length<2){box.innerHTML='';box.style.display='none';return}
+  const q=v.toLowerCase();
+  const hits=S.buildings.filter(b=>(b.name||'').toLowerCase().includes(q)).slice(0,6);
+  if(!hits.length){box.innerHTML='';box.style.display='none';return}
+  box.innerHTML=hits.map(b=>`<div class="qs" onmousedown="pickSug('${b.id}')">${esc(b.name)}<span>${esc(b.address||'')}</span></div>`).join('');
+  box.style.display='block';
+}
+function pickSug(bid){
+  const b=S.buildings.find(x=>x.id===bid);
+  document.getElementById('q').value=b?b.name:'';
+  S.q=b?b.name:'';
+  document.getElementById('qsug').style.display='none';
+  render(); if(b)openCard(bid);
+}
+function qKey(e){ if(e.key==='Escape'){e.target.value='';S.q='';document.getElementById('qsug').style.display='none';render();} }
+document.addEventListener('click',e=>{const s=document.getElementById('qsug'); if(s&&!e.target.closest('.search'))s.style.display='none';});
+
+/* ---------- shared small helpers ---------- */
+function esc(s){return (s==null?'':String(s)).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(window._tt);window._tt=setTimeout(()=>t.style.display='none',2600);}
 
 /* ---------- card ---------- */
-function closeCard(){ document.getElementById('card').classList.remove('open'); S.sel=null; }
-function openCard(id,silent){
-  const b=S.buildings.find(x=>x.id===id); if(!b) return;
-  S.sel=id;
-  const l=leadOf(b), ppl=peopleOf(b).filter(p=>!p.dismissed).sort((x,y)=>pRank(y)-pRank(x)), c=document.getElementById('card');
-  const lt=leadType(l);
-  const sv = b.lat&&GMAPS_KEY
-    ? `<img src="${svUrl(b,150,118)}" style="cursor:zoom-in;width:150px;height:118px;object-fit:cover;border-radius:6px" onclick="openSV('${b.id}')" title="Open the door check">`
-    : 'Street View';
-  const gmapLink='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(b.name+' '+(b.address||CITY))+(b.place_id&&b.place_id.startsWith('ChIJ')?'&query_place_id='+b.place_id:'');
-  const exl={under_contract:'Under contract · installed base',closed:'Closed down',duplicate:'Duplicate',out_of_scope:'Filed under Excluded'};
-  let foot='';
-  if(b.excluded_reason){
-    foot=`<span class="fnote">${exl[b.excluded_reason]||'Excluded'}</span><button class="btn" onclick="reopenB('${b.id}')">Reopen</button>`;
-  } else {
-    const doorGood=!!(l&&(l.door_check==='Automatic door visible'||MODERNISE(l.door_check)));
-    const disc=`<button class="btn" style="border-color:transparent;color:var(--wc-red)" onclick="discardB('${b.id}')">${b.vertical==='imported'&&!l?'Remove':'Discard'}</button>`;
-    if(l&&l.atlas_site_id){
-      foot='';
-    } else {
-      const ib=(doorGood&&l&&l.occupant_name ? `<span class="fnote"></span><button class="btn primary" onclick="openIB('${b.id}')">Save lead for activation</button>` : '<span class="fnote"></span>');
-      foot=disc+ib;
-    }
-  }
-  c.innerHTML=`
-    <button class="close" onclick="closeCard()">×</button>
-    <div class="cbody">
-    <div class="klbl">${b.excluded_reason?'Excluded building':(l&&l.atlas_site_id?'Installed base site':(l?'Lead':'Building'))}</div>
-    <div style="display:flex;align-items:flex-start;gap:10px;padding-right:26px">
-      <h2 style="flex:1;min-width:0;margin:0;padding-right:0;cursor:pointer" title="Open the full page" onclick="openLeadPage('${b.id}')">${esc(b.name)}</h2>
-      <div style="flex:none;display:flex;flex-direction:column;gap:5px;align-items:flex-end;margin-top:2px">
-        ${lt?`<span class="pillt ${lt.cls}">${lt.lbl}</span>`:''}
-        <button class="pillo" style="cursor:pointer" title="Correct the category" onclick="openCatPick('${b.id}')">${esc(catLbl(b))}</button>
-      </div>
-    </div>
-    <div class="addr">${esc(b.address||CITY)} <a class="maplink" href="${gmapLink}" target="_blank" rel="noopener" title="Open in Google Maps">Maps &#8599;</a></div>
-    <div style="display:flex;gap:14px;align-items:flex-start;margin-top:12px">
-      <div style="flex:none;width:150px">
-        ${(l&&l.door_view&&l.door_view.pano)?`<div style="font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--wc-text-2);margin-bottom:2px">Tagged door</div>`:``}
-        <div class="img" style="width:150px;height:118px;overflow:hidden;border-radius:6px">${sv}</div>
-        <div style="display:flex;gap:5px;margin-top:5px;justify-content:center">
-          <button class="clbtn" style="margin:0;padding:3px 9px" onclick="openSV('${b.id}','out')">Street</button>
-          <button class="clbtn" style="margin:0;padding:3px 9px" onclick="openSV('${b.id}','inn')">Inside</button>
-        </div>
-        ${(l&&l.door_view&&l.door_view.pano)?`<div style="margin-top:7px"><div style="font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--wc-text-2);margin-bottom:2px">Street view</div><img src="${svUrlPlain(b,150,70)}" style="width:150px;height:70px;object-fit:cover;border-radius:4px;cursor:zoom-in" onclick="openSV('${b.id}','out')" title="Open the live street view"></div>`:``}
-      </div>
-      ${checkTable(b,l,ppl)}
-    </div>
-    <div class="sec"><div class="sl">Contacts</div>
-      <div class="clist">
-      ${ppl.length? ppl.map(p=>`<div class="prow"><div style="flex:1;min-width:0">
-          <div class="pn" style="cursor:pointer;color:var(--wc-blue-d50)" onclick="openPerson('${p.id}');event.stopPropagation()">${esc(p.full_name)} ${confChip(p)}</div>
-          <div class="pt">${esc(p.title||'')}${p.email?' · '+esc(p.email):''}</div>
-        </div>${p.email?`<span class="estat ${p.email_status}" style="cursor:pointer;flex:none" title="The proof behind this verdict" onclick="openProof('${p.id}')">${estLabel(p.email_status)}</span>`:''}
-        <button class="clbtn ${p.in_contact_list?'in':''}" style="flex:none" onclick="${p.in_contact_list?'openCL()':`toggleCL('${p.id}',true)`};event.stopPropagation()">${p.in_contact_list?'In work list · open ›':'Add to work list'}</button></div>`).join('')
-       : '<div class="empty">No contacts yet.</div>'}
-      </div>
-    </div>
-    </div>
-    <div class="cfoot"><button class="btn ${l&&l.atlas_site_id?'primary':''}" style="${l&&l.atlas_site_id?'flex:1':''}" onclick="openLeadPage('${b.id}')">${l&&l.atlas_site_id?'View site and contacts':'Full page'}</button>${foot}</div>`;
-  c.classList.add('open');
-  if(b.lat&&window.google&&google.maps&&google.maps.StreetViewService&&!((window._svCache||{})[b.id])){
-    resolvePano(b,(hit)=>{ if(hit&&S.sel===b.id){ const im=document.querySelector('#card .img img'); if(im) im.src=svUrl(b,150,118); } });
-  }
-  if(!silent) renderPanel(), renderPins();
+function openCard(bid,keep){
+  const b=S.buildings.find(x=>x.id===bid); if(!b)return;
+  S.sel=bid; if(!keep){renderPins();renderPanel();}
+  const l=leadOf(b), ppl=peopleOf(b);
+  const el=document.getElementById('card');
+  const sv=`<div class="sv"><div class="img" ${b.lat?`onclick="openSV('${b.id}')" style="cursor:pointer"`:''}>${b.lat&&GMAPS_KEY?`<img src="${svUrl(b,300,210)}">`:'Street view'}</div>
+    <div class="statrow">
+      <div class="s"><div class="l">Vertical</div><div class="v" style="font-size:14px;font-family:var(--font-display)">${esc(b.vertical||'—')}</div></div>
+      <div class="s"><div class="l">Credits</div><div class="v">${(l&&l.credits_spent)||0}</div></div>
+      <div class="s"><div class="l">Contacts</div><div class="v">${ppl.length}</div></div>
+      <div class="s"><div class="l">Door</div><div class="v" style="font-size:13px;font-family:var(--font-display)">${l&&l.door_check?esc(DOORLBL[l.door_check].split(' · ')[0]):'—'}</div></div>
+    </div></div>`;
+  const own=l&&(l.owner_name||l.occupant_name)?`<div class="sec"><div class="sl">Occupant & owner</div>
+    ${l.occupant_name?`<div class="orow"><span class="rolechip occ">Occupant</span><div><div class="on">${esc(l.occupant_name)}</div><div class="src">${esc(l.occupant_source||'')}</div></div></div>`:''}
+    ${l.owner_name?`<div class="orow"><span class="rolechip owner">Owner</span><div><div class="on">${esc(l.owner_name)}</div><div class="src">${esc(l.owner_source||'')}</div></div></div>`:''}
+  </div>`:'';
+  const people=ppl.length?`<div class="sec"><div class="sl">People</div>${ppl.map(p=>prow(p)).join('')}</div>`:'';
+  const acts=[];
+  if(!l) acts.push(`<button class="btn primary" onclick="createLead('${b.id}')">Mark of interest</button>`);
+  if(b.lat) acts.push(`<button class="btn" onclick="openSV('${b.id}')">Door check · <b>1 cr</b></button>`);
+  if(l&&!l.occupant_name) acts.push(`<button class="btn" onclick="act('resolve_owner','${b.id}')">Occupant & owner · <b>2 cr</b></button>`);
+  if(l&&l.occupant_name&&!ppl.length) acts.push(`<button class="btn" onclick="act('find_contacts','${b.id}')">Find contacts · <b>3 cr</b></button>`);
+  if(l) acts.push(`<button class="btn" onclick="openLeadPage('${b.id}')">Open record</button>`);
+  acts.push(b.excluded_reason
+    ?`<button class="btn" onclick="reopenB('${b.id}')">Reopen</button>`
+    :`<button class="txtbtn" onclick="discardB('${b.id}')">Exclude</button>`);
+  el.innerHTML=`<button class="close" onclick="closeCard()">×</button>
+    <div class="klbl">${esc(b.vertical||'building')}</div>
+    <h2>${esc(b.name)}</h2>
+    <div class="addr">${esc(b.address||'')}</div>
+    <div class="chips">${l?`<span class="pillf lead">Of interest</span>`:`<span class="pillo">Candidate</span>`}${ppl.length?`<span class="pillf wc">${ppl.length} contact${ppl.length>1?'s':''}</span>`:''}</div>
+    ${sv}${own}${people}
+    <div class="actions">${acts.join('')}</div>`;
+  el.classList.add('open');
 }
-/* the lead type follows the door check */
-function leadType(l){
-  const d=l&&l.door_check;
-  if(!d) return null;
-  if(d==='Automatic door visible') return {lbl:'Service · maintenance contract',cls:''};
-  if(MODERNISE(d)) return {lbl:'Modernisation · new door installation',cls:'mod'};
-  if(d==='Manual door visible') return {lbl:'Closed',cls:'out'};
-  return {lbl:'Service · confirm by call',cls:''};
+function closeCard(){document.getElementById('card').classList.remove('open');S.sel=null;renderPins();renderPanel();}
+function prow(p){
+  const conf=confChip(p);
+  return `<div class="prow">
+    <div><div class="pn">${esc(p.full_name)} ${conf}</div><div class="pt">${esc(p.title||'')}</div>
+    ${p.email?`<div class="pe">${esc(maskEmail(p.email))} <a href="${teamsUrl(p.email)}" target="_blank" rel="noopener" class="maplink">Teams ↗</a></div>`:''}</div>
+    <div class="right"><span class="estat ${esc(p.email_status||'unchecked')}">${estLabel(p.email_status)}</span><br>
+    <button class="clbtn ${p.in_contact_list?'in':''}" onclick="event.stopPropagation();toggleCL('${p.id}',${p.in_contact_list?'false':'true'})">${p.in_contact_list?'In work list ✓':'+ Work list'}</button></div>
+  </div>`;
 }
-function fmtD(x){ return x?new Date(x).toLocaleDateString('en-GB',{day:'numeric',month:'short'}):''; }
-/* the check table: each row carries its header top left, then the result and its source */
-function checkTable(b,l,ppl){
-  const pend=(l&&S.intentsByLead[l.id])?S.intentsByLead[l.id].map(i=>i.kind):[];
-  const d=l&&l.door_check;
-  const row=(cls,hdr,go,body,click)=>`<div class="step ${cls}"${click?` onclick="${click}" style="cursor:pointer"`:''}><div class="shead"><span class="lbl">${hdr}</span>${go?`<span class="go">${go}</span>`:''}</div><div class="val">${body}</div></div>`;
-  const rows=[];
-  if(d){
-    const cls=d==='Manual door visible'?'out':(MODERNISE(d)?'mod':'done');
-    rows.push(row(cls,'Door presence','',`<div class="v">${DOORLBL[d]||esc(d)}${l.door_subtype?' · '+esc(l.door_subtype):''}</div><div class="s">Street View · ${fmtD(l.door_check_at)}</div>`,`openSV('${b.id}')`));
-  } else {
-    rows.push(row('cur','Door presence',`Run · ${CR.door_check} cr ›`,`<div class="v">Check the door</div>`,`openSV('${b.id}')`));
-  }
-  const cands=(l&&l.occupant_candidates)||[];
-  if(pend.indexOf('resolve_owner')>=0&&!(l&&l.occupant_name)){
-    rows.push(row('run','Occupant · Owner','',`<div class="v"><i class="spinb"></i>Identifying…</div>`));
-  } else if(l&&l.occupant_name){
-    const extra=(l.owner_name?' · owner '+esc(l.owner_name):'')+(l.decision_side?' · signs: '+({owner:'owner',occupant:'occupant',fm:'facilities'})[l.decision_side]:'')+(pend.indexOf('resolve_owner')>=0?' · register check running':'');
-    const hits=cands.length>1?`<div class="s" style="color:var(--wc-yellow-d25)" onclick="openOccPick('${b.id}');event.stopPropagation()">${cands.length} hits · review the pick ›</div>`:'';
-    rows.push(row('done','Occupant · Owner','',`<div class="v">${esc(l.occupant_name)}</div><div class="s" onclick="openSrcInfo('${b.id}')">${esc((l.occupant_source||'').split(' · ')[0]||'')}${extra}</div>${l.company_phone?`<div class="s">${esc(l.company_phone)} · company listing</div>`:''}${hits}`));
-  } else if(!d){
-    rows.push(row('later','Occupant · Owner',`${CR.resolve_owner} cr`,`<div class="v">Identify occupant &amp; owner</div>`));
-  } else if(d==='Manual door visible'){
-    rows.push(row('later','Occupant · Owner','',`<div class="v">—</div>`));
-  } else {
-    rows.push(row('cur','Occupant · Owner',`Run · ${CR.resolve_owner} cr ›`,`<div class="v">Identify occupant &amp; owner</div>`,`act('resolve_owner','${b.id}')`));
-  }
-  const errFC=(l&&S.errByLead&&S.errByLead[l.id]&&S.errByLead[l.id].find_contacts)||null;
-  const fcInt=((l&&S.intentsByLead[l.id])||[]).find(i=>i.kind==='find_contacts');
-  if(fcInt&&!ppl.length){
-    const fcFresh=fcInt.created_at&&(Date.now()-new Date(fcInt.created_at).getTime()<120000);
-    rows.push(row('run','Contact','',fcFresh
-      ?`<div class="v"><i class="spinb"></i>Searching…</div>`
-      :`<div class="v">Queued · AI pass</div><div class="s">live sources answered empty · the AI pass finishes it</div>`));
-  } else if(!ppl.length&&errFC){
-    rows.push(row('out','Contact',`Retry · ${CR.find_contacts} cr ›`,`<div class="v">Search came back empty</div><div class="s">${esc((errFC.result||'').slice(0,120))}</div>`,`act('find_contacts','${b.id}')`));
-  } else if(ppl.length){
-    const p=ppl[0];
-    rows.push(row('done','Contact','',`<div class="v">${esc(p.full_name)}${ppl.length>1?`<span style="margin-left:6px;font-size:11px;font-weight:700;color:var(--wc-blue-d50)">+${ppl.length-1}</span>`:''}${p.email?`<span class="estat ${p.email_status}" style="margin-left:6px" onclick="openProof('${p.id}');event.stopPropagation()">${estLabel(p.email_status)}</span>`:''}</div><div class="s" onclick="openProof('${p.id}')">${esc(p.source||'')} · ${fmtD(p.created_at)}</div>`));
-  } else if(d==='Manual door visible'){
-    rows.push(row('later','Contact','',`<div class="v">—</div>`));
-  } else if(l&&l.occupant_name){
-    rows.push(row('cur','Contact',`Run · ${CR.find_contacts} cr ›`,`<div class="v">Find contacts</div>`,`act('find_contacts','${b.id}')`));
-  } else {
-    rows.push(row('later','Contact',`${CR.find_contacts} cr`,`<div class="v">Find contacts</div>`,`toast('Needs a named occupant first.')`));
-  }
-  return `<div class="checks">${rows.join('')}</div>`;
-}
-/* category correction: the pill opens this picker */
-function openCatPick(bid){
-  const b=S.buildings.find(x=>x.id===bid); if(!b) return;
-  const subs={}; S.buildings.forEach(x=>{ if(inCountry(x)&&x.vertical===b.vertical&&x.subtype) subs[x.subtype]=(subs[x.subtype]||0)+1; });
-  const opts=Object.keys(subs).sort((a2,b2)=>subs[b2]-subs[a2]).slice(0,8);
-  if(b.subtype&&opts.indexOf(b.subtype)<0) opts.unshift(b.subtype);
-  window._catFor=bid; window._catOpts=opts;
-  document.getElementById('pm-name').textContent='Correct the category · '+b.name;
-  document.getElementById('pm-body').innerHTML=
-    '<div class="mnote">Category labels in this vertical</div>'+
-    opts.map((s,i)=>`<div class="cand ${s===b.subtype?'sel':''}" onclick="saveCat(${i})"><div style="flex:1"><div class="nm">${esc(s)}</div><div class="tt">${esc(vlabel(b.vertical))}</div></div>${s===b.subtype?'<span class="tt">current</span>':''}</div>`).join('')+
-    '<div class="cand" onclick="saveCatAsk()"><div style="flex:1"><div class="nm">Other…</div><div class="tt">Type the label</div></div></div>';
-  const btn=document.getElementById('pm-enrich'); btn.style.display='none';
-  document.getElementById('pmodal').classList.add('open');
-}
-async function saveCat(i){
-  const bid=window._catFor, sub=(window._catOpts||[])[i]; if(!bid||!sub) return;
-  await sb.from('buildings').update({subtype:sub}).eq('id',bid);
-  closePerson(); toast('Category saved · '+sub); await refresh(); openCard(bid,true);
-}
-async function saveCatAsk(){
-  const s=prompt('Category label'); if(!(s&&s.trim())) return;
-  const bid=window._catFor;
-  await sb.from('buildings').update({subtype:s.trim()}).eq('id',bid);
-  closePerson(); toast('Category saved · '+s.trim()); await refresh(); openCard(bid,true);
-}
-/* occupant picker: sources disagreed, the user settles it */
-function openOccPick(bid){
-  const b=S.buildings.find(x=>x.id===bid), l=leadOf(b); if(!l) return;
-  const cands=l.occupant_candidates||[];
-  window._occFor=bid;
-  document.getElementById('pm-name').textContent='Pick the occupant · '+b.name;
-  document.getElementById('pm-body').innerHTML=
-    '<div class="mnote">AI match: name, address, register entry</div>'+
-    cands.map((cd,i)=>`<div class="cand ${cd.name===l.occupant_name?'sel':''}" onclick="pickOcc(${i})"><div style="flex:1"><div class="nm">${esc(cd.name)}</div><div class="tt">${esc(cd.source||'')}</div></div><div class="match"><div class="n">${cd.score!=null?cd.score+'%':''}</div><div class="t">AI match</div></div></div>`).join('');
-  const btn=document.getElementById('pm-enrich'); btn.style.display='none';
-  document.getElementById('pmodal').classList.add('open');
-}
-async function pickOcc(i){
-  const bid=window._occFor, l=leadOf(S.buildings.find(x=>x.id===bid));
-  const cd=(l&&l.occupant_candidates||[])[i]; if(!cd) return;
-  await sb.from('leads').update({occupant_name:cd.name,occupant_source:(cd.source||'candidate')+' · picked by user'}).eq('id',l.id);
-  closePerson(); toast('Occupant set · '+cd.name); await refresh(); openCard(bid,true);
-}
-/* ownership proof: who found the occupant and the owner */
-function openSrcInfo(bid){
-  const b=S.buildings.find(x=>x.id===bid), l=leadOf(b); if(!l) return;
-  const kv=(lb,v)=>'<div class="kv"><div class="l">'+lb+'</div><div class="v">'+v+'</div></div>';
-  document.getElementById('pm-name').textContent='Proof · '+b.name;
-  document.getElementById('pm-body').innerHTML=
-    kv('Occupant',esc(l.occupant_name||'N/A'))+kv('Found by',esc(l.occupant_source||'unrecorded'))+
-    kv('Owner',esc(l.owner_name||'N/A'))+(l.owner_source?kv('Found by',esc(l.owner_source)):'')+
-    (l.company_phone?kv('Company phone',esc(l.company_phone)+' · listing'):'')+
-    kv('Contract signer',l.decision_side?({owner:'Owner',occupant:'Occupant',fm:'Facilities company'})[l.decision_side]:'To determine');
-  const btn=document.getElementById('pm-enrich'); btn.style.display='none';
-  document.getElementById('pmodal').classList.add('open');
-}
-/* the basket: every check in progress, across the map */
-function openBasket(){
-  const KL={resolve_owner:'Occupant & owner',find_contacts:'Contact search',check_email:'Email check',door_check:'Door check',scan:'Map scan',import:'Import',rebase:'Rebase',move_to_ib:'Installed base'};
-  /* contact search runs live at click time; the AI pass at :49 is the chain's last link */
-  const nxt=new Date(); nxt.setMinutes(49,0,0); if(Date.now()>nxt.getTime()) nxt.setHours(nxt.getHours()+1);
-  const nt=nxt.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
-  const items=(S.pendingIntents||[]).map(it=>{
-    const bid=it.payload&&it.payload.building_id;
-    const b=bid?S.buildings.find(x=>x.id===bid):null;
-    const nm=b?b.name:(it.payload&&(it.payload.site_name||it.payload.query))||vlabel((it.payload&&it.payload.vertical)||'')||'';
-    const tt=it.created_at?new Date(it.created_at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'';
-    const ld=b?leadOf(b):null;
-    let k=KL[it.kind]||it.kind;
-    if(it.kind==='resolve_owner'&&ld&&ld.occupant_name) k='Register check';
-    const fresh=it.created_at&&(Date.now()-new Date(it.created_at).getTime()<120000);
-    const live=it.kind==='find_contacts';
-    return {k:k,n:nm,t:tt,bid:bid,fresh:fresh,live:live};
-  });
-  document.getElementById('pm-name').textContent='In progress · '+items.length;
-  document.getElementById('pm-body').innerHTML=items.length
-    ? items.map(x=>`<div class="kv" ${x.bid?`style="cursor:pointer" onclick="closePerson();openCard('${x.bid}')"`:''}><div class="l">${x.k}</div><div class="v">${x.fresh?'<i class="spinb"></i>':''}${esc(x.n)} <span style="color:var(--wc-text-3);font-weight:400">· ${x.t}${x.fresh?'':' · AI worker '+nt}</span></div></div>`).join('')
-    : '<div class="empty">The basket is empty.</div>';
-  const btn=document.getElementById('pm-enrich'); btn.style.display='none';
-  document.getElementById('pmodal').classList.add('open');
-}
+
 /* the installed base: every handed-over site, with its tagged frame; a row opens the site page */
 function openIBList(){
   const rows=[];
