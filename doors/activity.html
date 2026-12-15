@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sales activity — ATLAS Lead Finder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Open+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{
+  --wc-blue:#58BEEF;--wc-blue-l80:#dcf2fc;--wc-blue-l60:#b9e5f9;--wc-blue-l40:#95d8f7;
+  --wc-blue-d25:#129ede;--wc-blue-d50:#0C6994;
+  --wc-dark:#2D323E;--wc-dark-grad:#3d4451;
+  --wc-yellow:#FBB24C;--wc-yellow-l80:#fef0db;--wc-yellow-d25:#f08e05;--wc-yellow-d50:#a05f04;
+  --wc-red:#D93235;--wc-turq:#10A8A9;--wc-turq-l80:#c4f9f9;
+  --wc-green:#00cc00;--wc-green-d25:#009900;--wc-green-l80:#c2ffc2;
+  --wc-text:#1a1a1a;--wc-text-2:#6c757d;--wc-text-3:#9ca3af;
+  --wc-border:#e1e4e8;--wc-border-soft:#f1f3f5;--wc-bg:#f8f9fa;--wc-surface:#ffffff;--wc-surface-blue:#f8fbff;
+  --radius-sm:4px;--radius-md:6px;--radius-lg:8px;
+  --shadow-subtle:0 2px 12px rgba(0,0,0,0.04);--shadow-medium:0 4px 16px rgba(0,0,0,0.08);
+  --font-display:'IBM Plex Sans',sans-serif;--font-mono:'IBM Plex Mono',ui-monospace,monospace;--font-body:'Open Sans',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font-body);color:var(--wc-text);background:var(--wc-bg);font-size:14px}
+button{font-family:inherit;cursor:pointer}
+a{color:var(--wc-blue-d50)}
+.topbar{height:52px;background:#fff;border-bottom:3px solid var(--wc-blue);display:flex;align-items:center;padding:0 20px;gap:14px}
+.topbar .wclogo{height:26px;display:block}
+.topbar .brand{margin-left:auto;font-family:var(--font-display);font-weight:700;font-size:13px;letter-spacing:.04em;color:var(--wc-dark)}
+.crumb{min-height:48px;background:#fff;border-bottom:1px solid #d5d9e0;display:flex;align-items:center;gap:10px;padding:0 32px;font-family:var(--font-display);font-size:15px;font-weight:600}
+.crumb span{color:var(--wc-text-3)}
+.crumb a{color:var(--wc-text-2);font-weight:400;text-decoration:none}
+.wrap{max-width:1200px;margin:0 auto;padding:24px 24px 56px;display:flex;flex-direction:column;gap:20px}
+.filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chip{background:#fff;border:1px solid #d5d9e0;border-radius:16px;min-height:32px;display:inline-flex;align-items:center;padding:0 13px;font-family:var(--font-display);font-size:13px;font-weight:600;box-shadow:var(--shadow-subtle)}
+.chip.active{background:var(--wc-dark);border-color:var(--wc-dark);color:#fff}
+.chip b{font-family:var(--font-mono);font-weight:600;color:var(--wc-text-2);margin-left:5px}
+.chip.active b{color:var(--wc-blue)}
+.kpis{display:grid;grid-template-columns:repeat(7,1fr);gap:10px}
+.kpi{background:#fff;border:1px solid var(--wc-border);border-radius:var(--radius-md);padding:12px 14px}
+.kpi .l{font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--wc-text-2);font-family:var(--font-display);font-weight:600}
+.kpi .n{font-family:var(--font-mono);font-weight:700;font-size:22px;color:var(--wc-blue-d50);margin-top:3px}
+.kpi.good .n{color:var(--wc-green-d25)}
+.kpi .s{font-size:11px;color:var(--wc-text-2);margin-top:2px}
+.card{background:#fff;border:1px solid var(--wc-border);border-radius:var(--radius-md);box-shadow:var(--shadow-subtle)}
+.card .hd{display:flex;align-items:baseline;gap:10px;padding:13px 18px;border-bottom:1px solid var(--wc-border-soft)}
+.card .hd h2{font-family:var(--font-display);font-size:15px;font-weight:600}
+.card .hd .n{color:var(--wc-text-2);font-size:12.5px}
+.card .bd{padding:14px 18px}
+.funnel{display:flex;gap:6px;align-items:stretch}
+.fstep{flex:1;border:1px solid var(--wc-border);border-radius:var(--radius-md);padding:10px 12px;position:relative}
+.fstep::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--wc-blue);border-radius:3px 0 0 3px}
+.fstep.last::before{background:var(--wc-green-d25)}
+.fstep .l{font-size:9.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--wc-text-2);font-family:var(--font-display);font-weight:600}
+.fstep .n{font-family:var(--font-mono);font-weight:700;font-size:19px;color:var(--wc-blue-d50)}
+.fstep.last .n{color:var(--wc-green-d25)}
+.fstep .p{font-family:var(--font-mono);font-size:11px;color:var(--wc-text-2)}
+table{width:100%;border-collapse:collapse}
+th{font-family:var(--font-display);font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--wc-text-2);text-align:left;padding:8px 10px;background:var(--wc-bg);border-bottom:1px solid var(--wc-border)}
+td{padding:9px 10px;border-bottom:1px solid var(--wc-border-soft);font-family:var(--font-mono);font-size:13px}
+td.t{font-family:var(--font-display);font-weight:600}
+tr:hover td{background:var(--wc-surface-blue)}
+.cell{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:3px 10px;font-family:var(--font-display);font-size:11.5px;font-weight:600;border:0;background:transparent}
+.cell.done{background:var(--wc-green-l80);color:#0a5d0a}
+.cell.run{background:var(--wc-yellow-l80);color:var(--wc-yellow-d50)}
+.cell.park{background:var(--wc-border-soft);color:var(--wc-text-2)}
+.cell.open{border:1px dashed #d5d9e0;color:var(--wc-text-2);font-weight:500}
+.cell.sel{outline:2px solid var(--wc-blue);outline-offset:1px}
+.bar{height:6px;border-radius:3px;background:var(--wc-border-soft);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--wc-green-d25)}
+.pill-off{background:var(--wc-yellow-l80);color:var(--wc-yellow-d50);border-radius:999px;padding:2px 9px;font-family:var(--font-display);font-size:11px;font-weight:600}
+.note{font-size:12px;color:var(--wc-text-2)}
+.legend{display:flex;gap:16px;align-items:center;font-family:var(--font-display);font-size:12.5px;padding:10px 18px;border-top:1px solid var(--wc-border-soft);flex-wrap:wrap}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:0}
+.dot.g{background:var(--wc-green-d25)}.dot.y{background:var(--wc-yellow-d25)}.dot.gr{background:#9ca3af}
+.actbar{display:flex;gap:10px;align-items:center;padding:10px 18px;border-top:1px solid var(--wc-border-soft);background:var(--wc-surface-blue);font-family:var(--font-display);font-size:13px}
+.actbar .who{font-weight:600}
+.btn{border-radius:var(--radius-sm);font-family:var(--font-display);font-size:12.5px;padding:7px 13px;border:1px solid var(--wc-border);background:#fff;color:var(--wc-text)}
+.btn.primary{background:var(--wc-dark);border-color:var(--wc-dark);color:#fff;font-weight:600}
+.gate{max-width:420px;margin:80px auto;background:#fff;border:1px solid var(--wc-border);border-radius:var(--radius-lg);box-shadow:var(--shadow-medium);padding:30px 34px;font-family:var(--font-display)}
+.gate h1{font-size:18px;margin-bottom:6px}
+.gate p{font-family:var(--font-body);font-size:13.5px;color:var(--wc-text-2)}
+.empty{padding:18px;color:var(--wc-text-2);font-size:13px}
+@media (max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}.funnel{flex-direction:column}}
+</style>
+</head>
+<body>
+<div class="topbar"><img class="wclogo" id="wclogo" alt="Wisechain" style="display:none"><div class="brand">ATLAS Lead Finder</div></div>
+<div class="crumb"><a href="./">Home</a> <span>›</span> <a href="./">Installed base</a> <span>›</span> Sales activity</div>
+<div id="main" class="wrap"><div class="empty">Loading the activity data…</div></div>
+
+<script>
+var SB = supabase.createClient('https://eecffqtgogdbwgcbfstw.supabase.co','sb_publishable_kk_5pzbhCNyu5hWutPMwwg_hEd4ALcT');
+var D = { country:'All', sel:null };
+var ACT = { scan:'Map scan', resolve_owner:'Occupant & owner', find_contacts:'Contact search', door_check:'Door check', check_email:'Email check', import:'Import', move_to_ib:'Hand over', rebase:'Rebase' };
+var UNIT = { scan:5, resolve_owner:2, find_contacts:3, door_check:1, check_email:1, import:1, move_to_ib:0, rebase:1 };
+
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+function fmtD(s){ if(!s) return ''; var d=new Date(s); return d.getDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]; }
+function fmtDT(s){ var d=new Date(s); return fmtD(s)+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
+function num(n){ return (n||0).toLocaleString('en-GB').replace(/,/g,' '); }
+
+/* the topbar logo comes from the Lead finder page itself, so both pages show one asset */
+fetch('./').then(function(r){return r.text();}).then(function(t){
+  var m = t.match(/src="(data:image\/png;base64,[^"]+)"/);
+  var img = document.getElementById('wclogo');
+  if(m && img){ img.src = m[1]; img.style.display='block'; }
+}).catch(function(){});
+
+async function boot(){
+  var s = await SB.auth.getSession();
+  if(!s.data.session){
+    document.getElementById('main').innerHTML =
+      '<div class="gate"><h1>Sign in first</h1><p>This page reads the live workspace. <a href="./">Open the Lead finder</a>, sign in, and come back here.</p></div>';
+    return;
+  }
+  var r = await Promise.all([
+    SB.from('tenants').select('id,name').limit(1),
+    SB.from('v_kpis').select('*').single(),
+    SB.from('v_coverage').select('*'),
+    SB.from('v_scan_last').select('*'),
+    SB.from('v_ib_country').select('*'),
+    SB.from('v_credit_actions').select('*'),
+    SB.from('assignments').select('*'),
+    SB.from('scans').select('vertical,bounds,buildings_found,finished_at,status,created_at').order('created_at',{ascending:false}).limit(8)
+  ]);
+  var err = r.find(function(x){return x.error;});
+  if(err){ document.getElementById('main').innerHTML = '<div class="gate"><h1>The data read failed</h1><p>'+esc(err.error.message)+'</p></div>'; return; }
+  D.tenant = (r[0].data||[])[0];
+  D.k = r[1].data; D.cov = r[2].data||[]; D.sl = r[3].data||[]; D.ib = r[4].data||[]; D.cr = r[5].data||[]; D.asg = r[6].data||[]; D.scans = r[7].data||[];
+  render();
+}
+
+function covRows(){ return D.country==='All' ? D.cov : D.cov.filter(function(c){return c.country===D.country;}); }
+function asgKey(c,a,v){ return c+'|'+a+'|'+v; }
+function asgMap(){ var m={}; D.asg.forEach(function(a){ m[asgKey(a.country,a.area,a.vertical)]=a; }); return m; }
+function slMap(){ var m={}; D.sl.forEach(function(s){ m[(s.area||'')+'|'+s.vertical]=s; }); return m; }
+
+function cellState(c, am, sm){
+  var a = am[asgKey(c.country,c.area,c.vertical)];
+  if(a && a.status==='closed') return {cls:'done', txt:'✓ '+fmtD(a.closed_at||a.updated_at)};
+  if(a && a.status==='parked') return {cls:'park', txt:'parked'};
+  if(c.open_candidates>0) return {cls:'run', txt:c.open_candidates+' open'};
+  var s = sm[(c.area||'')+'|'+c.vertical];
+  if(s && s.last_scan) return {cls:'done', txt:'✓ scanned '+fmtD(s.last_scan)};
+  return {cls:'open', txt:'open'};
+}
+
+function render(){
+  var k = D.k, rows = covRows(), am = asgMap(), sm = slMap();
+  var openSum = rows.reduce(function(t,c){return t+c.open_candidates;},0);
+
+  var countries = {};
+  D.cov.forEach(function(c){ countries[c.country]=(countries[c.country]||0)+c.total; });
+  var chips = ['All'].concat(Object.keys(countries).sort(function(a,b){return countries[b]-countries[a];}));
+  var filt = '<div class="filters">'+chips.map(function(c){
+    var n = c==='All' ? k.buildings : countries[c];
+    return '<button class="chip'+(D.country===c?' active':'')+'" onclick="D.country=\''+esc(c)+'\';D.sel=null;render()">'+esc(c)+' <b>'+num(n)+'</b></button>';
+  }).join('')+'</div>';
+
+  var kpis = '<div class="kpis">'+
+    kpi('Buildings scanned', k.buildings, k.excluded+' excluded')+
+    kpi('Open candidates', openSum, D.country==='All'?'every country':D.country)+
+    kpi('Leads', k.leads, k.door_checks+' door checks')+
+    kpi('With contact', k.with_contact, k.valid_emails+' valid emails', 'good')+
+    kpi('Phone numbers', k.phones, 'on contact rows')+
+    kpi('Handed over', k.handed, 'ATLAS sites', 'good')+
+    kpi('Credits spent', k.credits_spent, 'all time')+
+  '</div>';
+
+  var fn = [
+    ['Scanned', k.buildings], ['Door checks', k.door_checks], ['Leads', k.leads],
+    ['With contact', k.with_contact], ['Handed over', k.handed]
+  ];
+  var base = fn[0][1]||1;
+  var funnel = '<div class="card"><div class="hd"><h2>Lead funnel</h2><div class="n">all time · the whole workspace</div></div><div class="bd"><div class="funnel">'+
+    fn.map(function(f,i){ return '<div class="fstep'+(i===fn.length-1?' last':'')+'"><div class="l">'+f[0]+'</div><div class="n">'+num(f[1])+'</div><div class="p">'+Math.round(100*f[1]/base)+'%</div></div>'; }).join('')+
+  '</div></div></div>';
+
+  var verts = {};
+  rows.forEach(function(c){ verts[c.vertical]=(verts[c.vertical]||0)+c.total; });
+  var cols = Object.keys(verts).sort(function(a,b){return verts[b]-verts[a];}).slice(0,8);
+  var areas = {};
+  rows.forEach(function(c){ var key=(D.country==='All'?c.country+' · ':'')+c.area; areas[key]=areas[key]||{country:c.country,area:c.area,cells:{},total:0}; areas[key].cells[c.vertical]=c; areas[key].total+=c.total; });
+  var areaKeys = Object.keys(areas).sort(function(a,b){return areas[b].total-areas[a].total;});
+
+  var cov;
+  if(areaKeys.length===0){
+    cov = '<div class="card"><div class="hd"><h2>Coverage</h2></div><div class="empty">Zero scans in this country so far. Run a scan from the Lead finder map and the cells appear here.</div></div>';
+  } else {
+    var head = '<tr><th>Territory</th>'+cols.map(function(v){return '<th>'+esc(v)+'</th>';}).join('')+'</tr>';
+    var body = areaKeys.map(function(ak){
+      var a = areas[ak];
+      return '<tr><td class="t">'+esc(ak)+'</td>'+cols.map(function(v){
+        var c = a.cells[v];
+        if(!c) return '<td><span class="cell open" style="opacity:.35">—</span></td>';
+        var st = cellState(c, am, sm);
+        var id = asgKey(c.country,c.area,c.vertical);
+        var sel = D.sel===id ? ' sel' : '';
+        return '<td><button class="cell '+st.cls+sel+'" onclick="D.sel=D.sel===\''+esc(id)+'\'?null:\''+esc(id)+'\';render()" title="'+esc(c.total)+' buildings · '+esc(c.open_candidates)+' open">'+st.txt+'</button></td>';
+      }).join('')+'</tr>';
+    }).join('');
+    var act = '';
+    if(D.sel){
+      var p = D.sel.split('|');
+      var cur = am[D.sel];
+      var curTxt = cur ? cur.status : 'open';
+      act = '<div class="actbar"><span class="who">'+esc(p[1])+' · '+esc(p[2])+'</span><span class="note">status: '+esc(curTxt)+'</span>'+
+        '<span style="flex:1"></span>'+
+        '<button class="btn primary" onclick="setCell(\'closed\')">Close the cell</button>'+
+        '<button class="btn" onclick="setCell(\'parked\')">Park it</button>'+
+        '<button class="btn" onclick="setCell(\'open\')">Reopen</button></div>';
+    }
+    cov = '<div class="card"><div class="hd"><h2>Coverage · '+esc(D.country)+'</h2><div class="n">a cell is one territory and one segment · click a cell to close it, park it or reopen it</div></div>'+
+      '<div class="bd" style="overflow-x:auto"><table><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div>'+act+
+      '<div class="legend"><span><span class="dot g"></span>Closed · every hit has a decision</span><span><span class="dot y"></span>Open candidates left</span><span><span class="dot gr"></span>Open · zero scans so far</span></div></div>';
+  }
+
+  var ibRows = D.ib.slice().sort(function(a,b){return (b.contract+b.off_contract)-(a.contract+a.off_contract);});
+  var ibTotal = ibRows.reduce(function(t,r){return t+r.contract+r.off_contract;},0);
+  var ib = '<div class="card"><div class="hd"><h2>Install base overlay</h2><div class="n">'+num(ibTotal)+' uploaded addresses, live on the map</div></div><div class="bd" style="overflow-x:auto"><table>'+
+    '<thead><tr><th>Country</th><th>In contract</th><th>Off contract</th><th>Closed on site</th><th>AQS ≥ 8</th><th></th></tr></thead><tbody>'+
+    ibRows.map(function(r){ return '<tr><td class="t">'+esc(r.country||'Unassigned')+'</td><td>'+r.contract+'</td><td><span class="pill-off">'+r.off_contract+'</span></td><td>'+r.closed_on_site+'</td><td>'+r.aqs_ok+'%</td><td style="width:140px"><div class="bar"><i style="width:'+r.aqs_ok+'%"></i></div></td></tr>'; }).join('')+
+    '</tbody></table><p class="note" style="margin-top:10px">Off contract groups the retarget queue: weak address quality or a closed business on site. These rows show as amber pins on the map.</p></div></div>';
+
+  var cr = D.cr.slice().sort(function(a,b){return b.credits-a.credits;});
+  var credits = '<div class="card"><div class="hd"><h2>Credits by action</h2><div class="n">all time</div></div><div class="bd" style="overflow-x:auto"><table>'+
+    '<thead><tr><th>Action</th><th>Unit</th><th>Runs</th><th>Credits</th></tr></thead><tbody>'+
+    cr.map(function(c){ return '<tr><td class="t">'+esc(ACT[c.action]||c.action)+'</td><td>'+(UNIT[c.action]!=null?UNIT[c.action]:'')+'</td><td>'+c.runs+'</td><td>'+c.credits+'</td></tr>'; }).join('')+
+    '</tbody></table></div></div>';
+
+  var scans = '<div class="card"><div class="hd"><h2>Recent scans</h2><div class="n">the last '+D.scans.length+' runs</div></div><div class="bd" style="overflow-x:auto"><table>'+
+    '<thead><tr><th>When</th><th>Segment</th><th>Territory</th><th>Buildings</th><th>Status</th></tr></thead><tbody>'+
+    (D.scans.length ? D.scans.map(function(s){ return '<tr><td>'+fmtDT(s.finished_at||s.created_at)+'</td><td class="t">'+esc(s.vertical)+'</td><td>'+esc((s.bounds&&s.bounds.area)||'')+'</td><td>'+(s.buildings_found!=null?s.buildings_found:'')+'</td><td>'+esc(s.status)+'</td></tr>'; }).join('') : '<tr><td colspan="5" class="note">Zero scans so far.</td></tr>')+
+    '</tbody></table></div></div>';
+
+  document.getElementById('main').innerHTML = filt + kpis + funnel + cov + ib + credits + scans;
+}
+
+function kpi(l,n,s,cls){ return '<div class="kpi'+(cls?' '+cls:'')+'"><div class="l">'+l+'</div><div class="n">'+num(n)+'</div><div class="s">'+s+'</div></div>'; }
+
+async function setCell(st){
+  if(!D.sel || !D.tenant) return;
+  var p = D.sel.split('|');
+  var row = { tenant_id: D.tenant.id, country: p[0], area: p[1], vertical: p[2], status: st,
+    closed_at: st==='closed' ? new Date().toISOString() : null, updated_at: new Date().toISOString() };
+  var r = await SB.from('assignments').upsert(row, { onConflict: 'tenant_id,country,area,vertical' });
+  if(r.error){ alert('The save failed: '+r.error.message); return; }
+  var a = await SB.from('assignments').select('*');
+  D.asg = a.data || [];
+  render();
+}
+
+boot();
+</script>
+</body>
+</html>

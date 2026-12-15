@@ -1,5 +1,6 @@
 /* Install base overlay · ASSA ABLOY 1k upload · 15 Dec 2026
-   Loads after app.js/app2.js/app3.js. Layers ib_status pins, legend, cities and a toggle on top of the live code. */
+   Loads after app.js/app2.js/app3.js. Adds cities, install-base pins, map modes
+   (Prospection, Install base, Presence) and the presence tint per territory. */
 (function(){
   /* new cities so the AT, PT and US rows of the upload have a home on the map */
   CITIES['Vienna']={country:'Austria',areas:{
@@ -18,9 +19,15 @@
   document.head.insertAdjacentHTML('beforeend','<style>'+
     '.pin.ibc{background:var(--wc-green-d25)!important;border-color:#fff!important}'+
     '.pin.ibo{background:var(--wc-yellow-d25)!important;border-color:#fff!important}'+
+    '.mmode{border:1px solid #d5d9e0;background:#fff;color:var(--wc-text);border-radius:999px;'+
+    'padding:4px 12px;font-family:var(--font-display);font-size:12px;font-weight:600;cursor:pointer}'+
+    '.mmode.on{background:var(--wc-dark);border-color:var(--wc-dark);color:#fff}'+
     '</style>');
 
-  S.showIB = true;
+  /* three map modes: prospect = the scan funnel, ib = the uploaded install base,
+     both = the presence view with the territory tint */
+  S.mapMode = 'prospect';
+  S.showIB = false;
 
   window.ibList = function(){
     if(!S.showIB) return [];
@@ -47,24 +54,72 @@
     return el;
   };
 
-  /* inject the overlay rows into the pin pass only */
+  /* the pin pass follows the mode */
   var _renderPins = renderPins;
   renderPins = function(){
     var _tf = tabFiltered;
-    tabFiltered = function(list){ return _tf(list).concat(ibList()); };
+    if(S.mapMode==='ib') tabFiltered = function(){ return ibList(); };
+    else if(S.mapMode==='both') tabFiltered = function(list){ return _tf(list).concat(ibList()); };
     try { _renderPins(); } finally { tabFiltered = _tf; }
   };
 
-  /* toggle chip at the end of the category row */
-  var _renderVerts = renderVerts;
-  renderVerts = function(){
-    _renderVerts();
-    var el = document.getElementById('vchips');
-    var n = S.buildings.filter(function(b){ return b.ib_status && inCountry(b); }).length;
-    if(el && n) el.insertAdjacentHTML('beforeend',
-      '<button class="chip '+(S.showIB?'active':'')+'" title="Uploaded install base · green in contract, amber off contract" '+
-      'onclick="S.showIB=!S.showIB;render()">Install base <b>'+n+'</b></button>');
+  window.setMapMode = function(m){
+    S.mapMode = m;
+    S.showIB = (m !== 'prospect');
+    render();
   };
+
+  /* the legend switches the mode and shows the colors of the active view */
+  function legendDraw(){
+    var lg = document.querySelector('.legend');
+    if(!lg) return;
+    var m = S.mapMode;
+    var tab = function(id,label){ return '<button class="mmode'+(m===id?' on':'')+'" onclick="setMapMode(\''+id+'\')">'+label+'</button>'; };
+    var dot = function(c,label){ return '<span class="li"><span class="dot" style="background:'+c+'"></span>'+label+'</span>'; };
+    var dots = '';
+    if(m==='prospect') dots =
+      dot('var(--wc-blue)','Candidate')+dot('var(--wc-turq)','Confirmed')+
+      dot('var(--wc-green-d25)','With contact')+dot('#9ca3af','Excluded')+dot('var(--wc-dark)','Chain');
+    if(m==='ib') dots =
+      dot('var(--wc-green-d25)','In contract')+dot('var(--wc-yellow-d25)','Off contract');
+    if(m==='both') dots =
+      dot('#009900','Strong presence')+dot('#f08e05','Mixed')+dot('#D93235','Open ground');
+    lg.innerHTML = tab('prospect','Prospection')+tab('ib','Install base')+tab('both','Presence')+
+      '<span style="width:6px"></span>'+dots;
+  }
+
+  /* presence tint: one rectangle per territory, colored by the contract share
+     of every door known there — contracts against off-contract and open candidates */
+  var RECTS = [];
+  function presenceRects(){
+    RECTS.forEach(function(r){ r.setMap(null); });
+    RECTS = [];
+    if(S.mapMode!=='both' || !window._gmap || !window.google) return;
+    var ct = CITIES[S.city];
+    if(!ct) return;
+    Object.keys(ct.areas).forEach(function(name){
+      var a = ct.areas[name];
+      var c=0, o=0, p=0;
+      S.buildings.forEach(function(b){
+        if(b.lat==null || b.lat<a[0] || b.lat>a[2] || b.lng<a[1] || b.lng>a[3]) return;
+        if(b.ib_status==='contract') c++;
+        else if(b.ib_status==='off_contract') o++;
+        else if(!b.excluded_reason) p++;
+      });
+      var total = c+o+p;
+      if(!total) return;
+      var score = c/total;
+      var col = score>=0.5 ? '#009900' : score>=0.2 ? '#f08e05' : '#D93235';
+      RECTS.push(new google.maps.Rectangle({
+        bounds:{south:a[0],west:a[1],north:a[2],east:a[3]},
+        map:window._gmap, fillColor:col, fillOpacity:0.10,
+        strokeColor:col, strokeOpacity:0.55, strokeWeight:1.5, clickable:false
+      }));
+    });
+  }
+
+  var _render = render;
+  render = function(){ _render(); legendDraw(); presenceRects(); };
 
   /* the card header names the overlay state */
   var _openCard = openCard;
@@ -77,9 +132,11 @@
     }
   };
 
-  /* legend entries */
-  var lg = document.querySelector('.legend');
-  if(lg) lg.insertAdjacentHTML('beforeend',
-    '<span class="li"><span class="dot" style="background:var(--wc-green-d25)"></span>In contract</span>'+
-    '<span class="li"><span class="dot" style="background:var(--wc-yellow-d25)"></span>Off contract</span>');
+  /* the Activity rail entry opens the Sales activity page */
+  document.querySelectorAll('.rail .rr').forEach(function(b){
+    var t = b.querySelector('.rt');
+    if(t && t.textContent==='Activity') b.onclick = function(){ location.href='activity.html'; };
+  });
+
+  legendDraw();
 })();
