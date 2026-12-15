@@ -146,7 +146,7 @@ function setScope(kind, val){
   if(kind==='country'){ D.country = val; D.province = 'All'; }
   else D.province = val;
   var seg = D.seg;
-  var has = seg && scopeRows().some(function(x){ return x.vertical===seg; });
+  var has = seg && scopeRows().some(function(x){ return x.segment===seg; });
   pick(has ? seg : null, true);
 }
 function tot(list){
@@ -172,7 +172,7 @@ function render(){
     }).join('');
 
   var segs = {};
-  rows.forEach(function(x){ segs[x.vertical]=segs[x.vertical]||[]; segs[x.vertical].push(x); });
+  rows.forEach(function(x){ segs[x.segment]=segs[x.segment]||[]; segs[x.segment].push(x); });
   var sKeys = Object.keys(segs).sort(function(a,b){ var ta=tot(segs[a]), tb=tot(segs[b]); return (tb.ib_contract+tb.ib_off+tb.candidates)-(ta.ib_contract+ta.ib_off+ta.candidates); });
 
   var tiles = sKeys.map(function(v){
@@ -207,7 +207,7 @@ async function pick(v, keepSub){
   if(!v) return;
   var el = document.getElementById('split');
   if(el) el.innerHTML = '<div class="card"><div class="empty">Loading '+esc(v)+'\u2026</div></div>';
-  var q = SB.from('buildings').select('id,name,vertical,subtype,lat,lng,address,city,province,country,ib_status,ib_customer,excluded_reason,parent_group').eq('country', D.country).eq('vertical', v).range(0,999);
+  var q = SB.from('buildings').select('id,name,segment,subsegment,subtype,lat,lng,address,city,province,country,ib_status,ib_customer,excluded_reason,parent_group').eq('country', D.country).eq('segment', v).range(0,999);
   if(D.province!=='All') q = q.eq('province', D.province);
   var r = await q;
   if(r.error){ toast('The building read failed: '+r.error.message); return; }
@@ -221,7 +221,7 @@ function cellPeople(leadIds){
 }
 
 function cellCtx(){
-  var bl = D.b.filter(function(b){ return D.sub==='All' || ((b.subtype||'Other').trim()||'Other')===D.sub; });
+  var bl = D.b.filter(function(b){ return D.sub==='All' || ((b.subsegment||'Unassigned').trim()||'Unassigned')===D.sub; });
   var byB = {}; bl.forEach(function(b){ byB[b.id]=b; });
   var cellLeads = D.leads.filter(function(l){ return byB[l.building_id]; });
   var leadIds = {}; cellLeads.forEach(function(l){ leadIds[l.id]=l; });
@@ -234,7 +234,7 @@ function drawSplit(){
   var scopeName = (D.province==='All' ? D.country : D.province)+' · '+D.seg;
 
   var subs = {};
-  D.b.forEach(function(b){ var s=(b.subtype||'Other').trim()||'Other'; subs[s]=(subs[s]||0)+1; });
+  D.b.forEach(function(b){ var s=(b.subsegment||'Unassigned').trim()||'Unassigned'; subs[s]=(subs[s]||0)+1; });
   var subChips = '<div class="subchips"><button class="schip'+(D.sub==='All'?' active':'')+'" onclick="D.sub=\'All\';drawSplit()">All subsegments</button>'+
     Object.keys(subs).sort(function(a,b){return subs[b]-subs[a];}).slice(0,6).map(function(s){
       return '<button class="schip'+(D.sub===s?' active':'')+'" onclick="D.sub=\''+esc(s).replace(/'/g,"\\'")+'\';drawSplit()">'+esc(s)+' <b>'+subs[s]+'</b></button>';
@@ -346,7 +346,7 @@ async function drawMap(bl){
     m.addListener('click', function(){
       var lead = leadByB[b.id];
       if(lead && hlRow(lead.id)) return;
-      IW.setContent('<div style="font-family:IBM Plex Sans,sans-serif;font-size:13px"><b>'+esc(b.name||'')+'</b><br>'+esc(b.subtype||'')+'<br><span style="color:#6c757d">'+esc(b.address||'')+'</span><br>'+esc(what)+' · <a href="./">qualify it in the Lead finder</a></div>');
+      IW.setContent('<div style="font-family:IBM Plex Sans,sans-serif;font-size:13px"><b>'+esc(b.name||'')+'</b><br>'+esc(b.subsegment||b.subtype||'')+'<br><span style="color:#6c757d">'+esc(b.address||'')+'</span><br>'+esc(what)+' · <a href="./">qualify it in the Lead finder</a></div>');
       IW.open(GMAP, m);
     });
     D.markers.push(m);
