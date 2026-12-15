@@ -32,11 +32,31 @@
   window.ibList = function(){
     if(!S.showIB) return [];
     var q = S.q ? S.q.toLowerCase() : '';
+    var everywhere = S.mapMode === 'ib';
     return S.buildings.filter(function(b){
-      return b.ib_status && inCountry(b) && b.lat != null &&
+      return b.ib_status && (everywhere || inCountry(b)) && b.lat != null &&
         (!q || ((b.name||'')+' '+(b.address||'')+' '+(b.ib_customer||'')).toLowerCase().indexOf(q)>=0);
     });
   };
+
+  /* the full install base: the main load returns the first 1000 buildings,
+     so the overlay fetches every ib row itself, in pages, and merges */
+  var sb4 = supabase.createClient('https://eecffqtgogdbwgcbfstw.supabase.co','sb_publishable_kk_5pzbhCNyu5hWutPMwwg_hEd4ALcT');
+  async function mergeIB(){
+    var all = [], from = 0, page;
+    do {
+      page = await sb4.from('buildings').select('*').not('ib_status','is',null).order('id').range(from, from+999);
+      if(page.error){ console.log('ib load: '+page.error.message); return; }
+      all = all.concat(page.data||[]);
+      from += 1000;
+    } while((page.data||[]).length === 1000);
+    if(!all.length) return;
+    S.buildings = S.buildings.filter(function(b){ return !b.ib_status; }).concat(all);
+    render();
+  }
+  var _loadAll = loadAll;
+  loadAll = async function(){ await _loadAll(); await mergeIB(); };
+  if(S.buildings && S.buildings.length) mergeIB();
 
   /* the scan funnel keeps its own rows; the overlay rides on top of the map alone */
   var _scoped = scoped;
