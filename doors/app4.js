@@ -96,15 +96,24 @@
     return el;
   };
 
-  /* clusters of installed-base pins read green: bright when all in contract, deep when mixed */
+  /* clusters of installed-base pins read green: bright when all in contract, deep when mixed.
+     A cluster blending base and funnel wears the split cover: dark half funnel, green half base,
+     both counts side by side. */
   var _clusterEl = clusterEl;
   clusterEl = function(ents){
     var el = _clusterEl(ents);
     var ib = ents.filter(function(b){ return b.ib_status; });
-    if(ib.length === ents.length && ents.length){
+    if(!ib.length) return el;
+    if(ib.length === ents.length){
       el.style.background = ib.every(function(b){ return b.ib_status==='contract'; }) ? '#009900' : '#006600';
       if(S.mapMode==='prospect') el.classList.add('ghostc');
+      return el;
     }
+    var pros = ents.length - ib.length;
+    el.style.background = 'linear-gradient(135deg, var(--wc-dark) 0 52%, '+(S.mapMode==='prospect' ? 'rgba(0,153,0,.6)' : '#009900')+' 52% 100%)';
+    var cnt = el.querySelector('b');
+    if(cnt) cnt.innerHTML = pros+'<span style="opacity:.85"> · '+ib.length+'</span>';
+    el.title = pros+' to prospect · '+ib.length+' in the base · zoom in';
     return el;
   };
 
@@ -278,7 +287,8 @@
     if(m==='prospect') dots =
       dot('#09C3F1','Candidate')+dot('#38819C','Confirmed')+
       dot('#0B1D47','With contact')+dot('#9ca3af','Excluded')+
-      '<span class="li"><span class="dot" style="background:var(--wc-green-d25);opacity:.45"></span>Base · ghost circles</span>';
+      '<span class="li"><span class="dot" style="background:var(--wc-green-d25);opacity:.45"></span>Base · ghost circles</span>'+
+      dot('linear-gradient(135deg, var(--wc-dark) 0 52%, #009900 52% 100%)','Split badge · funnel and base share the spot');
     if(m==='ib') dots =
       dot('var(--wc-green-d25)','In contract')+dot('var(--wc-yellow-d25)','Off contract')+dot('#006600','Cluster · mixed, green holds');
     if(m==='both') dots =
