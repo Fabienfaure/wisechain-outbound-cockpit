@@ -4,9 +4,16 @@ let path={v:null,cn:null,co:null};   /* current drill */
 let mapCountry='';
 let TARGET=['Netherlands','Germany','France','Spain','Italy','United Kingdom','Switzerland','Belgium','Austria','Sweden','Denmark','Finland','Norway','Poland','Czech Republic','Ireland','Portugal','Romania','United States'];
 let REGION_OF={};
-const REGION_ORDER=['Europe','North America','Africa','Middle East','Asia','Other'];
-const REGION_FALLBACK={'Canada':'North America','Mexico':'North America','United States':'North America','Japan':'Asia','China':'Asia','Iceland':'Europe'};
-function regionOf(cn){return REGION_OF[cn]||REGION_FALLBACK[cn]||'Other'}
+const REGION_ORDER=['Europe','North America','South America','Middle East','Africa','Asia','Oceania','Other'];
+const CONTINENT={
+'United Kingdom':'Europe','Ireland':'Europe','France':'Europe','Spain':'Europe','Portugal':'Europe','Italy':'Europe','Germany':'Europe','Netherlands':'Europe','Belgium':'Europe','Luxembourg':'Europe','Switzerland':'Europe','Austria':'Europe','Denmark':'Europe','Sweden':'Europe','Norway':'Europe','Finland':'Europe','Iceland':'Europe','Poland':'Europe','Czechia':'Europe','Czech Republic':'Europe','Slovakia':'Europe','Hungary':'Europe','Romania':'Europe','Bulgaria':'Europe','Greece':'Europe','Croatia':'Europe','Slovenia':'Europe','Serbia':'Europe','Ukraine':'Europe','Estonia':'Europe','Latvia':'Europe','Lithuania':'Europe','Turkey':'Europe','T\u00fcrkiye':'Europe',
+'United States':'North America','Canada':'North America','Mexico':'North America',
+'Brazil':'South America','Argentina':'South America','Chile':'South America','Colombia':'South America','Peru':'South America',
+'United Arab Emirates':'Middle East','Saudi Arabia':'Middle East','Qatar':'Middle East','Israel':'Middle East','Kuwait':'Middle East','Oman':'Middle East','Bahrain':'Middle East',
+'Algeria':'Africa','Morocco':'Africa','Tunisia':'Africa','Egypt':'Africa','Senegal':'Africa','Ivory Coast':'Africa','Ghana':'Africa','Cameroon':'Africa','Gabon':'Africa','DR Congo':'Africa','Congo':'Africa','Nigeria':'Africa','Kenya':'Africa','South Africa':'Africa',
+'Japan':'Asia','China':'Asia','South Korea':'Asia','India':'Asia','Singapore':'Asia','Malaysia':'Asia','Thailand':'Asia','Vietnam':'Asia','Indonesia':'Asia','Philippines':'Asia','Taiwan':'Asia','Hong Kong':'Asia',
+'Australia':'Oceania','New Zealand':'Oceania'};
+function regionOf(cn){return CONTINENT[cn]||REGION_OF[cn]||'Other'}
 /* clean region separator: every country listing runs Europe first, then the rest of REGION_ORDER */
 function regSep(r,meta){return '<div style="display:flex;align-items:center;gap:12px;margin:22px 2px 10px"><span style="font-family:var(--font-display);font-weight:700;font-size:12.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--wc-dark)">'+esc(r)+'</span><span class="n">'+meta+'</span><span style="flex:1;height:1px;background:var(--wc-border)"></span></div>'}
 function groupRegions(ents){const g={};ents.forEach(e=>{(g[regionOf(e[0])]=g[regionOf(e[0])]||[]).push(e)});const ord=REGION_ORDER.concat(Object.keys(g).filter(r=>REGION_ORDER.indexOf(r)<0));return ord.filter(r=>g[r]).map(r=>[r,g[r]])}
@@ -85,6 +92,24 @@ function foChip(c){
     :'background:var(--wc-yellow-l80,#fef0db);color:#8a5503');
   return '<span class="fochip" title="'+esc(c.foe||'')+'" style="margin-left:6px;border-radius:999px;padding:1px 7px;font-size:.62rem;font-weight:600;vertical-align:2px;white-space:nowrap;'+st+'">'+(FO_LBL[c.fo]||esc(c.fo))+'</span>';
 }
+let CTYS=[];
+function ctyOpts(){ const t=new Set(TARGET); COS.forEach(c=>c.ppl.forEach(p=>{if(p.cn&&p.cn!=='Unknown')t.add(p.cn)})); return [...t].sort(); }
+function ctySel(i,p){
+  const cur=p.scope==='intl'?'__intl':(p.cn&&p.cn!=='Unknown'?p.cn:'');
+  let h='<select class="seqsel ctysel" aria-label="Country" onclick="event.stopPropagation()" onchange="setCountry('+i+',this.value)">';
+  h+='<option value=""'+(cur===''?' selected':'')+'>no country</option>';
+  h+='<option value="__intl"'+(cur==='__intl'?' selected':'')+'>HQ / International</option>';
+  CTYS.forEach(c=>{h+='<option'+(c===cur?' selected':'')+'>'+esc(c)+'</option>'});
+  return h+'</select>';
+}
+function setCountry(i,val){
+  const p=LISTED[i]; if(!p)return;
+  if(val==='__intl'){p.scope='intl'; persistPerson(p,{scope:'intl'});}
+  else if(val===''){p.cn='Unknown'; p.scope='country'; persistPerson(p,{country:null,scope:'country'});}
+  else {p.cn=val; p.scope='country'; persistPerson(p,{country:val,scope:'country'});}
+  const c=COS.find(x=>x.co===(p.co||path.co)); if(c)recompute(c);
+  render();
+}
 /* favorites: each user stars the verticals and countries they work; Focus keeps the home view to those */
 function favStar(kind,name){
   const on=FAVS[kind].has(name);
@@ -106,7 +131,8 @@ function favFirst(arr,kind,key){
   return [...arr.filter(x=>f.has(key?key(x):x)),...arr.filter(x=>!f.has(key?key(x):x))];
 }
 function icon(v){return '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="'+(ICONS[v]||DEF_ICON)+'"/></svg>'}
-function fcos(){return COS.filter(c=>!play||c.play===play)}
+let fof='';
+function fcos(){return COS.filter(c=>(!play||c.play===play)&&(!fof||(fof==='fitted'?c.fo==='confirmed':(c.fo&&c.fo!=='confirmed'))))}
 function coMotion(co,cn){ return co.ppl.some(p=>(!cn||p.cn===cn)&&INSEQ.includes(p.st)) }
 /* sorting: every grid obeys sortMode, by count (default) or A to Z */
 function sortNames(names,getN){return names.sort((a,b)=>sortMode==='az'?a.localeCompare(b):getN(b)-getN(a))}
@@ -145,6 +171,10 @@ function renderCrumbs(){
     '<button class="'+(sortMode==='az'?'on':'')+'" onclick="sortMode=\'az\';render()">A\u2013Z</button></div>';
   h+='<div class="axisseg" role="group" aria-label="Focus" style="margin-left:8px">'+
     '<button class="'+(focusMode?'on':'')+'" title="Star tiles, then Focus keeps the home view to your favorites" onclick="focusMode=!focusMode;localStorage.setItem(\'wc_focus\',focusMode?\'1\':\'0\');render()">\u2605 Focus</button></div>';
+  h+='<div class="axisseg" role="group" aria-label="Fit-out" style="margin-left:8px">'+
+    '<button class="'+(fof===''?'on':'')+'" onclick="fof=\'\';render()">All</button>'+
+    '<button class="'+(fof==='fitted'?'on':'')+'" title="Accounts with a confirmed van fit-out" onclick="fof=\'fitted\';render()">Fitted vans</button>'+
+    '<button class="'+(fof==='signal'?'on':'')+'" title="Trial, demo, partial, workshop or to-verify fit-out evidence" onclick="fof=\'signal\';render()">Fit-out signals</button></div>';
   c.innerHTML=h;
 }
 function setAxis(a){
@@ -172,6 +202,7 @@ function peopleBlock(ps, ctx, showCompany, ri){
     h+='<button class="rtile ghostr" ondragover="event.preventDefault()" ondrop="dropRole(event,\''+rf.replace(/'/g,"\\'")+'\')" onclick="openResearch(\''+(ri.v||'').replace(/'/g,"\\'")+'\',\''+(ri.cn||'').replace(/'/g,"\\'")+'\',\''+(ri.co||'').replace(/'/g,"\\'")+'\',\''+rf.replace(/'/g,"\\'")+'\')">'+esc(rf)+'<span class="n">0</span> \u26a1</button>';
   });
   h+='</div>';
+  CTYS=ctyOpts();
   LISTED=ps.filter(p=>!roleF||p.rf===roleF);
   h+='<div class="plist">'+LISTED.map((p,i)=>{
     const owned=(p.st==='contacted'||p.st==='suppressed');
@@ -183,7 +214,7 @@ function peopleBlock(ps, ctx, showCompany, ri){
     return '<div class="plr" onclick="openLead('+i+')"'+drag+'><input type="checkbox" '+(owned?'disabled':'')+(SEL.has(i)?' checked':'')+' onclick="event.stopPropagation()" onchange="SEL.has('+i+')?SEL.delete('+i+'):SEL.add('+i+');updSel()">'+
       '<span class="pn">'+esc(p.n)+'</span><span class="pt">'+esc(p.t)+'</span>'+
       (showCompany?'<span class="co2">'+esc(p.co||'')+'</span>':'')+
-      (p.scope==='intl'?'<span class="pill" style="border-color:var(--wc-dark);color:var(--wc-dark)">HQ \u00b7 intl</span>':'')+
+      ctySel(i,p)+
       (p.rg?'<span class="pill">'+esc(p.rg)+'</span>':'')+
       '<span class="pill '+(RKEY[p.rf]||'')+'">'+esc(p.rf)+'</span>'+ctrl+
       '<span class="pill">'+esc(p.st)+'</span></div>'+
@@ -290,35 +321,48 @@ function vertStats(v){
   const ctr=new Set(); let ppl=0;
   cos.forEach(c=>{Object.entries(c.byc).forEach(([cn,m])=>{if(cn!=='Unknown'&&cn!==HQK)ctr.add(cn);ppl+=Object.values(m).reduce((a,b)=>a+b,0)})});
   const covered=TARGET.filter(t=>ctr.has(t)).length;
-  return {cos:cos.length,ppl,covered,empty:TARGET.length-covered};
+  return {cos:cos.length,ppl,covered,empty:TARGET.length-covered,fo:cos.filter(c=>c.fo).length};
 }
 function tilesVertical(){
   let verts=sortNames([...new Set(fcos().map(c=>c.v))],v=>vertStats(v).ppl);
   if(focusMode&&FAVS.vertical.size) verts=verts.filter(v=>FAVS.vertical.has(v));
   else verts=favFirst(verts,'vertical');
-  let h='<div class="secttl">Verticals <span class="n">tile = one vertical \u00b7 summary against the '+TARGET.length+'-country target list \u00b7 star the ones you work</span></div><div class="grid">';
-  for(const v of verts){
-    const s=vertStats(v); const thin=s.ppl<25;
-    h+='<div class="tile'+(thin?' thin':'')+'" style="position:relative" role="button" tabindex="0" onclick="axis=\'v\';go({v:\''+v.replace(/'/g,"\\'")+'\'})">'+favStar('vertical',v)+
-      '<div class="tt">'+icon(v)+esc(v)+'</div>'+
-      '<div class="nums"><b>'+s.cos+'</b> companies</div>'+
-      '<div class="nums"><b>'+s.ppl+'</b> people</div>'+
-      '<div class="covbar"><i style="width:'+Math.round(100*s.covered/TARGET.length)+'%"></i></div>'+
-      '<div class="cov">'+s.covered+' of '+TARGET.length+' target countries \u00b7 <span class="gap">'+s.empty+' empty</span></div>'+
-      (thin?'<button class="rsrch" onclick="event.stopPropagation();openResearch(\''+v.replace(/'/g,"\\'")+'\')">\u26a1 Research this vertical</button>':'')+
-      '</div>';
-  }
-  return h+'</div>';
+  const segVt={}; fcos().forEach(c=>{if(!segVt[c.v])segVt[c.v]=c.vt||'Unmapped'});
+  const groups={}; verts.forEach(v=>{(groups[segVt[v]||'Unmapped']=groups[segVt[v]||'Unmapped']||[]).push(v)});
+  const gppl=g=>groups[g].reduce((a,v)=>a+vertStats(v).ppl,0);
+  const gorder=Object.keys(groups).sort((a,b)=>{if(a==='Unmapped')return 1;if(b==='Unmapped')return -1;return gppl(b)-gppl(a)});
+  let h='<div class="secttl">Verticals <span class="n">business area, then its segments \u00b7 the Notion market map order \u00b7 star the ones you work</span></div>';
+  gorder.forEach(g=>{
+    const gfo=groups[g].reduce((a,v)=>a+vertStats(v).fo,0);
+    h+=regSep(g,groups[g].length+(groups[g].length===1?' segment':' segments')+(gfo?' \u00b7 '+gfo+' fitted fleets':''))+'<div class="grid">';
+    for(const v of groups[g]){
+      const s=vertStats(v); const thin=s.ppl<25;
+      h+='<div class="tile'+(thin?' thin':'')+'" style="position:relative" role="button" tabindex="0" onclick="axis=\'v\';go({v:\''+v.replace(/'/g,"\\'")+'\'})">'+favStar('vertical',v)+
+        '<div class="tt">'+icon(v)+esc(v)+'</div>'+
+        '<div class="nums"><b>'+s.cos+'</b> companies</div>'+
+        '<div class="nums"><b>'+s.ppl+'</b> people</div>'+
+        (s.fo?'<div class="nums" style="color:var(--wc-green-d50)"><b>'+s.fo+'</b> fitted fleets</div>':'')+
+        '<div class="covbar"><i style="width:'+Math.round(100*s.covered/TARGET.length)+'%"></i></div>'+
+        '<div class="cov">'+s.covered+' of '+TARGET.length+' target countries \u00b7 <span class="gap">'+s.empty+' empty</span></div>'+
+        (thin?'<button class="rsrch" onclick="event.stopPropagation();openResearch(\''+v.replace(/'/g,"\\'")+'\')">\u26a1 Research this vertical</button>':'')+
+        '</div>';
+    }
+    h+='</div>';
+  });
+  return h;
 }
 /* vertical entry: LEFT the vertical's countries \u00b7 RIGHT brands on top, people below */
 function vertPage(v){
   const cos=fcos().filter(c=>c.v===v);
   const byC={};
-  cos.forEach(c=>{c.ppl.forEach(p=>{
-    const k=bucketKey(p); if(k==='Unknown'||k===HQK||SKIPC.has(k))return;
-    const s=byC[k]=byC[k]||{ppl:0,cos:new Set(),seq:0};
-    s.ppl++; s.cos.add(c.co); if(INSEQ.includes(p.st))s.seq++;
-  })});
+  cos.forEach(c=>{
+    Object.keys(c.byc).forEach(k=>{ if(k==='Unknown'||k===HQK||SKIPC.has(k))return;
+      const s=byC[k]=byC[k]||{ppl:0,cos:new Set(),seq:0,fo:0};
+      s.cos.add(c.co); if(c.fo)s.fo++; });
+    c.ppl.forEach(p=>{ const k=bucketKey(p); if(k==='Unknown'||k===HQK||SKIPC.has(k))return;
+      const s=byC[k]=byC[k]||{ppl:0,cos:new Set(),seq:0,fo:0};
+      s.ppl++; if(INSEQ.includes(p.st))s.seq++; });
+  });
   let L='<div class="secttl">'+esc(v)+' \u2014 countries <span class="n">grouped by region</span></div>';
   groupRegions(sortEnt(Object.entries(byC),s=>s.ppl)).forEach(([r,ents])=>{
     L+=regSep(r,ents.length+(ents.length===1?' country':' countries'))+'<div class="grid">';
@@ -326,6 +370,7 @@ function vertPage(v){
       L+='<div class="tile" role="button" tabindex="0" onclick="go({cn:\''+cn.replace(/'/g,"\\'")+'\'})"><div class="tt">'+esc(cn)+'</div>'+
          '<div class="nums"><b>'+s.cos.size+'</b> companies</div>'+
          '<div class="nums"><b>'+s.ppl+'</b> people</div>'+
+         (s.fo?'<div class="nums" style="color:var(--wc-green-d50)"><b>'+s.fo+'</b> fitted fleets</div>':'')+
          (s.seq?'<div class="mot">'+s.seq+' in a sequence</div>':'<div class="nums" style="color:var(--wc-text-3)">zero contact</div>')+'</div>';
     });
     L+='</div>';
@@ -363,11 +408,14 @@ function vertPage(v){
 }
 function tilesCountryAll(){
   const byC={};
-  fcos().forEach(c=>{c.ppl.forEach(p=>{
-    const k=bucketKey(p); if(k==='Unknown'||k===HQK||SKIPC.has(k))return;
-    const s=byC[k]=byC[k]||{ppl:0,cos:new Set(),v:new Set(),seq:0};
-    s.ppl++; s.cos.add(c.co); s.v.add(c.v); if(INSEQ.includes(p.st))s.seq++;
-  })});
+  fcos().forEach(c=>{
+    Object.keys(c.byc).forEach(k=>{ if(k==='Unknown'||k===HQK||SKIPC.has(k))return;
+      const s=byC[k]=byC[k]||{ppl:0,cos:new Set(),v:new Set(),seq:0,fo:0};
+      s.cos.add(c.co); s.v.add(c.v); if(c.fo)s.fo++; });
+    c.ppl.forEach(p=>{ const k=bucketKey(p); if(k==='Unknown'||k===HQK||SKIPC.has(k))return;
+      const s=byC[k]=byC[k]||{ppl:0,cos:new Set(),v:new Set(),seq:0,fo:0};
+      s.ppl++; if(INSEQ.includes(p.st))s.seq++; });
+  });
   const groups={};
   Object.entries(byC).forEach(([cn,s])=>{(groups[regionOf(cn)]=groups[regionOf(cn)]||[]).push([cn,s])});
   TARGET.filter(t=>!byC[t]&&!SKIPC.has(t)).forEach(t=>{(groups[regionOf(t)]=groups[regionOf(t)]||[]).push([t,null])});
@@ -388,6 +436,7 @@ function tilesCountryAll(){
         h+='<div class="tile" style="position:relative" role="button" tabindex="0" onclick="axis=\'cn\';go({cn:\''+cn.replace(/'/g,"\\'")+'\'})">'+favStar('country',cn)+'<div class="tt">'+esc(cn)+'</div>'+
            '<div class="nums"><b>'+s.cos.size+'</b> companies</div>'+
            '<div class="nums"><b>'+s.ppl+'</b> people</div>'+
+           (s.fo?'<div class="nums" style="color:var(--wc-green-d50)"><b>'+s.fo+'</b> fitted fleets</div>':'')+
            '<div class="cov">'+s.v.size+' verticals present</div>'+
            (s.seq?'<div class="mot">'+s.seq+' in a sequence</div>':'')+'</div>';
       }else{
@@ -682,7 +731,7 @@ async function fetchAll(table,cols){
 let SEQROWS=[],STEPROWS=[],APPROVED={};
 async function loadData(){
   const [cos,ppl,seqs,steps,appr,tgt,favs]=await Promise.all([
-    fetchAll('companies','id,name,parent_group,segment_name,play,hq_lat,hq_lng,hq_country,fitout_certainty,fitout_evidence'),
+    fetchAll('companies','id,name,parent_group,segment_name,vertical,play,hq_lat,hq_lng,hq_country,fitout_certainty,fitout_evidence'),
     fetchAll('people','id,full_name,title,company_name,segment_name,play,country,scope,region,role_family,state,email,email_quality,phone,linkedin_url'),
     fetchAll('sequences','id,use_case,name,channel,status,instantly_campaign_id,senders,senders_ok,senders_checked_at'),
     fetchAll('sequence_steps','id,sequence_id,step_no,timing,subject,body'),
@@ -699,7 +748,7 @@ async function loadData(){
   FAVS={vertical:new Set(),country:new Set()};
   (favs||[]).forEach(f=>{if(FAVS[f.kind])FAVS[f.kind].add(f.name)});
   const byName={};
-  cos.forEach(c=>{byName[c.name]={co:c.name,v:c.segment_name||'Unmapped',play:c.play||'ATLAS',pg:c.parent_group||null,lat:c.hq_lat,lng:c.hq_lng,hqc:c.hq_country||null,fo:c.fitout_certainty||null,foe:c.fitout_evidence||null,n:0,byc:{},ppl:[]}});
+  cos.forEach(c=>{byName[c.name]={co:c.name,v:c.segment_name||'Unmapped',play:c.play||'ATLAS',pg:c.parent_group||null,lat:c.hq_lat,lng:c.hq_lng,hqc:c.hq_country||null,fo:c.fitout_certainty||null,foe:c.fitout_evidence||null,vt:c.vertical||'Unmapped',n:0,byc:{},ppl:[]}});
   ppl.forEach(p=>{
     const c=byName[p.company_name]; if(!c)return;
     c.ppl.push({id:p.id,n:p.full_name,t:p.title||'',cn:p.country||'Unknown',scope:p.scope,rg:p.region||null,
