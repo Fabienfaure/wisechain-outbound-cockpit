@@ -121,6 +121,16 @@ body{font-family:var(--font-body);background:var(--wc-bg);color:var(--wc-text)}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--deck) + 40px);background:var(--wc-dark);color:#fff;font-family:var(--font-display);font-size:12.5px;padding:9px 15px;border-radius:9px;display:none;z-index:2000;max-width:90%}
 #login{position:fixed;inset:0;background:var(--wc-bg);display:none;align-items:center;justify-content:center;z-index:3000;text-align:center;padding:20px}
 #login a{color:var(--wc-blue-d50);font-family:var(--font-display);font-weight:600}
+#svov{position:fixed;inset:0;z-index:1700;background:#000;display:none;flex-direction:column}
+#svov.open{display:flex}
+#svpano{flex:1}
+.svbar{flex:none;background:var(--wc-dark);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+.svbar .hint2{color:#aeb6c4;font-family:var(--font-display);font-size:11.5px;margin-bottom:8px}
+.svtags{display:flex;gap:7px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.svtags::-webkit-scrollbar{display:none}
+.svtags button{flex:none;min-height:46px;border:1px solid #4b5361;border-radius:999px;background:rgba(255,255,255,.08);color:#fff;font-family:var(--font-display);font-weight:600;font-size:12.5px;padding:8px 15px;cursor:pointer}
+.svtags button.bad{border-color:var(--wc-red);color:#ffb3b4}
+.svclose{position:absolute;top:12px;right:12px;z-index:5;width:44px;height:44px;border-radius:50%;background:rgba(45,50,62,.85);color:#fff;border:0;font-size:19px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -172,6 +182,14 @@ body{font-family:var(--font-body);background:var(--wc-bg);color:var(--wc-text)}
   <div class="fbody" id="fbody"></div>
 </div>
 
+<div id="svov">
+  <button class="svclose" onclick="histBack()">×</button>
+  <div id="svpano"></div>
+  <div class="svbar">
+    <div class="hint2">Swing the view onto the entrance, then tag what you see. The tag saves this exact view as the door capture.</div>
+    <div class="svtags" id="svtags"></div>
+  </div>
+</div>
 <div id="toast"></div>
 <div id="login"><div><p style="font-family:var(--font-display);font-weight:600;margin-bottom:8px">Sign in once in the Lead finder, then come back.</p><a href="./">Open the Lead finder</a></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -180,9 +198,8 @@ var MOCK = false;
 var sb = window.supabase ? supabase.createClient('https://eecffqtgogdbwgcbfstw.supabase.co','sb_publishable_kk_5pzbhCNyu5hWutPMwwg_hEd4ALcT') : null;
 var S = { tenant:null, verts:[], buildings:[], leads:{}, people:{}, anchor:null, cur:null,
           mode:2, segs:new Set(), sel:[], key:'', showAllSegs:false, open:null, play:'maintenance',
-          visitId:null, route:null, routeReal:false };
+          visitId:null, route:null, routeReal:false, corrW:1000 };
 var MODES = [[1,'1 km'],[2,'2 km'],[5,'5 km'],[10,'10 km'],['there','On the way'],['back','Way back']];
-var CORRIDOR_M = 2000;
 var SEG2VERT = {'Healthcare':'clinics','Education':'schools','Hospitality & Leisure':'hotels','Retail':'shopping_centres','Financial Services':'banks','Public Sector':'government','Transport':'transport','Automotive':'car_dealers','Industrial & Logistics':'logistics','Office & Professional':'offices'};
 
 function esc(s){return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
@@ -193,13 +210,29 @@ function leadOfB(b){return S.leads[b.id];}
 function pplOfB(b){var l=leadOfB(b);return l?(S.people[l.id]||[]):[];}
 
 /* ---------- map: Google Maps live, drawn tiles in the mockup ---------- */
-var map, lyr = { doors:null, anchor:null, cur:null, corridor:null };
-var G = { map:null, ovs:[], line:null };
+var map, lyr = { doors:null, anchor:null, cur:null, corridor:null, band:null };
+var G = { map:null, ovs:[], line:null, band:null };
+/* the corridor as a shape on the map: the route line widened by the picked tolerance */
+function bandPoly(line,w){
+  var Lp=[],Rp=[];
+  var step=line.length>200?Math.ceil(line.length/200):1;
+  for(var i=0;i<line.length;i+=step){
+    var a=line[Math.max(0,i-step)],c=line[Math.min(line.length-1,i+step)],p=line[i];
+    var kx=Math.cos(p[0]*Math.PI/180)*111320,ky=110540;
+    var dx=(c[1]-a[1])*kx,dy=(c[0]-a[0])*ky;
+    var len=Math.sqrt(dx*dx+dy*dy)||1;
+    var nx=-dy/len,ny=dx/len;
+    Lp.push([p[0]+ny*w/ky,p[1]+nx*w/kx]);
+    Rp.push([p[0]-ny*w/ky,p[1]-nx*w/kx]);
+  }
+  return Lp.concat(Rp.reverse());
+}
 function gLoad(){
   if(!S.key || window.google || window._gReq) return;
   window._gReq = 1;
   var sc=document.createElement('script');
   sc.src='https://maps.googleapis.com/maps/api/js?key='+S.key+'&loading=async&callback=gmv';
+  sc.onerror=fallbackOSM;
   document.head.appendChild(sc);
 }
 window.gmv=function(){
@@ -233,6 +266,7 @@ function gDraw(fit){
   G.ovs.forEach(function(o){ o.setMap(null); });
   G.ovs=[];
   if(G.line){ G.line.setMap(null); G.line=null; }
+  if(G.band){ G.band.setMap(null); G.band=null; }
   var rows=around();
   rows.forEach(function(x){
     var no=routeNo(x.b.id);
@@ -248,6 +282,9 @@ function gDraw(fit){
       ? {path:path,strokeColor:'#0C6994',strokeWeight:3,strokeOpacity:.75}
       : {path:path,strokeColor:'#0C6994',strokeOpacity:0,icons:[{icon:{path:'M 0,-1 0,1',strokeOpacity:.75,strokeColor:'#0C6994',scale:3},offset:'0',repeat:'16px'}]});
     G.line.setMap(G.map);
+    G.band=new google.maps.Polygon({paths:bandPoly(line,S.corrW).map(function(p){return {lat:p[0],lng:p[1]};}),
+      fillColor:'#58BEEF',fillOpacity:.14,strokeOpacity:0,clickable:false});
+    G.band.setMap(G.map);
   }
   if(fit){
     var bb=new google.maps.LatLngBounds(), n=0;
@@ -278,9 +315,22 @@ function mapInit(){
       x.beginPath();x.moveTo(r(33)*256,0);x.lineTo(r(34)*256,256);x.stroke();
       return cv;}});
     new Drawn({maxZoom:19}).addTo(map);
+  }else{
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(map);
   }
   lyr.doors = L.layerGroup().addTo(map);
 }
+/* Google refused the key on this domain: OpenStreetMap stands in so the page keeps working */
+var FBACK=false;
+function fallbackOSM(){
+  if(FBACK||MOCK)return;
+  FBACK=true;G.map=null;
+  document.getElementById('map').innerHTML='';
+  mapInit();
+  drawAll(!!S.anchor);
+  toast('Google Maps refused the key on this domain. OpenStreetMap stands in; allow this domain on the key to bring Google back.');
+}
+window.gm_authFailure=fallbackOSM;
 function pinIcon(cls,no){return L.divIcon({className:'',html:'<div class="vpin '+cls+'">'+(no?'<b>'+no+'</b>':'')+'</div>',iconSize:[16,16],iconAnchor:[8,8]});}
 function statusCls(b){
   if(b.ib_status==='contract')return 'ok';
@@ -299,10 +349,11 @@ function statusTag(b){
 }
 function routeNo(id){var i=routeRows().findIndex(function(x){return x.b.id===id;});return i>=0?i+1:0;}
 function mapDraw(fit){
-  if(!MOCK){gDraw(fit);return;}
+  if(!MOCK&&!FBACK){gDraw(fit);return;}
   if(!map)return;
   lyr.doors.clearLayers();
   if(lyr.corridor){map.removeLayer(lyr.corridor);lyr.corridor=null;}
+  if(lyr.band){map.removeLayer(lyr.band);lyr.band=null;}
   var rows=around();
   rows.forEach(function(x){
     var no=routeNo(x.b.id);
@@ -319,6 +370,7 @@ function mapDraw(fit){
   if(corridorOn()&&S.cur&&S.anchor){
     var line=S.route||[[S.cur.lat,S.cur.lng],[S.anchor.lat,S.anchor.lng]];
     lyr.corridor=L.polyline(line,{color:'#0C6994',weight:3,dashArray:S.routeReal?null:'7 7',opacity:.75}).addTo(map);
+    lyr.band=L.polygon(bandPoly(line,S.corrW),{color:'#58BEEF',weight:0,fillOpacity:.14,interactive:false}).addTo(map);
   }
   if(fit){
     var pts=rows.map(function(x){return [x.b.lat,x.b.lng];});
@@ -343,13 +395,13 @@ async function fetchAll(table,cols){
 async function loadDoors(){
   var r=await Promise.all([
     fetchAll('buildings','id,name,segment,subsegment,vertical,ib_status,ib_customer,country,address,lat,lng,excluded_reason,place_id'),
-    fetchAll('leads','id,building_id,state,occupant_name,owner_name,company_phone'),
-    fetchAll('people','id,lead_id,full_name,title,phone,email,email_status,source,source_ref')
+    fetchAll('leads','id,building_id,state,occupant_name,owner_name,company_phone,door_check,door_view,door_subtype'),
+    fetchAll('people','id,lead_id,full_name,title,phone,email,email_status,source,source_ref,dismissed')
   ]);
   S.buildings=r[0].filter(function(b){return b.lat!=null&&!b.excluded_reason;});
   S.leads={};S.people={};
   r[1].forEach(function(l){S.leads[l.building_id]=l;});
-  r[2].forEach(function(p){(S.people[p.lead_id]=S.people[p.lead_id]||[]).push(p);});
+  r[2].forEach(function(p){ if(!p.dismissed)(S.people[p.lead_id]=S.people[p.lead_id]||[]).push(p); });
 }
 async function boot(){
   if(MOCK){mapInit();seed();drawFilters();drawAll(true);return;}
@@ -420,7 +472,9 @@ function corridorOn(){return S.mode==='there'||S.mode==='back';}
 function drawFilters(){
   document.getElementById('radii').innerHTML=MODES.map(function(m){
     return '<button class="chip '+(S.mode===m[0]?'on':'')+'" onclick="setMode('+(typeof m[0]==='number'?m[0]:"'"+m[0]+"'")+')">'+m[1]+'</button>';
-  }).join('');
+  }).join('')+(corridorOn()?[500,1000,2000,5000].map(function(w){
+    return '<button class="chip '+(S.corrW===w?'on':'')+'" onclick="setCorrW('+w+')">\u00b1 '+(w<1000?w+' m':(w/1000)+' km')+'</button>';
+  }).join(''):'');
   var byS={};
   S.buildings.forEach(function(b){var s=b.segment||'Unassigned';byS[s]=(byS[s]||0)+1;});
   var keys=Object.keys(byS).sort(function(a,b){return byS[b]-byS[a];});
@@ -441,6 +495,7 @@ function setMode(m){
   drawFilters();drawAll(true);savePlan();
 }
 function togSeg(s){if(S.segs.has(s))S.segs.delete(s);else S.segs.add(s);drawFilters();drawAll(true);savePlan();}
+function setCorrW(w){S.corrW=w;drawFilters();drawAll(true);}
 
 /* ---------- the corridor rides the real driving route ---------- */
 var routeKey='';
@@ -484,7 +539,7 @@ function around(){
     var rows=S.buildings.filter(segOK).map(function(b){
       var pr=lineDist(b.lat,b.lng,line);
       return {b:b,d:pr.d,t:pr.s};
-    }).filter(function(x){return x.d<=CORRIDOR_M;});
+    }).filter(function(x){return x.d<=S.corrW;});
     rows.sort(function(a,b){return S.mode==='there'?a.t-b.t:b.t-a.t;});
     return rows.slice(0,20);
   }
@@ -567,7 +622,7 @@ function drawRoute(){
     }).join('')+
     '<button class="bigbtn" onclick="openRoute()">Open route in Google Maps</button>'+
     '<div class="hint" style="margin-top:8px">'+(corridorOn()
-      ?(S.routeReal?'From your position, through the stops, ending at the visit, along the driving route.':'From your position, through the stops, ending at the visit. The straight-line corridor stands in until the route service answers.')
+      ?(S.routeReal?'From your position, through the stops, ending at the visit. The shaded band holds every door within \u00b1 '+(S.corrW<1000?S.corrW+' m':(S.corrW/1000)+' km')+' of the driving route.':'From your position, through the stops, ending at the visit. The straight-line corridor stands in until the route service answers.')
       :'From the visit, through the stops, nearest first.')+'</div>';
 }
 function drawAll(fit){drawDoors();drawRoute();mapDraw(fit);}
@@ -669,11 +724,14 @@ function openFloater(bid){
     ? '<img src="https://maps.googleapis.com/maps/api/streetview?size=640x300&location='+b.lat+','+b.lng+'&key='+S.key+'" alt="">'
     : '<div class="noimg">Street view</div>';
   var svLink='https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+b.lat+','+b.lng;
+  var svAct=(!MOCK&&window.google&&google.maps&&S.key)
+    ? '<button class="fsv" onclick="svOpen(\''+b.id+'\')">Street view \u00b7 snap the door</button>'
+    : '<button class="fsv" onclick="window.open(\''+svLink+'\',\'_blank\')">Open street view</button>';
   hero.innerHTML=svBig+
-    '<button class="fclose" onclick="closeFloater()">\u00d7</button>'+
-    '<button class="fsv" onclick="window.open(\''+svLink+'\',\'_blank\')">Open street view</button>';
+    '<button class="fclose" onclick="closeFloater()">\u00d7</button>'+svAct;
   drawFloaterBody(b);
   document.getElementById('floater').classList.add('open');
+  history.pushState({v:'door'},'');
 }
 function drawFloaterBody(b){
   var l=leadOfB(b),ppl=pplOfB(b);
@@ -691,7 +749,7 @@ function drawFloaterBody(b){
     '<div class="fkick">'+esc(b.subsegment||b.segment||'')+'</div>'+
     '<h2>'+esc(b.name||'')+'</h2>'+
     '<div class="faddr">'+esc(b.address||'')+'</div>'+
-    '<div style="margin-top:7px">'+statusTag(b)+(b.ib_customer?' <span class="tag">'+esc(b.ib_customer)+'</span>':'')+((l&&l.occupant_name)?' <span class="tag">'+esc(l.occupant_name)+'</span>':'')+'</div>'+
+    '<div style="margin-top:7px">'+statusTag(b)+(b.ib_customer?' <span class="tag">'+esc(b.ib_customer)+'</span>':'')+((l&&l.occupant_name)?' <span class="tag">'+esc(l.occupant_name)+'</span>':'')+((l&&l.door_check)?' <span class="tag ok">Door checked</span>':'')+'</div>'+
     '<div class="fsec"><div class="sh"><span class="t">Contacts</span><span class="n">'+ppl.length+'</span>'+
     '<button class="act" onclick="enrich(\''+b.id+'\')">'+(ppl.length?'Search more':'Find contacts')+' · 3 cr</button></div>'+
     contacts+swb+'</div>'+
@@ -700,7 +758,7 @@ function drawFloaterBody(b){
       return '<button class="chip '+(S.play===p[0]?'on':'')+'" onclick="setPlay(\''+p[0]+'\',\''+b.id+'\')">'+p[1]+'</button>';
     }).join('')+'</div>'+
     '<div class="pitchlines">'+pitchLines(b,S.play).map(function(s){return '<p>'+esc(s)+'</p>';}).join('')+'</div></div>'+
-    '<div class="facts"><a class="go" href="'+nav+'" target="_blank" rel="noopener">Navigate</a>'+
+    '<div class="facts"><a class="go" href="'+nav+'" target="_blank" rel="noopener">Go there now \u00b7 Google Maps</a>'+
     '<button onclick="routeTog(\''+b.id+'\')">'+(onRoute?'Stop '+routeNo(b.id)+' · take it off':'Add to route')+'</button></div>';
 }
 function setPlay(p,bid){
@@ -710,11 +768,17 @@ function setPlay(p,bid){
 }
 function routeTog(bid){
   togSel(bid);
-  var b=S.buildings.find(function(x){return x.id===bid;});
-  if(b&&S.open===bid)drawFloaterBody(b);
-  toast(S.sel.indexOf(bid)>=0?'On the route as stop '+routeNo(bid)+'.':'Taken off the route.');
+  if(S.sel.indexOf(bid)>=0){
+    var b=S.buildings.find(function(x){return x.id===bid;});
+    if(b&&S.open===bid)drawFloaterBody(b);
+    toast('On the route as stop '+routeNo(bid)+'.');
+  }else{
+    toast('Taken off the route.');
+    if(S.open===bid){closeFloater();setTimeout(function(){gotoCard(1);},150);}
+  }
 }
-function closeFloater(){S.open=null;document.getElementById('floater').classList.remove('open');drawDoors();mapDraw(false);}
+function floaterClose(){S.open=null;document.getElementById('floater').classList.remove('open');drawDoors();mapDraw(false);}
+function closeFloater(){if(document.getElementById('floater').classList.contains('open'))histBack();else floaterClose();}
 async function enrich(bid){
   if(MOCK){toast('Mockup · the real page runs the provider chain here and the contacts land in this card.');return;}
   var b=S.buildings.find(function(x){return x.id===bid;});
@@ -734,6 +798,62 @@ async function enrich(bid){
   if(b2&&S.open===bid)drawFloaterBody(b2);
   if(r&&r.data&&r.data.result)toast(r.data.result);
   else toast('Search done. The card holds what came back.');
+}
+
+/* ---------- street view overlay: find the door, tag it, the tag saves the view ---------- */
+var svPano=null,svBid=null;
+var DOORTAGS=[['Automatic door visible','Automatic door',''],['Manual door - wood frame','Manual \u00b7 wood frame',''],['Manual door - aluminium frame','Manual \u00b7 aluminium',''],['Manual door visible','Discard \u00b7 manual, zero fit','bad']];
+function svOpen(bid){
+  var b=S.buildings.find(function(x){return x.id===bid;});
+  if(!b||!window.google)return;
+  svBid=bid;
+  document.getElementById('svtags').innerHTML=DOORTAGS.map(function(t,i){
+    return '<button class="'+t[2]+'" onclick="tagDoorM('+i+')">'+t[1]+' \u00b7 1 cr</button>';
+  }).join('');
+  document.getElementById('svov').classList.add('open');
+  var l=leadOfB(b),dv=l&&l.door_view;
+  svPano=new google.maps.StreetViewPanorama(document.getElementById('svpano'),{
+    position:{lat:b.lat,lng:b.lng},
+    pov:dv?{heading:dv.heading||0,pitch:dv.pitch||0}:{heading:0,pitch:0},
+    zoom:1,addressControl:false,fullscreenControl:false,motionTracking:false,linksControl:true,enableCloseButton:false});
+  if(dv&&dv.pano)svPano.setPano(dv.pano);
+  history.pushState({v:'sv'},'');
+}
+function svClose(){
+  document.getElementById('svov').classList.remove('open');
+  svPano=null;svBid=null;
+}
+async function tagDoorM(i){
+  var tag=DOORTAGS[i][0];
+  var b=S.buildings.find(function(x){return x.id===svBid;});
+  if(!b||!svPano)return;
+  var l=leadOfB(b);
+  if(!l){
+    var ins=await sb.from('leads').insert({tenant_id:S.tenant.id,building_id:b.id,state:'lead'}).select().single();
+    if(ins.error){toast(ins.error.message);return;}
+    S.leads[b.id]=ins.data;l=ins.data;
+  }
+  var dv=null;
+  try{
+    var pov=svPano.getPov()||{};
+    var z=(svPano.getZoom&&svPano.getZoom())||1;
+    dv={pano:svPano.getPano(),heading:Math.round(pov.heading||0),pitch:Math.round(pov.pitch||0),fov:Math.max(15,Math.min(120,Math.round(180/Math.pow(2,z))))};
+  }catch(e){}
+  var u=await sb.from('leads').update({door_check:tag,door_view:dv,door_subtype:null,door_check_at:new Date().toISOString()}).eq('id',l.id);
+  if(u.error){toast('Door check failed: '+u.error.message);return;}
+  await sb.from('credit_ledger').insert({tenant_id:S.tenant.id,action:'door_check',credits:-1,ref_type:'lead',ref_id:l.id,note:tag});
+  if(tag==='Manual door visible'){
+    await sb.from('buildings').update({excluded_reason:'out_of_scope'}).eq('id',b.id);
+    toast('Closed \u00b7 moved to Excluded.');
+  }else{
+    toast(tag==='Automatic door visible'?'Automatic door \u00b7 service lead':'Frame door \u00b7 modernisation lead');
+  }
+  histBack();
+  await loadDoors();
+  drawFilters();
+  var b2=S.buildings.find(function(x){return x.id===svBid||x.id===b.id;});
+  if(b2&&S.open===b2.id)drawFloaterBody(b2);
+  drawAll(false);
 }
 
 /* ---------- scan ---------- */
@@ -768,6 +888,11 @@ pager.addEventListener('scroll',function(){
   ds.forEach(function(d,k){d.classList.toggle('on',k===i);});
 });
 document.getElementById('q').addEventListener('keydown',function(e){if(e.key==='Enter')locate();});
+function histBack(){history.back();}
+window.addEventListener('popstate',function(){
+  if(document.getElementById('svov').classList.contains('open')){svClose();return;}
+  if(document.getElementById('floater').classList.contains('open')){floaterClose();return;}
+});
 
 /* ---------- mockup seed (inert when MOCK is false) ---------- */
 function seed(){
