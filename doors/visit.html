@@ -56,7 +56,13 @@ body{font-family:var(--font-body);background:var(--wc-bg);color:var(--wc-text)}
 .ph .n{font-family:var(--font-mono);font-size:12px;color:var(--wc-text-2)}
 .ph .act{margin-left:auto;font-family:var(--font-display);font-size:12px;font-weight:600;color:var(--wc-blue-d50);background:none;border:0;padding:8px 4px;cursor:pointer}
 .pb{flex:1;overflow-y:auto;padding:10px 14px;-webkit-overflow-scrolling:touch}
-.srow{display:flex;gap:7px}
+.srow{display:flex;gap:7px;position:relative}
+#qsug{position:absolute;top:50px;left:0;right:0;background:#fff;border:1px solid var(--wc-border);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.14);z-index:40;display:none;max-height:210px;overflow-y:auto}
+#qsug .qrow{padding:11px 13px;border-bottom:1px solid var(--wc-border-soft);cursor:pointer}
+#qsug .qrow:last-child{border-bottom:0}
+#qsug .qrow b{font-family:var(--font-display);font-size:13.5px;display:block}
+#qsug .qrow span{font-size:11.5px;color:var(--wc-text-2)}
+.findnote{font-family:var(--font-display);font-size:12.5px;font-weight:600;color:var(--wc-blue-d50);margin-top:10px}
 .srow input{flex:1;min-height:46px;border:1px solid var(--wc-border);border-radius:8px;padding:0 12px;font-family:var(--font-body);font-size:15px}
 .srow input:focus{outline:none;border-color:var(--wc-blue);box-shadow:0 0 0 3px var(--wc-blue-l80)}
 .btn{min-height:46px;border:1px solid var(--wc-border);background:#fff;border-radius:8px;padding:0 15px;font-family:var(--font-display);font-weight:600;font-size:13.5px;color:var(--wc-text);cursor:pointer}
@@ -147,14 +153,16 @@ body{font-family:var(--font-body);background:var(--wc-bg);color:var(--wc-text)}
       <div class="ph"><span class="t">Visit</span><span class="n" id="vsub">set your destination</span></div>
       <div class="pb">
         <div class="srow">
-          <input id="q" placeholder="Customer, address or city" autocomplete="off" enterkeyhint="search">
+          <input id="q" placeholder="Customer, address or city" autocomplete="off" enterkeyhint="search" oninput="qSuggest(this.value)">
           <button class="btn dark" onclick="locate()">Locate</button>
+          <div id="qsug"></div>
         </div>
         <div class="anchorline" id="anchor" style="display:none"></div>
         <div class="lbl">Find leads</div>
         <div class="chips" id="radii"></div>
         <div class="lbl">Segments</div>
         <div class="chips" id="segs"></div>
+        <div class="findnote" id="findnote"></div>
       </div>
     </div>
     <div class="pcard" id="card-doors">
@@ -186,7 +194,7 @@ body{font-family:var(--font-body);background:var(--wc-bg);color:var(--wc-text)}
   <button class="svclose" onclick="histBack()">×</button>
   <div id="svpano"></div>
   <div class="svbar">
-    <div class="hint2">Swing the view onto the entrance, then tag what you see. The tag saves this exact view as the door capture.</div>
+    <div class="hint2">Swing the view onto the entrance, then tag what you see. The tag saves this exact view as the door capture. <a id="svext" href="#" target="_blank" rel="noopener" style="color:var(--wc-blue);text-decoration:underline">Frozen view? Open the Google Maps app.</a></div>
     <div class="svtags" id="svtags"></div>
   </div>
 </div>
@@ -239,6 +247,10 @@ window.gmv=function(){
   G.map=new google.maps.Map(document.getElementById('map'),{center:{lat:50.95,lng:4.6},zoom:9,
     disableDefaultUI:true,zoomControl:true,clickableIcons:false,
     styles:[{featureType:'poi',stylers:[{visibility:'off'}]},{featureType:'transit',stylers:[{visibility:'off'}]}]});
+  /* the watchdog: Google either draws tiles within six seconds or OpenStreetMap takes over */
+  var drew=false;
+  google.maps.event.addListenerOnce(G.map,'tilesloaded',function(){drew=true;});
+  setTimeout(function(){if(!drew)fallbackOSM();},6000);
   drawAll(!!S.anchor);
 };
 function gOv(html,lat,lng,onclick,lift){
@@ -320,7 +332,7 @@ function mapInit(){
   }
   lyr.doors = L.layerGroup().addTo(map);
 }
-/* Google refused the key on this domain: OpenStreetMap stands in so the page keeps working */
+/* Google refused or sat silent on this phone: OpenStreetMap stands in so the page keeps working */
 var FBACK=false;
 function fallbackOSM(){
   if(FBACK||MOCK)return;
@@ -328,7 +340,7 @@ function fallbackOSM(){
   document.getElementById('map').innerHTML='';
   mapInit();
   drawAll(!!S.anchor);
-  toast('Google Maps refused the key on this domain. OpenStreetMap stands in; allow this domain on the key to bring Google back.');
+  toast('Google Maps stayed blank here, so OpenStreetMap stands in. Allow this domain on the key, or lower this browser\u2019s shields, to bring Google back.');
 }
 window.gm_authFailure=fallbackOSM;
 function pinIcon(cls,no){return L.divIcon({className:'',html:'<div class="vpin '+cls+'">'+(no?'<b>'+no+'</b>':'')+'</div>',iconSize:[16,16],iconAnchor:[8,8]});}
@@ -590,6 +602,9 @@ function modeLabel(){
 function drawDoors(){
   var rows=around();
   document.getElementById('dsub').textContent=rows.length+modeLabel();
+  var fn=document.getElementById('findnote');
+  if(fn)fn.textContent=S.anchor?(rows.length+' door'+(rows.length===1?'':'s')+' in reach \u00b7 they sit on the Doors card, one swipe left'):'';
+  if(S.anchor)document.getElementById('vsub').textContent=S.anchor.name+' \u00b7 '+rows.length+' doors';
   if(!rows.length){
     document.getElementById('doorlist').innerHTML='<div class="empty">'+(S.anchor?'The base is empty here for these segments. The At site card scans fresh ground.':'Set the visit on the first card. The doors around it list here, nearest first.')+'</div>';
     return;
@@ -653,6 +668,52 @@ function openRoute(){
   var url='https://www.google.com/maps/dir/?api=1&origin='+origin+'&destination='+dest+
     (wps.length?'&waypoints='+encodeURIComponent(wps.join('|')):'')+'&travelmode=driving';
   window.open(url,'_blank');
+}
+
+/* ---------- suggestions as you type ---------- */
+var qsT=null,qsugs=[];
+function qSuggest(q){
+  clearTimeout(qsT);
+  var box=document.getElementById('qsug');
+  q=(q||'').trim();
+  if(MOCK||q.length<3||!S.key){box.style.display='none';box.innerHTML='';return;}
+  qsT=setTimeout(async function(){
+    try{
+      var body={input:q};
+      var c=S.cur||S.anchor;
+      if(c)body.locationBias={circle:{center:{latitude:c.lat,longitude:c.lng},radius:30000}};
+      var r=await fetch('https://places.googleapis.com/v1/places:autocomplete',{method:'POST',
+        headers:{'Content-Type':'application/json','X-Goog-Api-Key':S.key},
+        body:JSON.stringify(body)});
+      var j=r.ok?await r.json():null;
+      qsugs=((j&&j.suggestions)||[]).map(function(x){return x.placePrediction;}).filter(Boolean).slice(0,5);
+      if(!qsugs.length){box.style.display='none';box.innerHTML='';return;}
+      box.innerHTML=qsugs.map(function(p,i){
+        var main=(p.structuredFormat&&p.structuredFormat.mainText&&p.structuredFormat.mainText.text)||(p.text&&p.text.text)||'';
+        var sec=(p.structuredFormat&&p.structuredFormat.secondaryText&&p.structuredFormat.secondaryText.text)||'';
+        return '<div class="qrow" onclick="pickSug('+i+')"><b>'+esc(main)+'</b><span>'+esc(sec)+'</span></div>';
+      }).join('');
+      box.style.display='block';
+    }catch(e){box.style.display='none';}
+  },250);
+}
+async function pickSug(i){
+  var p=qsugs[i];if(!p)return;
+  var box=document.getElementById('qsug');box.style.display='none';box.innerHTML='';
+  try{
+    var r=await fetch('https://places.googleapis.com/v1/places/'+p.placeId,{
+      headers:{'X-Goog-Api-Key':S.key,'X-Goog-FieldMask':'id,displayName,location,formattedAddress,addressComponents'}});
+    var d=r.ok?await r.json():null;
+    if(!d||!d.location){toast('Place lookup failed.');return;}
+    var ctry='';(d.addressComponents||[]).forEach(function(c){if((c.types||[]).indexOf('country')>=0)ctry=c.longText||c.shortText||'';});
+    S.anchor={name:(d.displayName&&d.displayName.text)||'',addr:d.formattedAddress||'',lat:d.location.latitude,lng:d.location.longitude,country:ctry};
+    document.getElementById('q').value='';
+    S.sel=[];S.route=null;S.routeReal=false;routeKey='';
+    drawAnchor();
+    if(corridorOn()&&S.cur)routeFetch();else drawAll(true);
+    savePlan();
+    gotoCard(1);
+  }catch(e){toast('Place lookup failed: '+e.message);}
 }
 
 /* ---------- locate ---------- */
@@ -811,6 +872,8 @@ function svOpen(bid){
     return '<button class="'+t[2]+'" onclick="tagDoorM('+i+')">'+t[1]+' \u00b7 1 cr</button>';
   }).join('');
   document.getElementById('svov').classList.add('open');
+  var ext=document.getElementById('svext');
+  if(ext)ext.href='https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+b.lat+','+b.lng;
   var l=leadOfB(b),dv=l&&l.door_view;
   svPano=new google.maps.StreetViewPanorama(document.getElementById('svpano'),{
     position:{lat:b.lat,lng:b.lng},
