@@ -378,6 +378,20 @@
     }
   };
 
+  /* the work list speaks the rep's language: ISAAC is where a lead lands at Entrance Systems */
+  function isaacize(node){
+    if(!node || !node.querySelectorAll) return;
+    node.querySelectorAll('button').forEach(function(b){
+      if(b.textContent.trim()==='Add to work list') b.textContent='Add or send to ISAAC';
+    });
+  }
+  new MutationObserver(function(ms){
+    ms.forEach(function(m){
+      [].forEach.call(m.addedNodes,function(n){ if(n.nodeType===1) isaacize(n); });
+    });
+  }).observe(document.body,{childList:true,subtree:true});
+  isaacize(document.body);
+
   /* the contact page gets a copy button beside the email */
   window.copyEmail = function(pid){
     var p = personById(pid)[0];
