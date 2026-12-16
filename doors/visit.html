@@ -132,10 +132,10 @@ body{font-family:var(--font-body);background:var(--wc-bg);color:var(--wc-text)}
 #svpano{flex:1}
 .svbar{flex:none;background:var(--wc-dark);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
 .svbar .hint2{color:#aeb6c4;font-family:var(--font-display);font-size:11.5px;margin-bottom:8px}
-.svtags{display:flex;gap:7px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
-.svtags::-webkit-scrollbar{display:none}
-.svtags button{flex:none;min-height:46px;border:1px solid #4b5361;border-radius:999px;background:rgba(255,255,255,.08);color:#fff;font-family:var(--font-display);font-weight:600;font-size:12.5px;padding:8px 15px;cursor:pointer}
-.svtags button.bad{border-color:var(--wc-red);color:#ffb3b4}
+.svtags{display:flex;flex-wrap:wrap;gap:7px}
+.svtags button{flex:1 1 45%;min-height:52px;border:1px solid #4b5361;border-radius:10px;background:rgba(255,255,255,.08);color:#fff;font-family:var(--font-display);font-weight:600;font-size:12.5px;padding:7px 10px;cursor:pointer;line-height:1.3}
+.svtags button small{display:block;font-weight:400;font-size:10.5px;color:#aeb6c4}
+.svdiscard{position:absolute;top:12px;left:12px;z-index:5;min-height:44px;border:1.5px solid var(--wc-red);border-radius:999px;background:rgba(45,50,62,.85);color:#ffb3b4;font-family:var(--font-display);font-weight:600;font-size:12.5px;padding:8px 15px;cursor:pointer}
 .svclose{position:absolute;top:12px;right:12px;z-index:5;width:44px;height:44px;border-radius:50%;background:rgba(45,50,62,.85);color:#fff;border:0;font-size:19px;cursor:pointer}
 </style>
 </head>
@@ -177,8 +177,8 @@ body{font-family:var(--font-body);background:var(--wc-bg);color:var(--wc-text)}
       <div class="ph"><span class="t">At site</span><span class="n">fresh ground</span></div>
       <div class="pb">
         <div class="hint">Standing at the visit with time left? A scan finds every door of the picked segment around you and adds them to the Doors card.</div>
-        <button class="bigbtn" onclick="scanAround('me')">Scan around me · 5 cr</button>
-        <button class="bigbtn line" onclick="scanAround('visit')">Scan around the visit · 5 cr</button>
+        <button class="bigbtn" onclick="scanAround('visit')">Scan around the visit · 5 cr</button>
+        <button class="bigbtn line" onclick="scanAround('me')">Scan around me · 5 cr</button>
         <div class="hint" id="scannote" style="margin-top:9px"></div>
       </div>
     </div>
@@ -192,6 +192,7 @@ body{font-family:var(--font-body);background:var(--wc-bg);color:var(--wc-text)}
 
 <div id="svov">
   <button class="svclose" onclick="histBack()">×</button>
+  <button class="svdiscard" onclick="tagDoorM(3)">Discard · manual door</button>
   <div id="svpano"></div>
   <div class="svbar">
     <div class="hint2">Swing the view onto the entrance, then tag what you see. The tag saves this exact view as the door capture. <a id="svext" href="#" target="_blank" rel="noopener" style="color:var(--wc-blue);text-decoration:underline">Frozen view? Open the Google Maps app.</a></div>
@@ -210,6 +211,10 @@ var S = { tenant:null, verts:[], buildings:[], leads:{}, people:{}, anchor:null,
 var MODES = [[1,'1 km'],[2,'2 km'],[5,'5 km'],[10,'10 km'],['there','On the way'],['back','Way back']];
 var SEG2VERT = {'Healthcare':'clinics','Education':'schools','Hospitality & Leisure':'hotels','Retail':'shopping_centres','Financial Services':'banks','Public Sector':'government','Transport':'transport','Automotive':'car_dealers','Industrial & Logistics':'logistics','Office & Professional':'offices'};
 
+var ERRS=[];
+window.addEventListener('error',function(e){
+  if(ERRS.length<6)ERRS.push(String(e.message||'error').slice(0,90)+' @'+String(e.filename||'').split('/').pop().slice(0,30)+':'+(e.lineno||0));
+});
 function esc(s){return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 function toast(m){var t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(function(){t.style.display='none';},3800);}
 function dist(a,b,c,d){var R=6371e3,p1=a*Math.PI/180,p2=c*Math.PI/180,dp=(c-a)*Math.PI/180,dl=(d-b)*Math.PI/180;var h=Math.sin(dp/2)*Math.sin(dp/2)+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)*Math.sin(dl/2);return 2*R*Math.asin(Math.sqrt(h));}
@@ -504,10 +509,60 @@ function setMode(m){
     if(!S.cur){toast('Your position is on its way in. The 5 km circle stands in until it lands.');geolocate();}
     else routeFetch();
   }
-  drawFilters();drawAll(true);savePlan();
+  drawFilters();drawAll(true);savePlan();liveFind();
 }
-function togSeg(s){if(S.segs.has(s))S.segs.delete(s);else S.segs.add(s);drawFilters();drawAll(true);savePlan();}
+function togSeg(s){if(S.segs.has(s))S.segs.delete(s);else S.segs.add(s);drawFilters();drawAll(true);savePlan();liveFind();}
 function setCorrW(w){S.corrW=w;drawFilters();drawAll(true);}
+
+/* LIVE FIND · a picked segment searches Google around the visit at once, the Google Maps way.
+   New places land as candidate buildings; known place_ids stay single. One sweep per
+   segment, place and radius; each sweep books one credit. */
+var SEGQ={'Retail':'supermarket','Healthcare':'pharmacy','Hospitality & Leisure':'hotel','Education':'school','Office & Professional':'office building','Financial Services':'bank','Automotive':'car dealer','Industrial & Logistics':'warehouse','Public Sector':'town hall','Transport':'train station'};
+var liveDone={},liveBusy=false;
+async function liveFind(){
+  if(MOCK||!S.key||!S.anchor||corridorOn()||!S.segs.size||liveBusy)return;
+  var segs=Array.from(S.segs).filter(function(g){return SEGQ[g];}).slice(0,2);
+  var rm=S.mode*1000;
+  var todo=segs.filter(function(g){return !liveDone[g+'|'+S.anchor.lat.toFixed(4)+'|'+S.mode];});
+  if(!todo.length)return;
+  liveBusy=true;
+  var fn=document.getElementById('findnote');
+  var known={};
+  S.buildings.forEach(function(b){if(b.place_id)known[String(b.place_id).replace(/^custom:/,'')]=1;});
+  var fresh=0;
+  try{
+    for(var k=0;k<todo.length;k++){
+      var g=todo[k];
+      if(fn)fn.textContent='Searching Google for '+g.toLowerCase()+' around '+S.anchor.name+'\u2026';
+      var dl=rm/111320;
+      var box={low:{latitude:S.anchor.lat-dl,longitude:S.anchor.lng-dl/Math.cos(S.anchor.lat*Math.PI/180)},high:{latitude:S.anchor.lat+dl,longitude:S.anchor.lng+dl/Math.cos(S.anchor.lat*Math.PI/180)}};
+      var r=await fetch('https://places.googleapis.com/v1/places:searchText',{method:'POST',
+        headers:{'Content-Type':'application/json','X-Goog-Api-Key':S.key,
+        'X-Goog-FieldMask':'places.id,places.displayName,places.formattedAddress,places.location,places.businessStatus,places.primaryTypeDisplayName,places.types'},
+        body:JSON.stringify({textQuery:SEGQ[g],locationRestriction:{rectangle:box},pageSize:20})});
+      var j=r.ok?await r.json():null;
+      var places=((j&&j.places)||[]).filter(function(p){return p.id&&p.location&&!known[p.id]&&p.businessStatus!=='CLOSED_PERMANENTLY'&&p.businessStatus!=='CLOSED_TEMPORARILY';});
+      var vert=SEG2VERT[g]||'other';
+      if(!S.verts.some(function(v){return v.slug===vert;}))vert='other';
+      var rows=places.map(function(p){return {tenant_id:S.tenant.id,place_id:p.id,name:(p.displayName&&p.displayName.text)||'Unnamed',vertical:vert,
+        lat:p.location.latitude,lng:p.location.longitude,address:p.formattedAddress||null,
+        subtype:(p.primaryTypeDisplayName&&p.primaryTypeDisplayName.text)||null,place_types:p.types||null,
+        city:'Visit \u00b7 '+S.anchor.name,country:S.anchor.country||null,business_status:p.businessStatus||null,fetched_at:new Date().toISOString()};});
+      if(rows.length){
+        var ins=await sb.from('buildings').upsert(rows,{onConflict:'tenant_id,place_id',ignoreDuplicates:true}).select('id');
+        if(!ins.error)fresh+=rows.length;
+      }
+      liveDone[g+'|'+S.anchor.lat.toFixed(4)+'|'+S.mode]=1;
+      await sb.from('credit_ledger').insert({tenant_id:S.tenant.id,action:'live_find',credits:-1,ref_type:'visit',ref_id:S.visitId,note:'Find leads \u00b7 '+g+' \u00b7 '+S.mode+' km'});
+    }
+  }catch(e){if(fn)fn.textContent='The Google search tripped: '+String(e.message||e).slice(0,80);}
+  liveBusy=false;
+  if(fresh){
+    await loadDoors();
+    toast(fresh+' fresh candidates in from Google.');
+  }
+  drawFilters();drawAll(true);
+}
 
 /* ---------- the corridor rides the real driving route ---------- */
 var routeKey='';
@@ -603,8 +658,8 @@ function drawDoors(){
   var rows=around();
   document.getElementById('dsub').textContent=rows.length+modeLabel();
   var fn=document.getElementById('findnote');
-  if(fn)fn.textContent=S.anchor?(rows.length+' door'+(rows.length===1?'':'s')+' in reach \u00b7 they sit on the Doors card, one swipe left'):'';
-  if(S.anchor)document.getElementById('vsub').textContent=S.anchor.name+' \u00b7 '+rows.length+' doors';
+  if(fn&&!liveBusy)fn.textContent=S.anchor?(rows.length+' door'+(rows.length===1?'':'s')+' in reach \u00b7 they sit on the Doors card, one swipe left'):'';
+  if(S.anchor)document.getElementById('vsub').textContent=S.anchor.name+' \u00b7 '+rows.length+(rows.length===1?' door':' doors');
   if(!rows.length){
     document.getElementById('doorlist').innerHTML='<div class="empty">'+(S.anchor?'The base is empty here for these segments. The At site card scans fresh ground.':'Set the visit on the first card. The doors around it list here, nearest first.')+'</div>';
     return;
@@ -868,8 +923,9 @@ function svOpen(bid){
   var b=S.buildings.find(function(x){return x.id===bid;});
   if(!b||!window.google)return;
   svBid=bid;
-  document.getElementById('svtags').innerHTML=DOORTAGS.map(function(t,i){
-    return '<button class="'+t[2]+'" onclick="tagDoorM('+i+')">'+t[1]+' \u00b7 1 cr</button>';
+  document.getElementById('svtags').innerHTML=[0,1,2].map(function(i){
+    var t=DOORTAGS[i];
+    return '<button onclick="tagDoorM('+i+')">'+t[1]+'<small>'+(i===0?'service lead':'modernisation lead')+' \u00b7 1 cr</small></button>';
   }).join('');
   document.getElementById('svov').classList.add('open');
   var ext=document.getElementById('svext');
@@ -951,6 +1007,15 @@ pager.addEventListener('scroll',function(){
   ds.forEach(function(d,k){d.classList.toggle('on',k===i);});
 });
 document.getElementById('q').addEventListener('keydown',function(e){if(e.key==='Enter')locate();});
+/* triple-tap the wordmark: the map engine states its condition */
+var tapN=0,tapT=null;
+document.querySelector('.top .wm').addEventListener('click',function(){
+  tapN++;clearTimeout(tapT);tapT=setTimeout(function(){tapN=0;},1200);
+  if(tapN>=3){
+    tapN=0;
+    toast('map \u00b7 '+(window.google?'google loaded':'google absent')+' \u00b7 '+(window.L?'leaflet loaded':'leaflet absent')+' \u00b7 '+(G.map?'gmap on':'gmap off')+' \u00b7 '+(map?'lmap on':'lmap off')+(FBACK?' \u00b7 fallback active':'')+' \u00b7 '+(ERRS.length?ERRS.join(' | '):'zero page errors'));
+  }
+});
 function histBack(){history.back();}
 window.addEventListener('popstate',function(){
   if(document.getElementById('svov').classList.contains('open')){svClose();return;}
