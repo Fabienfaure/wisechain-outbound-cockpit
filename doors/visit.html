@@ -905,6 +905,13 @@ async function locate(){
 
 /* ---------- floater: the lead card ---------- */
 var PLAYS=[['maintenance','Maintenance'],['upgrade','Upgrade'],['modernization','Modernization'],['replacement','Replacement']];
+var OBS={
+ sliding:'Your sliding door takes every customer that comes in, and the rollers and the belt wear by cycle count.',
+ revolving:'When a revolving door stops, the whole entrance stops. Drive, sensors and seals age together on these.',
+ swing:'Swing operators fade quietly: the arm slows, the close hardens, and the first sign is usually a complaint.',
+ wood:'That wood-framed manual door keeps customers pushing and heat leaking at your busiest point.',
+ aluminium:'The aluminium frame is sound, and frames like this take a new operator cleanly.'
+};
 function refSite(b){
   var best=null,bd=1e12;
   S.buildings.forEach(function(x){
@@ -916,6 +923,7 @@ function refSite(b){
 }
 function pitchLines(b,play){
   var ref=refSite(b);
+  var l=leadOfB(b),sub=l&&l.door_subtype;
   var clarify=ref
     ? 'Morning. We look after the doors at '+ref+' nearby, I was on site and yours is on my route.'
     : 'Morning. We maintain automatic doors across this area and yours is on my route today.';
@@ -937,12 +945,16 @@ function pitchLines(b,play){
       'A new door closes faster, seals better and cuts the heating loss at the entrance, and the disruption is one morning.',
       'I can measure it in ten minutes while I am here, zero obligation.']
   };
-  return [clarify].concat(L2[play]||L2.maintenance);
+  var lines=(L2[play]||L2.maintenance).slice();
+  if(sub&&OBS[sub])lines[0]=OBS[sub];
+  return [clarify].concat(lines);
 }
 function openFloater(bid){
   var b=S.buildings.find(function(x){return x.id===bid;});
   if(!b)return;
   S.open=bid;
+  var lp=leadOfB(b);
+  if(lp&&lp.door_check)S.play=(lp.door_check==='Automatic door visible')?'maintenance':'modernization';
   var hero=document.getElementById('fhero');
   var svBig=S.key
     ? '<img src="https://maps.googleapis.com/maps/api/streetview?size=640x300&'+svQ(b)+'&key='+S.key+'" alt="">'
@@ -1026,6 +1038,7 @@ async function enrich(bid){
   if(r&&r.data&&r.data.result)toast(r.data.result);
   else toast('Search done. The card holds what came back.');
 }
+
 async function savePerson(bid){
   if(MOCK){toast('Mockup \u00b7 the real page writes the contact to the lead.');return;}
   var n=(document.getElementById('qpn')||{}).value||'',t=(document.getElementById('qpt')||{}).value||'';
