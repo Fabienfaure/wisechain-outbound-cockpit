@@ -132,9 +132,17 @@ body{font-family:var(--font-body);background:var(--wc-bg);color:var(--wc-text)}
 #svpano{flex:1}
 .svbar{flex:none;background:var(--wc-dark);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
 .svbar .hint2{color:#aeb6c4;font-family:var(--font-display);font-size:11.5px;margin-bottom:8px}
-.svtags{display:flex;flex-wrap:wrap;gap:7px}
-.svtags button{flex:1 1 45%;min-height:52px;border:1px solid #4b5361;border-radius:10px;background:rgba(255,255,255,.08);color:#fff;font-family:var(--font-display);font-weight:600;font-size:12.5px;padding:7px 10px;cursor:pointer;line-height:1.3}
-.svtags button small{display:block;font-weight:400;font-size:10.5px;color:#aeb6c4}
+.svname{color:#fff;font-family:var(--font-display);font-weight:700;font-size:13.5px;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.svname small{color:#aeb6c4;font-weight:400;font-size:11px}
+.svrow{color:#aeb6c4;font-family:var(--font-display);font-size:10.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;margin:8px 0 5px}
+.svgrid{display:flex;gap:7px}
+.svgrid button{flex:1;min-height:48px;border:1px solid #4b5361;border-radius:10px;background:rgba(255,255,255,.08);color:#fff;font-family:var(--font-display);font-weight:600;font-size:12.5px;cursor:pointer}
+.qgrid{display:flex;gap:7px;align-items:flex-end}
+.qgrid .g1{flex:1.2;min-width:0}
+.qgrid .g2{flex:1;min-width:0}
+.qgrid .lbl{margin:0 0 4px}
+.qin{width:100%;min-height:44px;border:1px solid var(--wc-border);border-radius:8px;padding:0 10px;font-family:var(--font-body);font-size:14px}
+.qin:focus{outline:none;border-color:var(--wc-blue);box-shadow:0 0 0 3px var(--wc-blue-l80)}
 .svdiscard{position:absolute;top:12px;left:12px;z-index:5;min-height:44px;border:1.5px solid var(--wc-red);border-radius:999px;background:rgba(45,50,62,.85);color:#ffb3b4;font-family:var(--font-display);font-weight:600;font-size:12.5px;padding:8px 15px;cursor:pointer}
 .svclose{position:absolute;top:12px;right:12px;z-index:5;width:44px;height:44px;border-radius:50%;background:rgba(45,50,62,.85);color:#fff;border:0;font-size:19px;cursor:pointer}
 </style>
@@ -192,10 +200,11 @@ body{font-family:var(--font-body);background:var(--wc-bg);color:var(--wc-text)}
 
 <div id="svov">
   <button class="svclose" onclick="histBack()">×</button>
-  <button class="svdiscard" onclick="tagDoorM(3)">Discard · manual door</button>
+  <button class="svdiscard" onclick="tagDoorM(5)">Discard · manual door</button>
   <div id="svpano"></div>
   <div class="svbar">
-    <div class="hint2">Swing the view onto the entrance, then tag what you see. The tag saves this exact view as the door capture. <a id="svext" href="#" target="_blank" rel="noopener" style="color:var(--wc-blue);text-decoration:underline">Frozen view? Open the Google Maps app.</a></div>
+    <div class="svname" id="svname"></div>
+    <div class="hint2">Zoom in until the door fills the frame, then tag it. The tag saves this exact framing to the lead card. <a id="svext" href="#" target="_blank" rel="noopener" style="color:var(--wc-blue);text-decoration:underline">Frozen view? Open the Google Maps app.</a></div>
     <div class="svtags" id="svtags"></div>
   </div>
 </div>
@@ -729,9 +738,14 @@ function lineDist(plat,plng,line){
 }
 
 /* ---------- render ---------- */
+function svQ(b){
+  var l=leadOfB(b),dv=l&&l.door_view;
+  if(dv&&dv.pano)return 'pano='+encodeURIComponent(dv.pano)+'&heading='+(dv.heading||0)+'&pitch='+(dv.pitch||0)+'&fov='+(dv.fov||90);
+  return 'location='+b.lat+','+b.lng;
+}
 function svThumb(b,w,h){
   if(!S.key)return '<div class="thumb ph2" style="width:'+w+'px;height:'+h+'px">Street view</div>';
-  return '<img class="thumb" loading="lazy" style="width:'+w+'px;height:'+h+'px" src="https://maps.googleapis.com/maps/api/streetview?size='+w+'x'+h+'&location='+b.lat+','+b.lng+'&key='+S.key+'" alt="">';
+  return '<img class="thumb" loading="lazy" style="width:'+w+'px;height:'+h+'px" src="https://maps.googleapis.com/maps/api/streetview?size='+w+'x'+h+'&'+svQ(b)+'&key='+S.key+'" alt="">';
 }
 function drawAnchor(){
   var a=document.getElementById('anchor');
@@ -931,12 +945,12 @@ function openFloater(bid){
   S.open=bid;
   var hero=document.getElementById('fhero');
   var svBig=S.key
-    ? '<img src="https://maps.googleapis.com/maps/api/streetview?size=640x300&location='+b.lat+','+b.lng+'&key='+S.key+'" alt="">'
+    ? '<img src="https://maps.googleapis.com/maps/api/streetview?size=640x300&'+svQ(b)+'&key='+S.key+'" alt="">'
     : '<div class="noimg">Street view</div>';
   var svLink='https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+b.lat+','+b.lng;
   var svAct=(!MOCK&&window.google&&google.maps&&S.key)
-    ? '<button class="fsv" onclick="svOpen(\''+b.id+'\')">Street view \u00b7 snap the door</button>'
-    : '<button class="fsv" onclick="window.open(\''+svLink+'\',\'_blank\')">Open street view</button>';
+    ? '<button class="fsv" onclick="svOpen(\''+b.id+'\')">Walk up to the door</button>'
+    : '<button class="fsv" onclick="window.open(\''+svLink+'\',\'_blank\')">Walk up to the door \u00b7 Google Maps</button>';
   hero.innerHTML=svBig+
     '<button class="fclose" onclick="closeFloater()">\u00d7</button>'+svAct;
   drawFloaterBody(b);
@@ -959,10 +973,13 @@ function drawFloaterBody(b){
     '<div class="fkick">'+esc(b.subsegment||b.segment||'')+'</div>'+
     '<h2>'+esc(b.name||'')+'</h2>'+
     '<div class="faddr">'+esc(b.address||'')+'</div>'+
-    '<div style="margin-top:7px">'+statusTag(b)+(b.ib_customer?' <span class="tag">'+esc(b.ib_customer)+'</span>':'')+((l&&l.occupant_name)?' <span class="tag">'+esc(l.occupant_name)+'</span>':'')+((l&&l.door_check)?' <span class="tag ok">Door checked</span>':'')+'</div>'+
+    '<div style="margin-top:7px">'+statusTag(b)+(b.ib_customer?' <span class="tag">'+esc(b.ib_customer)+'</span>':'')+((l&&l.occupant_name)?' <span class="tag">'+esc(l.occupant_name)+'</span>':'')+((l&&l.door_check)?' <span class="tag ok">Door checked'+(l.door_subtype?' \u00b7 '+esc(l.door_subtype):'')+'</span>':'')+'</div>'+
     '<div class="fsec"><div class="sh"><span class="t">Contacts</span><span class="n">'+ppl.length+'</span>'+
     '<button class="act" onclick="enrich(\''+b.id+'\')">'+(ppl.length?'Search more':'Find contacts')+' · 3 cr</button></div>'+
-    contacts+swb+'</div>'+
+    contacts+swb+
+    '<div class="lbl">The right person at this door</div>'+
+    '<div class="qgrid"><div class="g1"><div class="lbl">Name</div><input class="qin" id="qpn"></div><div class="g2"><div class="lbl">Role</div><input class="qin" id="qpt"></div><button class="btn dark" onclick="savePerson(\''+b.id+'\')">Save</button></div>'+
+    '</div>'+
     '<div class="fsec"><div class="sh"><span class="t">Doorstep pitch</span></div>'+
     '<div class="chips">'+PLAYS.map(function(p){
       return '<button class="chip '+(S.play===p[0]?'on':'')+'" onclick="setPlay(\''+p[0]+'\',\''+b.id+'\')">'+p[1]+'</button>';
@@ -1009,18 +1026,40 @@ async function enrich(bid){
   if(r&&r.data&&r.data.result)toast(r.data.result);
   else toast('Search done. The card holds what came back.');
 }
+async function savePerson(bid){
+  if(MOCK){toast('Mockup \u00b7 the real page writes the contact to the lead.');return;}
+  var n=(document.getElementById('qpn')||{}).value||'',t=(document.getElementById('qpt')||{}).value||'';
+  n=n.trim();t=t.trim();
+  if(!n){toast('Write the name first.');return;}
+  var b=S.buildings.find(function(x){return x.id===bid;});
+  var l=leadOfB(b);
+  if(!l){
+    var ins=await sb.from('leads').insert({tenant_id:S.tenant.id,building_id:b.id,state:'lead'}).select().single();
+    if(ins.error){toast(ins.error.message);return;}
+    S.leads[b.id]=ins.data;l=ins.data;
+  }
+  var r=await sb.from('people').insert({tenant_id:S.tenant.id,lead_id:l.id,full_name:n,title:t||'Doorstep contact',source:'doorstep'});
+  if(r.error){toast(r.error.message);return;}
+  toast(n+' saved on this door.');
+  await loadDoors();
+  var b2=S.buildings.find(function(x){return x.id===bid;});
+  if(b2&&S.open===bid)drawFloaterBody(b2);
+}
 
 /* ---------- street view overlay: find the door, tag it, the tag saves the view ---------- */
 var svPano=null,svBid=null;
-var DOORTAGS=[['Automatic door visible','Automatic door',''],['Manual door - wood frame','Manual \u00b7 wood frame',''],['Manual door - aluminium frame','Manual \u00b7 aluminium',''],['Manual door visible','Discard \u00b7 manual, zero fit','bad']];
+var DOORTAGS=[['Automatic door visible','Sliding','sliding'],['Automatic door visible','Revolving','revolving'],['Automatic door visible','Swing','swing'],['Manual door - wood frame','Wood frame','wood'],['Manual door - aluminium frame','Aluminium frame','aluminium'],['Manual door visible','Discard',null]];
 function svOpen(bid){
   var b=S.buildings.find(function(x){return x.id===bid;});
   if(!b||!window.google)return;
   svBid=bid;
-  document.getElementById('svtags').innerHTML=[0,1,2].map(function(i){
-    var t=DOORTAGS[i];
-    return '<button onclick="tagDoorM('+i+')">'+t[1]+'<small>'+(i===0?'service lead':'modernisation lead')+' \u00b7 1 cr</small></button>';
-  }).join('');
+  document.getElementById('svtags').innerHTML=
+    '<div class="svrow">Automatic door in place \u00b7 service lead \u00b7 1 cr</div>'+
+    '<div class="svgrid">'+[0,1,2].map(function(i){return '<button onclick="tagDoorM('+i+')">'+DOORTAGS[i][1]+'</button>';}).join('')+'</div>'+
+    '<div class="svrow">Manual door \u00b7 modernisation lead \u00b7 1 cr</div>'+
+    '<div class="svgrid">'+[3,4].map(function(i){return '<button onclick="tagDoorM('+i+')">'+DOORTAGS[i][1]+'</button>';}).join('')+'</div>';
+  var nh=document.getElementById('svname');
+  if(nh)nh.innerHTML=esc(b.name||'')+' <small>'+esc(b.subsegment||b.segment||'')+'</small> <small id="svdate"></small>';
   document.getElementById('svov').classList.add('open');
   var ext=document.getElementById('svext');
   if(ext)ext.href='https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+b.lat+','+b.lng;
@@ -1030,6 +1069,14 @@ function svOpen(bid){
     pov:dv?{heading:dv.heading||0,pitch:dv.pitch||0}:{heading:0,pitch:0},
     zoom:1,addressControl:false,fullscreenControl:false,motionTracking:false,linksControl:true,enableCloseButton:false});
   if(dv&&dv.pano)svPano.setPano(dv.pano);
+  var svDate=function(){
+    try{new google.maps.StreetViewService().getPanorama({pano:svPano.getPano()},function(d2,st){
+      var de=document.getElementById('svdate');
+      if(de&&st==='OK'&&d2&&d2.imageDate){var p=String(d2.imageDate).split('-');var M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];de.textContent='\u00b7 street shot '+(M[(parseInt(p[1],10)||1)-1]||'')+' '+p[0];}
+    });}catch(e2){}
+  };
+  svPano.addListener('pano_changed',svDate);
+  setTimeout(svDate,700);
   history.pushState({v:'sv'},'');
 }
 function svClose(){
@@ -1037,7 +1084,7 @@ function svClose(){
   svPano=null;svBid=null;
 }
 async function tagDoorM(i){
-  var tag=DOORTAGS[i][0];
+  var tag=DOORTAGS[i][0],sub=DOORTAGS[i][2];
   var b=S.buildings.find(function(x){return x.id===svBid;});
   if(!b||!svPano)return;
   var l=leadOfB(b);
@@ -1052,14 +1099,14 @@ async function tagDoorM(i){
     var z=(svPano.getZoom&&svPano.getZoom())||1;
     dv={pano:svPano.getPano(),heading:Math.round(pov.heading||0),pitch:Math.round(pov.pitch||0),fov:Math.max(15,Math.min(120,Math.round(180/Math.pow(2,z))))};
   }catch(e){}
-  var u=await sb.from('leads').update({door_check:tag,door_view:dv,door_subtype:null,door_check_at:new Date().toISOString()}).eq('id',l.id);
+  var u=await sb.from('leads').update({door_check:tag,door_view:dv,door_subtype:sub,door_check_at:new Date().toISOString()}).eq('id',l.id);
   if(u.error){toast('Door check failed: '+u.error.message);return;}
   await sb.from('credit_ledger').insert({tenant_id:S.tenant.id,action:'door_check',credits:-1,ref_type:'lead',ref_id:l.id,note:tag});
   if(tag==='Manual door visible'){
     await sb.from('buildings').update({excluded_reason:'out_of_scope'}).eq('id',b.id);
     toast('Closed \u00b7 moved to Excluded.');
   }else{
-    toast(tag==='Automatic door visible'?'Automatic door \u00b7 service lead':'Frame door \u00b7 modernisation lead');
+    toast(tag==='Automatic door visible'?(DOORTAGS[i][1]+' door \u00b7 service lead'):'Frame door \u00b7 modernisation lead');
   }
   histBack();
   await loadDoors();
