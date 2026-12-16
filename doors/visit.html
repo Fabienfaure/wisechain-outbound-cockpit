@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Installed base › Plan a visit — ATLAS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Open+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --wc-blue:#58BEEF;--wc-blue-l80:#dcf2fc;--wc-blue-d25:#129ede;--wc-blue-d50:#0C6994;
+  --wc-dark:#2D323E;--wc-yellow:#FBB24C;--wc-yellow-l80:#fef0db;--wc-yellow-d25:#f08e05;
+  --wc-red:#D93235;--wc-turq:#10A8A9;--wc-green-d25:#009900;--wc-green-d50:#006600;--wc-green-l80:#c2ffc2;
+  --wc-text:#1a1a1a;--wc-text-2:#6c757d;--wc-text-3:#9ca3af;
+  --wc-border:#e1e4e8;--wc-border-soft:#f1f3f5;--wc-bg:#f8f9fa;--wc-surface:#fff;
+  --font-display:'IBM Plex Sans',sans-serif;--font-mono:'IBM Plex Mono',monospace;--font-body:'Open Sans',sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+body{font-family:var(--font-body);background:var(--wc-bg);color:var(--wc-text);padding-bottom:88px}
+.top{background:var(--wc-dark);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:30}
+.top .wm{font-family:var(--font-display);font-weight:700;letter-spacing:.06em;font-size:15px}
+.top .pr{font-family:var(--font-display);font-size:12px;color:#aeb6c4}
+.top a{margin-left:auto;color:#aeb6c4;font-family:var(--font-display);font-size:12px;text-decoration:none;border:1px solid #4b5361;border-radius:999px;padding:5px 11px}
+.wrap{max-width:560px;margin:0 auto;padding:14px 14px 0}
+.card{background:var(--wc-surface);border:1px solid var(--wc-border);border-radius:10px;padding:14px;margin-bottom:12px}
+.lbl{font-family:var(--font-display);font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--wc-text-2);margin-bottom:7px}
+.anchorrow{display:flex;gap:8px}
+.anchorrow input{flex:1;min-height:48px;border:1px solid var(--wc-border);border-radius:8px;padding:0 13px;font-family:var(--font-body);font-size:15px}
+.anchorrow input:focus{outline:none;border-color:var(--wc-blue);box-shadow:0 0 0 3px var(--wc-blue-l80)}
+.btn{min-height:48px;border:1px solid var(--wc-border);background:#fff;border-radius:8px;padding:0 16px;font-family:var(--font-display);font-weight:600;font-size:14px;color:var(--wc-text);cursor:pointer}
+.btn.dark{background:var(--wc-dark);border-color:var(--wc-dark);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{min-height:40px;border:1px solid var(--wc-border);background:#fff;border-radius:999px;padding:7px 14px;font-family:var(--font-display);font-size:13px;font-weight:600;color:var(--wc-text);cursor:pointer}
+.chip b{font-family:var(--font-mono);font-weight:600;color:var(--wc-text-2);margin-left:4px}
+.chip.on{background:var(--wc-blue-l80);border-color:var(--wc-blue);color:var(--wc-blue-d50)}
+.chip.on b{color:var(--wc-blue-d50)}
+.anchor{display:flex;align-items:center;gap:9px;margin-top:10px;font-family:var(--font-display);font-size:13px}
+.anchor .dotA{width:12px;height:12px;border-radius:50%;background:var(--wc-red);flex:none}
+.anchor .nm{font-weight:700}
+.anchor .ad{color:var(--wc-text-2);font-weight:400;font-size:12px}
+.row{background:var(--wc-surface);border:1px solid var(--wc-border);border-radius:10px;padding:12px 13px;margin-bottom:9px;display:flex;gap:11px}
+.row .ck{padding-top:3px}
+.row input[type=checkbox]{width:22px;height:22px;accent-color:var(--wc-blue-d25)}
+.row .bd{flex:1;min-width:0}
+.r1{display:flex;align-items:baseline;gap:8px}
+.r1 .nm{font-family:var(--font-display);font-weight:700;font-size:15px;flex:1;min-width:0}
+.r1 .dist{font-family:var(--font-mono);font-size:12px;color:var(--wc-blue-d50);white-space:nowrap}
+.meta{font-size:12.5px;color:var(--wc-text-2);margin-top:2px}
+.tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.tag{font-family:var(--font-display);font-size:11px;font-weight:600;border-radius:999px;padding:3px 9px;background:var(--wc-border-soft);color:var(--wc-text-2)}
+.tag.ok{background:var(--wc-green-l80);color:var(--wc-green-d50)}
+.tag.warn{background:var(--wc-yellow-l80);color:#8a5503}
+.tag.lead{background:var(--wc-blue-l80);color:var(--wc-blue-d50)}
+.contact{margin-top:8px;font-size:13px}
+.contact .cn{font-family:var(--font-display);font-weight:600}
+.contact a{color:var(--wc-blue-d50);text-decoration:none;font-family:var(--font-mono);font-size:12.5px}
+.acts{display:flex;gap:7px;margin-top:10px}
+.acts a,.acts button{flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;border:1px solid var(--wc-border);border-radius:8px;background:#fff;font-family:var(--font-display);font-weight:600;font-size:13px;color:var(--wc-text);text-decoration:none;cursor:pointer}
+.acts a.go{background:var(--wc-dark);border-color:var(--wc-dark);color:#fff}
+.empty{color:var(--wc-text-2);font-size:13.5px;padding:8px 2px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--wc-surface);border-top:1px solid var(--wc-border);padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:9px;align-items:center;z-index:30}
+.bar .cnt{font-family:var(--font-mono);font-size:13px;color:var(--wc-text-2);white-space:nowrap}
+.bar .route{flex:1;min-height:50px;border:0;border-radius:9px;background:var(--wc-dark);color:#fff;font-family:var(--font-display);font-weight:700;font-size:15px;cursor:pointer}
+.bar .scan{min-height:50px;border:1px solid var(--wc-border);border-radius:9px;background:#fff;padding:0 14px;font-family:var(--font-display);font-weight:600;font-size:13px;cursor:pointer}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;background:var(--wc-dark);color:#fff;font-family:var(--font-display);font-size:13px;padding:10px 16px;border-radius:9px;display:none;z-index:40;max-width:90%}
+#login{position:fixed;inset:0;background:var(--wc-bg);display:none;align-items:center;justify-content:center;z-index:50;text-align:center;padding:20px}
+#login a{color:var(--wc-blue-d50);font-family:var(--font-display);font-weight:600}
+.crumb{font-family:var(--font-display);font-size:13px;color:var(--wc-text-2);padding:10px 16px 0;max-width:560px;margin:0 auto}
+.crumb b{color:var(--wc-text)}
+</style>
+</head>
+<body>
+<div class="top">
+  <span class="wm">WISECHAIN</span><span class="pr">ATLAS · Plan a visit</span>
+  <a href="./">Lead finder</a>
+</div>
+<div class="crumb">Installed base › <b>Plan a visit</b></div>
+<div class="wrap">
+  <div class="card">
+    <div class="lbl">Where is your visit</div>
+    <div class="anchorrow">
+      <input id="q" placeholder="Customer, address or city" autocomplete="off" enterkeyhint="search">
+      <button class="btn dark" onclick="locate()">Locate</button>
+    </div>
+    <div class="anchor" id="anchor" style="display:none"></div>
+  </div>
+  <div class="card">
+    <div class="lbl">Radius</div>
+    <div class="chips" id="radii"></div>
+    <div class="lbl" style="margin-top:12px">Segments</div>
+    <div class="chips" id="segs"></div>
+  </div>
+  <div class="lbl" id="listhead" style="padding:2px 2px 8px">Doors around the visit</div>
+  <div id="list"><div class="empty">Locate your visit above and the doors around it line up here, nearest first.</div></div>
+</div>
+<div class="bar">
+  <span class="cnt" id="selcnt">0 picked</span>
+  <button class="route" onclick="openRoute()">Open route in Google Maps</button>
+  <button class="scan" onclick="scanAround()">Scan around</button>
+</div>
+<div id="toast"></div>
+<div id="login"><div><p style="font-family:var(--font-display);font-weight:600;margin-bottom:8px">Sign in once in the Lead finder, then come back.</p><a href="./">Open the Lead finder</a></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+var sb = supabase.createClient('https://eecffqtgogdbwgcbfstw.supabase.co','sb_publishable_kk_5pzbhCNyu5hWutPMwwg_hEd4ALcT');
+var S = { tenant:null, verts:[], buildings:[], leads:{}, people:{}, anchor:null, radius:2, segs:new Set(), sel:new Set(), key:'' };
+var SEG2VERT = {'Healthcare':'clinics','Education':'schools','Hospitality & Leisure':'hotels','Retail':'shopping_centres','Financial Services':'banks','Public Sector':'government','Transport':'transport','Automotive':'car_dealers','Industrial & Logistics':'logistics','Office & Professional':'offices','Real Estate':'offices','Residential':'offices'};
+function esc(s){return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function toast(m){var t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(function(){t.style.display='none';},3500);}
+function vlabel(slug){var v=S.verts.find(function(x){return x.slug===slug;});return v?v.label:slug;}
+function dist(a,b,c,d){var R=6371e3,p1=a*Math.PI/180,p2=c*Math.PI/180,dp=(c-a)*Math.PI/180,dl=(d-b)*Math.PI/180;var h=Math.sin(dp/2)*Math.sin(dp/2)+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)*Math.sin(dl/2);return 2*R*Math.asin(Math.sqrt(h));}
+function fmtd(m){return m<950?Math.round(m/10)*10+' m':(m/1000).toFixed(1)+' km';}
+
+async function fetchAll(table,cols,filter){
+  var out=[],from=0;
+  for(;;){
+    var q=sb.from(table).select(cols).range(from,from+999);
+    if(filter)q=filter(q);
+    var r=await q;
+    if(r.error){toast(table+': '+r.error.message);break;}
+    out=out.concat(r.data||[]);
+    if(!r.data||r.data.length<1000)break;
+    from+=1000;
+  }
+  return out;
+}
+
+async function boot(){
+  var s=await sb.auth.getSession();
+  if(!s.data.session){document.getElementById('login').style.display='flex';return;}
+  var t=await sb.from('tenants').select('*').limit(1).single();
+  S.tenant=t.data||null;
+  if(S.tenant&&S.tenant.gmaps_browser_key)S.key=S.tenant.gmaps_browser_key;
+  var r=await Promise.all([
+    fetchAll('verticals','slug,label'),
+    fetchAll('buildings','id,name,segment,subsegment,vertical,ib_status,ib_customer,country,address,lat,lng,excluded_reason'),
+    fetchAll('leads','id,building_id,state,occupant_name,company_phone'),
+    fetchAll('people','lead_id,full_name,title,phone,email')
+  ]);
+  S.verts=r[0];
+  S.buildings=r[1].filter(function(b){return b.lat!=null&&!b.excluded_reason;});
+  r[2].forEach(function(l){S.leads[l.building_id]=l;});
+  r[3].forEach(function(p){(S.people[p.lead_id]=S.people[p.lead_id]||[]).push(p);});
+  drawFilters();
+  var last=null;
+  try{last=JSON.parse(localStorage.getItem('doors.visit')||'null');}catch(e){}
+  if(last&&last.lat!=null){S.anchor=last;drawAnchor();render();}
+}
+
+function drawFilters(){
+  document.getElementById('radii').innerHTML=[1,2,5].map(function(km){
+    return '<button class="chip '+(S.radius===km?'on':'')+'" onclick="S.radius='+km+';drawFilters();render()">'+km+' km</button>';
+  }).join('');
+  var byS={};
+  S.buildings.forEach(function(b){var s=b.segment||'Unassigned';byS[s]=(byS[s]||0)+1;});
+  var keys=Object.keys(byS).sort(function(a,b){return byS[b]-byS[a];}).slice(0,9);
+  document.getElementById('segs').innerHTML=
+    '<button class="chip '+(S.segs.size?'':'on')+'" onclick="S.segs.clear();drawFilters();render()">All</button>'+
+    keys.map(function(s){
+      return '<button class="chip '+(S.segs.has(s)?'on':'')+'" onclick="togSeg(\''+s.replace(/'/g,"\\'")+'\')">'+esc(s)+'</button>';
+    }).join('');
+}
+function togSeg(s){if(S.segs.has(s))S.segs.delete(s);else S.segs.add(s);drawFilters();render();}
+
+async function locate(){
+  var q=document.getElementById('q').value.trim();
+  if(!q){toast('Type the customer or the address first.');return;}
+  if(!S.key){toast('The Google Maps key turns the place search on.');return;}
+  toast('Locating '+q+'\u2026');
+  try{
+    var r=await fetch('https://places.googleapis.com/v1/places:searchText',{method:'POST',
+      headers:{'Content-Type':'application/json','X-Goog-Api-Key':S.key,
+      'X-Goog-FieldMask':'places.id,places.displayName,places.formattedAddress,places.location,places.addressComponents'},
+      body:JSON.stringify({textQuery:q,pageSize:1})});
+    var j=await r.json();var p=(j.places||[])[0];
+    if(!p||!p.location){toast('Zero places match "'+q+'".');return;}
+    var ctry='';(p.addressComponents||[]).forEach(function(c){if((c.types||[]).indexOf('country')>=0)ctry=c.longText||c.shortText||'';});
+    S.anchor={name:(p.displayName&&p.displayName.text)||q,addr:p.formattedAddress||'',lat:p.location.latitude,lng:p.location.longitude,country:ctry};
+    try{localStorage.setItem('doors.visit',JSON.stringify(S.anchor));}catch(e){}
+    S.sel=new Set();
+    drawAnchor();render();
+  }catch(e){toast('Place search failed: '+e.message);}
+}
+function drawAnchor(){
+  var a=document.getElementById('anchor');
+  a.style.display='flex';
+  a.innerHTML='<span class="dotA"></span><span class="nm">'+esc(S.anchor.name)+'</span><span class="ad">'+esc(S.anchor.addr)+'</span>';
+}
+
+function around(){
+  if(!S.anchor)return [];
+  return S.buildings.map(function(b){
+    return {b:b,d:dist(S.anchor.lat,S.anchor.lng,b.lat,b.lng)};
+  }).filter(function(x){
+    if(x.d>S.radius*1000)return false;
+    if(S.segs.size&&!S.segs.has(x.b.segment||'Unassigned'))return false;
+    return true;
+  }).sort(function(a,b){return a.d-b.d;}).slice(0,30);
+}
+
+function statusTag(b){
+  if(b.ib_status==='contract')return '<span class="tag ok">In contract</span>';
+  if(b.ib_status)return '<span class="tag warn">Off contract \u00b7 retarget</span>';
+  var l=S.leads[b.id];
+  if(l&&l.state==='handed_over')return '<span class="tag ok">Site live</span>';
+  if(l&&l.state==='contact_found')return '<span class="tag lead">Contact found</span>';
+  if(l)return '<span class="tag lead">Lead</span>';
+  return '<span class="tag">Candidate</span>';
+}
+
+function render(){
+  var rows=around();
+  document.getElementById('listhead').textContent='Doors around the visit \u00b7 '+rows.length+' within '+S.radius+' km';
+  if(!rows.length){
+    document.getElementById('list').innerHTML='<div class="empty">'+(S.anchor?'The base holds zero doors here in these segments. Scan around opens fresh ground.':'Locate your visit above and the doors around it line up here, nearest first.')+'</div>';
+    updBar();return;
+  }
+  document.getElementById('list').innerHTML=rows.map(function(x){
+    var b=x.b,l=S.leads[b.id],ppl=l?(S.people[l.id]||[]):[];
+    var p=ppl[0];
+    var ph=(p&&p.phone)||(l&&l.company_phone)||'';
+    var nav='https://www.google.com/maps/dir/?api=1&destination='+b.lat+','+b.lng;
+    var sv='https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+b.lat+','+b.lng;
+    var contact=p?('<div class="contact"><span class="cn">'+esc(p.full_name)+'</span> \u00b7 '+esc(p.title||'')+(ph?' \u00b7 <a href="tel:'+esc(ph.replace(/\s/g,''))+'">'+esc(ph)+'</a>':'')+'</div>')
+      :(ph?'<div class="contact">Switchboard \u00b7 <a href="tel:'+esc(ph.replace(/\s/g,''))+'">'+esc(ph)+'</a></div>':'');
+    return '<div class="row">'+
+      '<div class="ck"><input type="checkbox" '+(S.sel.has(b.id)?'checked':'')+' onchange="togSel(\''+b.id+'\')"></div>'+
+      '<div class="bd">'+
+        '<div class="r1"><span class="nm">'+esc(b.name||'')+'</span><span class="dist">'+fmtd(x.d)+'</span></div>'+
+        '<div class="meta">'+esc(b.subsegment||b.segment||vlabel(b.vertical))+(b.address?' \u00b7 '+esc(b.address):'')+'</div>'+
+        '<div class="tags">'+statusTag(b)+(b.ib_customer?'<span class="tag">'+esc(b.ib_customer)+'</span>':'')+'</div>'+
+        contact+
+        '<div class="acts"><a class="go" href="'+nav+'" target="_blank" rel="noopener">Navigate</a>'+
+        '<a href="'+sv+'" target="_blank" rel="noopener">Street view</a></div>'+
+      '</div></div>';
+  }).join('');
+  updBar();
+}
+function togSel(id){if(S.sel.has(id))S.sel.delete(id);else S.sel.add(id);updBar();}
+function updBar(){document.getElementById('selcnt').textContent=S.sel.size+' picked';}
+
+function openRoute(){
+  if(!S.anchor){toast('Locate your visit first.');return;}
+  var rows=around().filter(function(x){return S.sel.has(x.b.id);});
+  if(!rows.length)rows=around().slice(0,6);
+  if(!rows.length){toast('Zero doors in range.');return;}
+  rows=rows.slice(0,9);
+  var last=rows[rows.length-1].b;
+  var wps=rows.slice(0,-1).map(function(x){return x.b.lat+','+x.b.lng;}).join('|');
+  var url='https://www.google.com/maps/dir/?api=1&origin='+S.anchor.lat+','+S.anchor.lng+
+    '&destination='+last.lat+','+last.lng+(wps?'&waypoints='+encodeURIComponent(wps):'')+'&travelmode=driving';
+  window.open(url,'_blank');
+}
+
+async function scanAround(){
+  if(!S.anchor){toast('Locate your visit first.');return;}
+  var seg=S.segs.size?S.segs.values().next().value:null;
+  var vert=(seg&&SEG2VERT[seg])||'hotels';
+  if(!S.verts.some(function(v){return v.slug===vert;}))vert='hotels';
+  var dl=(S.radius*1000)/111320;
+  var box=[S.anchor.lat-dl,S.anchor.lng-dl/Math.cos(S.anchor.lat*Math.PI/180),S.anchor.lat+dl,S.anchor.lng+dl/Math.cos(S.anchor.lat*Math.PI/180)];
+  toast('Scanning '+vlabel(vert)+' around '+S.anchor.name+' \u00b7 5 credits\u2026');
+  var sc=await sb.from('scans').insert({tenant_id:S.tenant.id,vertical:vert,bounds:{area:'Visit \u00b7 '+S.anchor.name,box:box},tiles:8}).select().single();
+  if(sc.error){toast(sc.error.message);return;}
+  var it=await sb.from('intents').insert({tenant_id:S.tenant.id,kind:'scan',payload:{scan_id:sc.data.id,vertical:vert,bounds:box,country:S.anchor.country||null},created_by:'visit'}).select().single();
+  await sb.from('credit_ledger').insert({tenant_id:S.tenant.id,action:'scan',credits:-5,ref_type:'scan',ref_id:sc.data.id,note:'Plan a visit'});
+  if(it.data){
+    var r=await sb.functions.invoke('drain',{body:{intent_id:it.data.id}}).catch(function(e){return {error:e};});
+    if(r&&r.data&&r.data.ok)toast('Scan done \u00b7 '+(r.data.found||0)+' buildings in.');
+    else toast('Scan queued.');
+  }
+  S.buildings=(await fetchAll('buildings','id,name,segment,subsegment,vertical,ib_status,ib_customer,country,address,lat,lng,excluded_reason')).filter(function(b){return b.lat!=null&&!b.excluded_reason;});
+  drawFilters();render();
+}
+
+document.getElementById('q').addEventListener('keydown',function(e){if(e.key==='Enter')locate();});
+boot();
+</script>
+</body>
+</html>
