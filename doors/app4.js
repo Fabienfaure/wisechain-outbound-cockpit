@@ -495,7 +495,7 @@
   var terrBtn = document.getElementById('rr-terr');
   if(terrBtn && !document.getElementById('rr-visit')){
     terrBtn.insertAdjacentHTML('afterend',
-      '<button class="rr sub" id="rr-visit" onclick=\"location.href='visit.html'\"><span class="rt">Plan a visit</span></button>');
+      '<button class="rr sub" id="rr-visit" onclick="location.href=\'visit.html\'"><span class="rt">Plan a visit</span></button>');
   }
 
   legendDraw();
