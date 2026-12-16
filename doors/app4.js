@@ -275,6 +275,49 @@
     }
   };
 
+  /* a named search that lands on a business becomes a pin: the Other category holds the custom finds */
+  window.customPin = async function(p){
+    var pid = 'custom:'+p.id;
+    var ex = S.buildings.find(function(b){ return b.place_id===p.id || b.place_id===pid; });
+    if(ex){ openCard(ex.id); return; }
+    var ctry=''; (p.addressComponents||[]).forEach(function(c){ if((c.types||[]).indexOf('country')>=0) ctry=c.longText||c.shortText||''; });
+    var nm = (p.displayName && p.displayName.text) || 'Custom pin';
+    var ins = await sb.from('buildings').insert({ tenant_id:S.tenant.id, place_id:pid, name:nm, vertical:'other',
+      country:ctry||CITIES[CITY].country, address:p.formattedAddress||'', lat:p.location.latitude, lng:p.location.longitude }).select().single();
+    if(ins.error){ toast('Pin failed: '+ins.error.message); return; }
+    S.buildings.push(ins.data);
+    render();
+    openCard(ins.data.id);
+    toast('Pinned \u00b7 '+nm+' \u2014 door-check it, then pull contacts.');
+  };
+  async function maybePin(p){
+    var det = p;
+    if(!det.types || !det.location){
+      if(!GMAPS_KEY || !p.id) return;
+      try{
+        det = await fetch('https://places.googleapis.com/v1/places/'+p.id,{
+          headers:{'X-Goog-Api-Key':GMAPS_KEY,'X-Goog-FieldMask':'id,displayName,location,formattedAddress,addressComponents,types'}
+        }).then(function(r){ return r.ok ? r.json() : null; });
+      }catch(e){ return; }
+      if(!det || !det.location) return;
+      det.id = det.id || p.id;
+    }
+    var ts = det.types||[];
+    if(ts.indexOf('establishment')>=0 || ts.indexOf('point_of_interest')>=0) customPin(det);
+  }
+  var _applyPlace = applyPlace;
+  applyPlace = function(p){
+    _applyPlace(p);
+    maybePin(p);
+  };
+
+  /* Other is the home of custom pins; the harvest runs on the scannable categories */
+  var _scanView = scanView;
+  scanView = function(){
+    if(S.vert==='other'){ toast('Other holds custom pins. Pick a scannable category for the harvest.'); return; }
+    return _scanView();
+  };
+
   /* the base-to-funnel bridge: keep the segment, switch the mode, aim the scan */
   var SUB2VERT = {'Pharmacy':'pharmacies','Hospital':'hospitals','Clinic & Medical Practice':'clinics','Elder Care & Nursing':'elder_care','School':'schools','Higher Education':'universities','Hotel & Resort':'hotels','Grocery & Supermarket':'supermarkets','Specialty & High Street Store':'shopping_centres','Shopping Centre & Mall':'shopping_centres','Sports & Fitness':'gyms','Bank & Branch':'banks','Government & Civic':'government','Emergency & Safety':'police_fire','Rail & Transit':'transport','Dealership & Showroom':'car_dealers','Warehouse & Distribution':'logistics','Corporate Office Building':'offices'};
   var SEG2VERT = {'Healthcare':'clinics','Education':'schools','Hospitality & Leisure':'hotels','Retail':'shopping_centres','Financial Services':'banks','Public Sector':'government','Transport':'transport','Automotive':'car_dealers','Industrial & Logistics':'logistics','Office & Professional':'offices'};
@@ -442,12 +485,17 @@
     if(t && t.textContent==='Activity') b.onclick = function(){ location.href='activity.html'; };
   });
 
-  /* Territories joins the Installed base group, after Street leads */
+  /* Territories and Plan a visit join the Installed base group, after Street leads */
   var subs = document.querySelectorAll('.rail .rr.sub');
   var lastSub = subs[subs.length-1];
   if(lastSub && !document.getElementById('rr-terr')){
     lastSub.insertAdjacentHTML('afterend',
       '<button class="rr sub" id="rr-terr" onclick="location.href=\'territories.html\'"><span class="rt">Territories</span></button>');
+  }
+  var terrBtn = document.getElementById('rr-terr');
+  if(terrBtn && !document.getElementById('rr-visit')){
+    terrBtn.insertAdjacentHTML('afterend',
+      '<button class="rr sub" id="rr-visit" onclick=\"location.href='visit.html'\"><span class="rt">Plan a visit</span></button>');
   }
 
   legendDraw();
