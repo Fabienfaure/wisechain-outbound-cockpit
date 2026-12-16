@@ -45,6 +45,8 @@
   S.showIB = true;
   S.ibSeg = null;
   S.ibSub = null;
+  S.ibCtry = null;
+  S.ibCtryMore = false;
 
   /* one filter feeds the pins, the chips and the panel list, so the three always match */
   window.ibFiltered = function(){
@@ -52,12 +54,66 @@
     var everywhere = S.mapMode === 'ib';
     return S.buildings.filter(function(b){
       return b.ib_status && (everywhere || inCountry(b)) && b.lat != null &&
+        (!S.ibCtry || (b.country||'Unplaced')===S.ibCtry) &&
         (!S.ibSeg || (b.segment||'Unassigned')===S.ibSeg) &&
         (!S.ibSub || (b.subsegment||'Unassigned')===S.ibSub) &&
         (!q || ((b.name||'')+' '+(b.address||'')+' '+(b.ib_customer||'')).toLowerCase().indexOf(q)>=0);
     });
   };
   window.ibList = function(){ return S.showIB ? ibFiltered() : []; };
+
+  /* Installed base mode: the territory row lists the countries holding the picked segment,
+     recounted on every selection, heaviest first, the rest behind Show more */
+  function ibTerritory(){
+    var row = document.querySelector('.chiprow.territory');
+    if(!row) return;
+    var box = document.getElementById('ibctys');
+    if(!box){ box = document.createElement('span'); box.id='ibctys'; box.style.display='contents'; row.appendChild(box); }
+    var natives = [].slice.call(row.children).filter(function(el){ return el.id!=='ibctys'; });
+    if(S.mapMode!=='ib'){
+      natives.forEach(function(el){ el.style.display=''; });
+      box.innerHTML='';
+      return;
+    }
+    natives.forEach(function(el){ el.style.display='none'; });
+    var q = S.q ? S.q.toLowerCase() : '';
+    var rows = S.buildings.filter(function(b){
+      return b.ib_status &&
+        (!S.ibSeg || (b.segment||'Unassigned')===S.ibSeg) &&
+        (!S.ibSub || (b.subsegment||'Unassigned')===S.ibSub) &&
+        (!q || ((b.name||'')+' '+(b.address||'')+' '+(b.ib_customer||'')).toLowerCase().indexOf(q)>=0);
+    });
+    var byC = {};
+    rows.forEach(function(b){ var c=b.country||'Unplaced'; byC[c]=(byC[c]||0)+1; });
+    var keys = Object.keys(byC).sort(function(a,b){ return byC[b]-byC[a]; });
+    var top = S.ibCtryMore ? keys : keys.slice(0,8);
+    box.innerHTML =
+      '<button class="chip '+(S.ibCtry?'':'active')+'" onclick="ibPickCtry(null)">All countries <b>'+rows.length+'</b></button>'+
+      top.map(function(c){
+        return '<button class="chip '+(S.ibCtry===c?'active':'')+'" onclick="ibPickCtry(\''+c.replace(/'/g,"\\'")+'\')">'+esc(c)+' <b>'+byC[c]+'</b></button>';
+      }).join('')+
+      (keys.length>8 ? '<button class="chip ghost" onclick="S.ibCtryMore=!S.ibCtryMore;render()">'+(S.ibCtryMore?'\u2039 Show fewer':'Show more \u00b7 '+(keys.length-8))+'</button>' : '');
+  }
+  window.ibPickCtry = function(c){
+    S.ibCtry = (c===null || S.ibCtry===c) ? null : c;
+    render();
+    var g = window._gmap;
+    if(!g || !window.google) return;
+    var bb = new google.maps.LatLngBounds(), n = 0;
+    ibFiltered().forEach(function(b){ if(b.lat!=null){ bb.extend({lat:b.lat,lng:b.lng}); n++; } });
+    if(n){ viewApplied = true; g.fitBounds(bb, 60); }
+  };
+
+  /* a subsegment pick carries its segment, so the left card and the top pills agree */
+  window.ibPickSub = function(sub){
+    if(S.ibSub===sub){ S.ibSub=null; render(); return; }
+    S.ibSub = sub;
+    if(!S.ibSeg){
+      var r = S.buildings.find(function(b){ return b.ib_status && (b.subsegment||'Unassigned')===sub; });
+      if(r) S.ibSeg = r.segment||'Unassigned';
+    }
+    render();
+  };
 
   /* the full installed base: the main load returns the first 1000 buildings,
      so the overlay fetches every ib row itself, in pages, and merges */
@@ -131,7 +187,7 @@
     S.showIB = true;
     if(m==='prospect' && !keepScan){
       /* leaving the base resets the funnel: Prospection opens on the full category offer */
-      S.ibSeg = null; S.ibSub = null;
+      S.ibSeg = null; S.ibSub = null; S.ibCtry = null;
       S.vert = 'all'; S.showVerts = true; S.tab = 'all'; S.subtype=''; S.brand='';
     }
     S.sel = null; closeCard();
@@ -174,7 +230,7 @@
     }
     var list = ibFiltered();
     var inC = list.filter(function(b){ return b.ib_status==='contract'; }).length;
-    document.getElementById('p-title').textContent = (S.ibSeg||'All segments')+' · '+list.length;
+    document.getElementById('p-title').textContent = (S.ibSeg||'All segments')+(S.ibSub?' · '+S.ibSub:'')+' · '+list.length;
     document.getElementById('p-stats').innerHTML = [
       ['In contract', inC], ['Off contract', list.length-inC],
       ['Countries', Object.keys(list.reduce(function(m,b){ m[b.country||'?']=1; return m; },{})).length]
@@ -186,7 +242,7 @@
     document.getElementById('p-subs').innerHTML =
       '<button class="spill '+(S.ibSub?'':'active')+'" onclick="S.ibSub=null;render()">All<b>'+scope.length+'</b></button>'+
       Object.keys(bySub).sort(function(a,b){ return bySub[b]-bySub[a]; }).slice(0,6).map(function(s){
-        return '<button class="spill '+(S.ibSub===s?'active':'')+'" onclick="S.ibSub=\''+s.replace(/'/g,"\\'")+'\';render()">'+esc(s)+'<b>'+bySub[s]+'</b></button>';
+        return '<button class="spill '+(S.ibSub===s?'active':'')+'" onclick="ibPickSub(\''+s.replace(/'/g,"\\'")+'\')">'+esc(s)+'<b>'+bySub[s]+'</b></button>';
       }).join('');
     var ordered = list.slice().sort(function(a,b){ return (a.name||'').localeCompare(b.name||''); }).slice(0,300);
     document.getElementById('rows').innerHTML = ordered.map(function(b){
@@ -327,8 +383,16 @@
     });
   }
 
+  /* the crumb names the job: Footprint reads the base, Lead finder hunts, Gap finder overlays both */
+  function crumbMode(){
+    var cm = document.getElementById('crumbmode');
+    if(!cm || S.il || S.wl || S.cpage || S.page) return;
+    var lbl = S.mapMode==='ib' ? 'Footprint' : (S.mapMode==='both' ? 'Gap finder' : 'Lead finder');
+    cm.innerHTML = cm.innerHTML.replace('Lead finder \u00b7 ', lbl+' \u00b7 ');
+  }
+
   var _render = render;
-  render = function(){ _render(); legendDraw(); presenceRects(); };
+  render = function(){ _render(); legendDraw(); presenceRects(); ibTerritory(); crumbMode(); };
 
   /* the map remembers where you were: position and zoom survive a refresh */
   var savedView = null;
