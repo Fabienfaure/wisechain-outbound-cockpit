@@ -1,6 +1,6 @@
 /* ================= state & data ================= */
 let COS=[], view='tiles', play='', axis='v', sortMode='n';
-let path={v:null,cn:null,co:null};   /* current drill */
+let path={v:null,cn:null,co:null,bv:null};   /* current drill */
 let mapCountry='';
 let TARGET=['Netherlands','Germany','France','Spain','Italy','United Kingdom','Switzerland','Belgium','Austria','Sweden','Denmark','Finland','Norway','Poland','Czech Republic','Ireland','Portugal','Romania','United States'];
 let REGION_OF={};
@@ -140,13 +140,14 @@ function sortEnt(ent,getN){return ent.sort((a,b)=>sortMode==='az'?a[0].localeCom
 
 /* ================= navigation ================= */
 function go(p){ path={...path,...p}; render() }
-function home(){ path={v:null,cn:null,co:null,rf:null}; render() }
+function home(){ path={v:null,cn:null,co:null,rf:null,bv:null}; render() }
 
 function renderCrumbs(){
   const c=document.getElementById('crumbs');
   let h='<button class="crumb" onclick="home()">Home</button>';
   const add=(label,fn,last)=>{h+='<span class="sep">\u203a</span><button class="crumb" '+(last?'disabled':'onclick="'+fn+'"')+'>'+esc(label)+'</button>'};
   const parts=[];
+  if(axis==='v'&&path.bv) parts.push(['bv',path.bv]);
   if(axis==='v'&&path.v!==null) parts.push(['v',path.v]);
   if(axis==='cn'&&path.cn!==null) parts.push(['cn',path.cn]);
   if(axis==='rf'&&path.rf) parts.push(['rf',path.rf]);
@@ -155,7 +156,8 @@ function renderCrumbs(){
   if(path.co!==null) parts.push(['co',path.co]);
   parts.forEach((p,i)=>{
     const last=i===parts.length-1;
-    if(p[0]==='v') add(p[1],"go({cn:null,co:null})",last);
+    if(p[0]==='bv') add(p[1],"go({v:null,cn:null,co:null})",last);
+    else if(p[0]==='v') add(p[1],"go({cn:null,co:null})",last);
     else if(p[0]==='cn') add(p[1],"go({v:null,co:null})",last);
     else if(p[0]==='rf') add(p[1],"go({v:null,cn:null,co:null})",last);
     else if(p[0]==='cn2') add(p[1],"go({co:null})",last);
@@ -178,8 +180,8 @@ function renderCrumbs(){
   c.innerHTML=h;
 }
 function setAxis(a){
-  axis=a; const atHome=(path.v===null&&path.cn===null&&path.co===null&&!path.rf);
-  if(!atHome){path={v:null,cn:null,co:null,rf:null};}
+  axis=a; const atHome=(path.v===null&&path.cn===null&&path.co===null&&!path.rf&&!path.bv);
+  if(!atHome){path={v:null,cn:null,co:null,rf:null,bv:null};}
   render();
   const sec=document.getElementById('sec-'+a);
   if(sec) sec.scrollIntoView({block:'start'});
@@ -298,9 +300,10 @@ async function saveStep(){
 function render(){
   renderCrumbs();
   const st=document.getElementById('stage');
-  const atHome=(path.v===null&&path.cn===null&&path.co===null&&!path.rf);
+  const atHome=(path.v===null&&path.cn===null&&path.co===null&&!path.rf&&!path.bv);
   st.style.overflow=(view==='tiles'&&!atHome)?'hidden':'';
   if(path.co!==null){ st.innerHTML=companyPage(path.co); return }
+  if(axis==='v'&&path.bv&&path.v===null&&path.cn===null){ st.innerHTML=bvPage(path.bv); return }
   if(atHome){
     st.innerHTML='<div id="sec-v">'+tilesVertical()+'</div><div id="sec-cn">'+tilesCountryAll()+'</div><div id="sec-rf">'+tilesRoles()+'</div>';
     return;
@@ -323,33 +326,72 @@ function vertStats(v){
   const covered=TARGET.filter(t=>ctr.has(t)).length;
   return {cos:cos.length,ppl,covered,empty:TARGET.length-covered,fo:cos.filter(c=>c.fo).length};
 }
+function bvSegs(g){ return [...new Set(fcos().filter(c=>(c.vt||'Unmapped')===g).map(c=>c.v))]; }
+function bvStats(g){
+  const cos=fcos().filter(c=>(c.vt||'Unmapped')===g);
+  const ctr=new Set(); let ppl=0;
+  cos.forEach(c=>{Object.entries(c.byc).forEach(([cn,m])=>{if(cn!=='Unknown'&&cn!==HQK)ctr.add(cn);ppl+=Object.values(m).reduce((a,b)=>a+b,0)})});
+  return {cos:cos.length,segs:bvSegs(g).length,ppl,covered:TARGET.filter(t=>ctr.has(t)).length,fo:cos.filter(c=>c.fo).length};
+}
+function goBV(g){ axis='v'; path={v:null,cn:null,co:null,rf:null,bv:g}; render(); }
 function tilesVertical(){
-  let verts=sortNames([...new Set(fcos().map(c=>c.v))],v=>vertStats(v).ppl);
-  if(focusMode&&FAVS.vertical.size) verts=verts.filter(v=>FAVS.vertical.has(v));
-  else verts=favFirst(verts,'vertical');
-  const segVt={}; fcos().forEach(c=>{if(!segVt[c.v])segVt[c.v]=c.vt||'Unmapped'});
-  const groups={}; verts.forEach(v=>{(groups[segVt[v]||'Unmapped']=groups[segVt[v]||'Unmapped']||[]).push(v)});
-  const gppl=g=>groups[g].reduce((a,v)=>a+vertStats(v).ppl,0);
-  const gorder=Object.keys(groups).sort((a,b)=>{if(a==='Unmapped')return 1;if(b==='Unmapped')return -1;return gppl(b)-gppl(a)});
-  let h='<div class="secttl">Verticals <span class="n">business area, then its segments \u00b7 the Notion market map order \u00b7 star the ones you work</span></div>';
-  gorder.forEach(g=>{
-    const gfo=groups[g].reduce((a,v)=>a+vertStats(v).fo,0);
-    h+=regSep(g,groups[g].length+(groups[g].length===1?' segment':' segments')+(gfo?' \u00b7 '+gfo+' fitted fleets':''))+'<div class="grid">';
-    for(const v of groups[g]){
-      const s=vertStats(v); const thin=s.ppl<25;
-      h+='<div class="tile'+(thin?' thin':'')+'" style="position:relative" role="button" tabindex="0" onclick="axis=\'v\';go({v:\''+v.replace(/'/g,"\\'")+'\'})">'+favStar('vertical',v)+
-        '<div class="tt">'+icon(v)+esc(v)+'</div>'+
-        '<div class="nums"><b>'+s.cos+'</b> companies</div>'+
-        '<div class="nums"><b>'+s.ppl+'</b> people</div>'+
-        (s.fo?'<div class="nums" style="color:var(--wc-green-d50)"><b>'+s.fo+'</b> fitted fleets</div>':'')+
-        '<div class="covbar"><i style="width:'+Math.round(100*s.covered/TARGET.length)+'%"></i></div>'+
-        '<div class="cov">'+s.covered+' of '+TARGET.length+' target countries \u00b7 <span class="gap">'+s.empty+' empty</span></div>'+
-        (thin?'<button class="rsrch" onclick="event.stopPropagation();openResearch(\''+v.replace(/'/g,"\\'")+'\')">\u26a1 Research this vertical</button>':'')+
-        '</div>';
-    }
-    h+='</div>';
+  let gs=[...new Set(fcos().map(c=>c.vt||'Unmapped'))];
+  gs=sortNames(gs,g=>bvStats(g).ppl);
+  if(focusMode&&FAVS.vertical.size) gs=gs.filter(g=>FAVS.vertical.has(g)||fcos().some(c=>(c.vt||'Unmapped')===g&&FAVS.vertical.has(c.v)));
+  else gs=favFirst(gs,'vertical');
+  gs=gs.filter(g=>g!=='Unmapped').concat(gs.indexOf('Unmapped')>=0?['Unmapped']:[]);
+  let h='<div class="secttl">Verticals <span class="n">one card per business area \u00b7 the Notion market map \u00b7 click for its segments</span></div><div class="grid">';
+  gs.forEach(g=>{
+    const s=bvStats(g);
+    h+='<div class="tile" style="position:relative" role="button" tabindex="0" onclick="goBV(\''+g.replace(/'/g,"\\'")+'\')">'+favStar('vertical',g)+
+      '<div class="tt">'+esc(g)+'</div>'+
+      '<div class="nums"><b>'+s.segs+'</b> segments \u00b7 <b>'+s.cos+'</b> companies</div>'+
+      '<div class="nums"><b>'+s.ppl+'</b> people</div>'+
+      (s.fo?'<div class="nums" style="color:var(--wc-green-d50)"><b>'+s.fo+'</b> fitted fleets</div>':'')+
+      '<div class="covbar"><i style="width:'+Math.round(100*s.covered/TARGET.length)+'%"></i></div>'+
+      '<div class="cov">'+s.covered+' of '+TARGET.length+' target countries \u00b7 <span class="gap">'+(TARGET.length-s.covered)+' empty</span></div>'+
+      '</div>';
   });
-  return h;
+  return h+'</div>';
+}
+/* business-area page: its segments on top, then LEFT its countries \u00b7 RIGHT its people */
+function bvPage(g){
+  const cos=fcos().filter(c=>(c.vt||'Unmapped')===g);
+  const ss=sortNames(bvSegs(g).slice(),v=>vertStats(v).ppl);
+  let L='<div class="secttl">'+esc(g)+' \u2014 segments <span class="n">pick one to work it</span></div><div class="grid">';
+  ss.forEach(v=>{
+    const s=vertStats(v);
+    L+='<div class="tile" role="button" tabindex="0" onclick="go({v:\''+v.replace(/'/g,"\\'")+'\'})"><div class="tt">'+icon(v)+esc(v)+'</div>'+
+      '<div class="nums"><b>'+s.cos+'</b> companies</div>'+
+      '<div class="nums"><b>'+s.ppl+'</b> people</div>'+
+      (s.fo?'<div class="nums" style="color:var(--wc-green-d50)"><b>'+s.fo+'</b> fitted fleets</div>':'')+
+      '</div>';
+  });
+  L+='</div>';
+  const byC={};
+  cos.forEach(c=>{
+    Object.keys(c.byc).forEach(k=>{ if(k==='Unknown'||k===HQK||SKIPC.has(k))return;
+      const s=byC[k]=byC[k]||{ppl:0,cos:new Set(),seq:0,fo:0};
+      s.cos.add(c.co); if(c.fo)s.fo++; });
+    c.ppl.forEach(p=>{ const k=bucketKey(p); if(k==='Unknown'||k===HQK||SKIPC.has(k))return;
+      const s=byC[k]=byC[k]||{ppl:0,cos:new Set(),seq:0,fo:0};
+      s.ppl++; if(INSEQ.includes(p.st))s.seq++; });
+  });
+  L+='<div class="secttl" style="margin-top:20px">Countries <span class="n">grouped by region</span></div>';
+  groupRegions(sortEnt(Object.entries(byC),s=>s.ppl)).forEach(([r,ents])=>{
+    L+=regSep(r,ents.length+(ents.length===1?' country':' countries'))+'<div class="grid">';
+    ents.forEach(([cn,s])=>{
+      L+='<div class="tile" role="button" tabindex="0" onclick="axis=\'cn\';path={v:null,cn:\''+cn.replace(/'/g,"\\'")+'\',co:null,rf:null,bv:null};render()"><div class="tt">'+esc(cn)+'</div>'+
+         '<div class="nums"><b>'+s.cos.size+'</b> companies</div>'+
+         '<div class="nums"><b>'+s.ppl+'</b> people</div>'+
+         (s.fo?'<div class="nums" style="color:var(--wc-green-d50)"><b>'+s.fo+'</b> fitted fleets</div>':'')+
+         (s.seq?'<div class="mot">'+s.seq+' in a sequence</div>':'')+'</div>';
+    });
+    L+='</div>';
+  });
+  const ps=[]; cos.forEach(c=>c.ppl.forEach(p=>{p.co=c.co;ps.push(p)}));
+  const R=peopleBlock(ps,'bv|'+g,true,{});
+  return '<div class="vsplit"><div class="vcol left">'+L+'</div><div class="vcol">'+R+'</div></div>';
 }
 /* vertical entry: LEFT the vertical's countries \u00b7 RIGHT brands on top, people below */
 function vertPage(v){
