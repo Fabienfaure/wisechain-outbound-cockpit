@@ -71,7 +71,10 @@
     if(!box){ box = document.createElement('span'); box.id='ibctys'; box.style.display='contents'; row.appendChild(box); }
     var natives = [].slice.call(row.children).filter(function(el){ return el.id!=='ibctys'; });
     if(S.mapMode!=='ib'){
-      natives.forEach(function(el){ el.style.display=''; });
+      /* the search box owns the location in Prospection; the location chips rest, the scan stays */
+      natives.forEach(function(el){
+        el.style.display = (el.id==='ctrychip'||el.id==='citychip'||el.id==='areachip') ? 'none' : '';
+      });
       box.innerHTML='';
       return;
     }
@@ -373,6 +376,25 @@
       var k = document.querySelector('#card .klbl');
       if(k) k.textContent = b.ib_status==='contract' ? 'Installed base · in contract' : 'Installed base · off contract · retarget';
     }
+  };
+
+  /* the contact page gets a copy button beside the email */
+  window.copyEmail = function(pid){
+    var p = personById(pid)[0];
+    if(!p || !p.email) return;
+    navigator.clipboard.writeText(p.email).then(function(){ toast('Email copied.'); }).catch(function(){ toast('The browser refused the copy.'); });
+  };
+  var _openContactPage = openContactPage;
+  openContactPage = function(pid){
+    _openContactPage(pid);
+    var p = personById(pid)[0];
+    if(!p || !p.email) return;
+    document.querySelectorAll('#leadpage .lp-kv dt').forEach(function(dt){
+      if(dt.textContent==='Email'){
+        var dd = dt.nextElementSibling;
+        if(dd && !dd.querySelector('.cpy')) dd.insertAdjacentHTML('beforeend',' <button class="clbtn cpy" onclick="copyEmail(\''+p.id+'\')">Copy</button>');
+      }
+    });
   };
 
   /* the legend switches the mode and shows the colors of the active view */
