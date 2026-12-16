@@ -207,7 +207,7 @@ var MOCK = false;
 var sb = window.supabase ? supabase.createClient('https://eecffqtgogdbwgcbfstw.supabase.co','sb_publishable_kk_5pzbhCNyu5hWutPMwwg_hEd4ALcT') : null;
 var S = { tenant:null, verts:[], buildings:[], leads:{}, people:{}, anchor:null, cur:null,
           mode:2, segs:new Set(), sel:[], key:'', showAllSegs:false, open:null, play:'maintenance',
-          visitId:null, route:null, routeReal:false, corrW:1000 };
+          visitId:null, route:null, routeReal:false, corrW:1000, subsegs:new Set() };
 var MODES = [[1,'1 km'],[2,'2 km'],[5,'5 km'],[10,'10 km'],['there','On the way'],['back','Way back']];
 var SEG2VERT = {'Healthcare':'clinics','Education':'schools','Hospitality & Leisure':'hotels','Retail':'shopping_centres','Financial Services':'banks','Public Sector':'government','Transport':'transport','Automotive':'car_dealers','Industrial & Logistics':'logistics','Office & Professional':'offices'};
 
@@ -494,14 +494,34 @@ function drawFilters(){
   }).join(''):'');
   var byS={};
   S.buildings.forEach(function(b){var s=b.segment||'Unassigned';byS[s]=(byS[s]||0)+1;});
-  var keys=Object.keys(byS).sort(function(a,b){return byS[b]-byS[a];});
+  var keys=Object.keys(XW);
+  Object.keys(byS).forEach(function(k2){if(keys.indexOf(k2)<0&&k2!=='Unassigned')keys.push(k2);});
+  keys.sort(function(a,b){return (byS[b]||0)-(byS[a]||0);});
   var shown=S.showAllSegs?keys:keys.slice(0,5);
-  document.getElementById('segs').innerHTML=
-    '<button class="chip '+(S.segs.size?'':'on')+'" onclick="S.segs.clear();drawFilters();drawAll(false);savePlan()">All</button>'+
+  var html=
+    '<button class="chip '+(S.segs.size?'':'on')+'" onclick="S.segs.clear();S.subsegs.clear();drawFilters();drawAll(false);savePlan()">All</button>'+
     shown.map(function(s){
-      return '<button class="chip '+(S.segs.has(s)?'on':'')+'" onclick="togSeg(\''+s.replace(/'/g,"\\'")+'\')">'+esc(s)+'</button>';
+      return '<button class="chip '+(S.segs.has(s)?'on':'')+'" onclick="togSeg(\''+s.replace(/'/g,"\\'")+'\')">'+esc(s)+(byS[s]?' <span style=\"font-family:var(--font-mono);font-weight:600;color:var(--wc-text-2)\">'+byS[s]+'</span>':'')+'</button>';
     }).join('')+
     (keys.length>5?'<button class="chip" onclick="S.showAllSegs=!S.showAllSegs;drawFilters()">'+(S.showAllSegs?'Fewer':'Show all · '+keys.length)+'</button>':'');
+  /* one vertical picked: its segments open as a second row, straight from the crosswalk */
+  if(S.segs.size===1){
+    var g=Array.from(S.segs)[0], m=XW[g];
+    if(m){
+      var bySub={};
+      S.buildings.forEach(function(b){if((b.segment||'')===g){var k2=b.subsegment||'Unassigned';bySub[k2]=(bySub[k2]||0)+1;}});
+      html+='<div class="lbl" style="width:100%">'+esc(g)+' segments</div>'+
+        Object.keys(m).map(function(k2){
+          return '<button class="chip '+(S.subsegs.has(k2)?'on':'')+'" onclick="togSub(\''+k2.replace(/'/g,"\\'")+'\')">'+esc(k2)+(bySub[k2]?' <span style=\"font-family:var(--font-mono);font-weight:600;color:var(--wc-text-2)\">'+bySub[k2]+'</span>':'')+'</button>';
+        }).join('');
+    }
+  }
+  document.getElementById('segs').innerHTML=html;
+}
+function togSub(k){
+  if(S.subsegs.has(k))S.subsegs.delete(k);else S.subsegs.add(k);
+  liveDone={};
+  drawFilters();drawAll(true);liveFind();
 }
 function setMode(m){
   S.mode=m;
@@ -511,49 +531,115 @@ function setMode(m){
   }
   drawFilters();drawAll(true);savePlan();liveFind();
 }
-function togSeg(s){if(S.segs.has(s))S.segs.delete(s);else S.segs.add(s);drawFilters();drawAll(true);savePlan();liveFind();}
+function togSeg(s){if(S.segs.has(s))S.segs.delete(s);else S.segs.add(s);S.subsegs.clear();drawFilters();drawAll(true);savePlan();liveFind();}
 function setCorrW(w){S.corrW=w;drawFilters();drawAll(true);}
 
-/* LIVE FIND · a picked segment searches Google around the visit at once, the Google Maps way.
-   New places land as candidate buildings; known place_ids stay single. One sweep per
-   segment, place and radius; each sweep books one credit. */
-var SEGQ={'Retail':'supermarket','Healthcare':'pharmacy','Hospitality & Leisure':'hotel','Education':'school','Office & Professional':'office building','Financial Services':'bank','Automotive':'car dealer','Industrial & Logistics':'warehouse','Public Sector':'town hall','Transport':'train station'};
+/* THE CROSSWALK · the ASSA ABLOY taxonomy, each segment tied to its Google Places types
+   (Google Maps crosswalk sheet, 15 Dec 2026). A segment with an empty list is name-detected;
+   Google holds no type for it. */
+var XW={
+ 'Automotive':{'Dealership & Showroom':['car_dealer','truck_dealer','car_rental'],'Workshop & Service':['car_repair','car_wash','tire_shop','auto_parts_store']},
+ 'Education':{'School':['school','primary_school','secondary_school','preschool'],'Higher Education':['university'],'Training & Library':['library']},
+ 'Financial Services':{'Bank & Branch':['bank','atm'],'Insurance & Finance':['insurance_agency','accounting']},
+ 'Healthcare':{'Hospital':['hospital'],'Clinic & Medical Practice':['doctor','dentist','dental_clinic','chiropractor','physiotherapist','skin_care_clinic'],'Pharmacy':['pharmacy','drugstore'],'Laboratory & Diagnostics':['medical_lab'],'Elder Care & Nursing':[]},
+ 'Hospitality & Leisure':{'Hotel & Resort':['hotel','motel','resort_hotel','hostel','guest_house','bed_and_breakfast','extended_stay_hotel','inn'],'Sports & Fitness':['gym','fitness_center','sports_club','sports_complex','stadium','golf_course','spa'],'Restaurant, Bar & Cafe':['restaurant','bar','pub','cafe','coffee_shop','bakery','fast_food_restaurant'],'Culture & Attraction':['museum','art_gallery','performing_arts_theater','movie_theater','casino','amusement_park','zoo','event_venue','tourist_attraction']},
+ 'Industrial & Logistics':{'Manufacturing Plant':['manufacturer'],'Construction & Trades':['electrician','plumber','roofing_contractor','painter','locksmith'],'Self Storage':['storage'],'Warehouse & Distribution':['courier_service','moving_company','transit_depot'],'Utilities & Energy':[]},
+ 'Office & Professional':{'Corporate Office Building':['corporate_office'],'Serviced Office & Coworking':['coworking_space','business_center'],'Professional Services Firm':['lawyer','consultant','travel_agency','real_estate_agency','employment_agency']},
+ 'Public Sector':{'Government & Civic':['city_hall','courthouse','government_office','local_government_office','post_office','embassy'],'Emergency & Safety':['police','fire_station'],'Religious & Community':['church','mosque','synagogue','hindu_temple','community_center']},
+ 'Real Estate':{'Property Owner & Manager':[],'Mixed Use Development':[]},
+ 'Residential':{'Multi-family & Apartment':['apartment_building','apartment_complex','condominium_complex','housing_complex'],'Housing Association & Social':[]},
+ 'Retail':{'Grocery & Supermarket':['supermarket','grocery_store','convenience_store','food_store'],'Specialty & High Street Store':['store','clothing_store','electronics_store','hardware_store','furniture_store','jewelry_store','book_store','department_store'],'Shopping Centre & Mall':['shopping_mall','market'],'Wholesale & Cash and Carry':['wholesaler','warehouse_store'],'Fuel & Forecourt':['gas_station','truck_stop','rest_stop','electric_vehicle_charging_station']},
+ 'Transport':{'Rail & Transit':['train_station','light_rail_station','subway_station','bus_station','transit_station'],'Airport & Port':['airport','international_airport','heliport','ferry_terminal']}
+};
+/* the sheet's priority order decides the segment when a place carries several types */
+var PRI=[];
+(function(){
+  var order=[['Healthcare','Hospital'],['Education','Higher Education'],['Education','School'],['Transport','Airport & Port'],['Transport','Rail & Transit'],
+   ['Public Sector','Government & Civic'],['Public Sector','Emergency & Safety'],['Public Sector','Religious & Community'],
+   ['Healthcare','Clinic & Medical Practice'],['Healthcare','Pharmacy'],['Healthcare','Laboratory & Diagnostics'],
+   ['Hospitality & Leisure','Hotel & Resort'],['Retail','Shopping Centre & Mall'],['Retail','Grocery & Supermarket'],['Retail','Wholesale & Cash and Carry'],['Retail','Fuel & Forecourt'],
+   ['Automotive','Dealership & Showroom'],['Automotive','Workshop & Service'],['Financial Services','Bank & Branch'],['Financial Services','Insurance & Finance'],
+   ['Hospitality & Leisure','Sports & Fitness'],['Hospitality & Leisure','Culture & Attraction'],['Hospitality & Leisure','Restaurant, Bar & Cafe'],
+   ['Industrial & Logistics','Manufacturing Plant'],['Industrial & Logistics','Self Storage'],['Industrial & Logistics','Warehouse & Distribution'],['Industrial & Logistics','Construction & Trades'],
+   ['Residential','Multi-family & Apartment'],['Office & Professional','Serviced Office & Coworking'],['Office & Professional','Corporate Office Building'],['Office & Professional','Professional Services Firm'],['Education','Training & Library']];
+  order.forEach(function(o){ var t=XW[o[0]][o[1]]; if(t&&t.length)PRI.push([t,o[0],o[1]]); });
+})();
+var REJECT={administrative_area_level_1:1,administrative_area_level_2:1,country:1,locality:1,postal_code:1,school_district:1,beach:1,island:1,lake:1,mountain_peak:1,nature_preserve:1,river:1,scenic_spot:1,woods:1,park:1,city_park:1,plaza:1,garden:1,picnic_ground:1};
+function classify(p){
+  var ts=[p.primaryType].concat(p.types||[]).filter(Boolean);
+  for(var i=0;i<ts.length;i++)if(REJECT[ts[i]])return null;
+  for(var r=0;r<PRI.length;r++)for(var i=0;i<ts.length;i++)if(PRI[r][0].indexOf(ts[i])>=0)return [PRI[r][1],PRI[r][2]];
+  return null;
+}
 var liveDone={},liveBusy=false;
+function sweepTypes(){
+  /* the picked subsegments name their types; a vertical alone takes the union of its segments */
+  var out=[];
+  S.segs.forEach(function(g){
+    var m=XW[g];if(!m)return;
+    var keys=S.subsegs.size?Object.keys(m).filter(function(k){return S.subsegs.has(k);}):Object.keys(m);
+    keys.forEach(function(k){
+      if(m[k].length)out.push({label:g+' \u203a '+k,types:m[k]});
+      else out.push({label:g+' \u203a '+k,types:null});
+    });
+  });
+  return out;
+}
 async function liveFind(){
   if(MOCK||!S.key||!S.anchor||corridorOn()||!S.segs.size||liveBusy)return;
-  var segs=Array.from(S.segs).filter(function(g){return SEGQ[g];}).slice(0,2);
+  var sweeps=sweepTypes();
+  var typed=sweeps.filter(function(x){return x.types;});
+  var named=sweeps.filter(function(x){return !x.types;});
   var rm=S.mode*1000;
-  var todo=segs.filter(function(g){return !liveDone[g+'|'+S.anchor.lat.toFixed(4)+'|'+S.mode];});
+  /* one radius-wide sweep per vertical pick: the union of its types in one Nearby call */
+  var byG={};
+  typed.forEach(function(x){var g=x.label.split(' \u203a ')[0];(byG[g]=byG[g]||{label:g,types:[]}).types=byG[g].types.concat(x.types);});
+  var jobs=Object.keys(byG).map(function(g){return byG[g];});
+  var todo=jobs.filter(function(x){return !liveDone[x.label+'|'+Array.from(S.subsegs).join(',')+'|'+S.anchor.lat.toFixed(4)+'|'+S.mode];});
+  var fn=document.getElementById('findnote');
+  if(named.length&&fn)fn.textContent='Google holds no type for '+named.map(function(x){return x.label;}).join(', ')+'. Detection for those runs on names.';
   if(!todo.length)return;
   liveBusy=true;
-  var fn=document.getElementById('findnote');
   var known={};
   S.buildings.forEach(function(b){if(b.place_id)known[String(b.place_id).replace(/^custom:/,'')]=1;});
   var fresh=0;
   try{
     for(var k=0;k<todo.length;k++){
-      var g=todo[k];
-      if(fn)fn.textContent='Searching Google for '+g.toLowerCase()+' around '+S.anchor.name+'\u2026';
-      var dl=rm/111320;
-      var box={low:{latitude:S.anchor.lat-dl,longitude:S.anchor.lng-dl/Math.cos(S.anchor.lat*Math.PI/180)},high:{latitude:S.anchor.lat+dl,longitude:S.anchor.lng+dl/Math.cos(S.anchor.lat*Math.PI/180)}};
-      var r=await fetch('https://places.googleapis.com/v1/places:searchText',{method:'POST',
+      var job=todo[k];
+      if(fn)fn.textContent='Searching Google \u00b7 '+job.label+' around '+S.anchor.name+'\u2026';
+      var types=job.types.filter(function(t,i){return job.types.indexOf(t)===i;}).slice(0,50);
+      var r=await fetch('https://places.googleapis.com/v1/places:searchNearby',{method:'POST',
         headers:{'Content-Type':'application/json','X-Goog-Api-Key':S.key,
-        'X-Goog-FieldMask':'places.id,places.displayName,places.formattedAddress,places.location,places.businessStatus,places.primaryTypeDisplayName,places.types'},
-        body:JSON.stringify({textQuery:SEGQ[g],locationRestriction:{rectangle:box},pageSize:20})});
+        'X-Goog-FieldMask':'places.id,places.displayName,places.formattedAddress,places.location,places.businessStatus,places.primaryType,places.primaryTypeDisplayName,places.types'},
+        body:JSON.stringify({includedTypes:types,maxResultCount:20,locationRestriction:{circle:{center:{latitude:S.anchor.lat,longitude:S.anchor.lng},radius:Math.min(rm,50000)}}})});
       var j=r.ok?await r.json():null;
+      if(!r.ok){
+        /* a type Google refuses fails the whole call: the plain text search stands in */
+        r=await fetch('https://places.googleapis.com/v1/places:searchText',{method:'POST',
+          headers:{'Content-Type':'application/json','X-Goog-Api-Key':S.key,
+          'X-Goog-FieldMask':'places.id,places.displayName,places.formattedAddress,places.location,places.businessStatus,places.primaryType,places.primaryTypeDisplayName,places.types'},
+          body:JSON.stringify({textQuery:job.label.split(' \u203a ')[0],locationBias:{circle:{center:{latitude:S.anchor.lat,longitude:S.anchor.lng},radius:Math.min(rm,50000)}},pageSize:20})});
+        j=r.ok?await r.json():null;
+      }
       var places=((j&&j.places)||[]).filter(function(p){return p.id&&p.location&&!known[p.id]&&p.businessStatus!=='CLOSED_PERMANENTLY'&&p.businessStatus!=='CLOSED_TEMPORARILY';});
-      var vert=SEG2VERT[g]||'other';
-      if(!S.verts.some(function(v){return v.slug===vert;}))vert='other';
-      var rows=places.map(function(p){return {tenant_id:S.tenant.id,place_id:p.id,name:(p.displayName&&p.displayName.text)||'Unnamed',vertical:vert,
-        lat:p.location.latitude,lng:p.location.longitude,address:p.formattedAddress||null,
-        subtype:(p.primaryTypeDisplayName&&p.primaryTypeDisplayName.text)||null,place_types:p.types||null,
-        city:'Visit \u00b7 '+S.anchor.name,country:S.anchor.country||null,business_status:p.businessStatus||null,fetched_at:new Date().toISOString()};});
+      var rows=[];
+      places.forEach(function(p){
+        var cls=classify(p);
+        if(!cls)return;
+        var vert=SEG2VERT[cls[0]]||'other';
+        if(!S.verts.some(function(v){return v.slug===vert;}))vert='other';
+        rows.push({tenant_id:S.tenant.id,place_id:p.id,name:(p.displayName&&p.displayName.text)||'Unnamed',vertical:vert,
+          segment:cls[0],subsegment:cls[1],
+          lat:p.location.latitude,lng:p.location.longitude,address:p.formattedAddress||null,
+          subtype:(p.primaryTypeDisplayName&&p.primaryTypeDisplayName.text)||null,place_types:p.types||null,
+          city:'Visit \u00b7 '+S.anchor.name,country:S.anchor.country||null,business_status:p.businessStatus||null,fetched_at:new Date().toISOString()});
+      });
       if(rows.length){
         var ins=await sb.from('buildings').upsert(rows,{onConflict:'tenant_id,place_id',ignoreDuplicates:true}).select('id');
         if(!ins.error)fresh+=rows.length;
       }
-      liveDone[g+'|'+S.anchor.lat.toFixed(4)+'|'+S.mode]=1;
-      await sb.from('credit_ledger').insert({tenant_id:S.tenant.id,action:'live_find',credits:-1,ref_type:'visit',ref_id:S.visitId,note:'Find leads \u00b7 '+g+' \u00b7 '+S.mode+' km'});
+      liveDone[job.label+'|'+Array.from(S.subsegs).join(',')+'|'+S.anchor.lat.toFixed(4)+'|'+S.mode]=1;
+      await sb.from('credit_ledger').insert({tenant_id:S.tenant.id,action:'live_find',credits:-1,ref_type:'visit',ref_id:S.visitId,note:'Find leads \u00b7 '+job.label+' \u00b7 '+S.mode+' km'});
     }
   }catch(e){if(fn)fn.textContent='The Google search tripped: '+String(e.message||e).slice(0,80);}
   liveBusy=false;
@@ -599,7 +685,11 @@ function decodePoly(str){
 /* ---------- selection ---------- */
 function around(){
   if(!S.anchor)return [];
-  var segOK=function(b){return !S.segs.size||S.segs.has(b.segment||'Unassigned');};
+  var segOK=function(b){
+    if(S.segs.size&&!S.segs.has(b.segment||'Unassigned'))return false;
+    if(S.subsegs.size&&!S.subsegs.has(b.subsegment||'Unassigned'))return false;
+    return true;
+  };
   if(corridorOn()){
     if(!S.cur)return radiusRows(5000,segOK);
     var line=S.route||[[S.cur.lat,S.cur.lng],[S.anchor.lat,S.anchor.lng]];
@@ -764,9 +854,11 @@ async function pickSug(i){
     S.anchor={name:(d.displayName&&d.displayName.text)||'',addr:d.formattedAddress||'',lat:d.location.latitude,lng:d.location.longitude,country:ctry};
     document.getElementById('q').value='';
     S.sel=[];S.route=null;S.routeReal=false;routeKey='';
+    liveDone={};
     drawAnchor();
     if(corridorOn()&&S.cur)routeFetch();else drawAll(true);
     savePlan();
+    liveFind();
     gotoCard(1);
   }catch(e){toast('Place lookup failed: '+e.message);}
 }
@@ -788,9 +880,11 @@ async function locate(){
     var ctry='';(p.addressComponents||[]).forEach(function(c){if((c.types||[]).indexOf('country')>=0)ctry=c.longText||c.shortText||'';});
     S.anchor={name:(p.displayName&&p.displayName.text)||q,addr:p.formattedAddress||'',lat:p.location.latitude,lng:p.location.longitude,country:ctry};
     S.sel=[];S.route=null;S.routeReal=false;routeKey='';
+    liveDone={};
     drawAnchor();
     if(corridorOn()&&S.cur)routeFetch();else drawAll(true);
     savePlan();
+    liveFind();
     gotoCard(1);
   }catch(e){toast('Place search failed: '+e.message);}
 }
