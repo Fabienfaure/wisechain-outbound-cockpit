@@ -1,5 +1,5 @@
 /* ================= state & data ================= */
-let COS=[], view='tiles', play='', axis='v', sortMode='n';
+let COS=[], ALLCOS=[], view='tiles', play='', axis='v', sortMode='n';
 let path={v:null,cn:null,co:null,bv:null};   /* current drill */
 let mapCountry='';
 let TARGET=['Netherlands','Germany','France','Spain','Italy','United Kingdom','Switzerland','Belgium','Austria','Sweden','Denmark','Finland','Norway','Poland','Czech Republic','Ireland','Portugal','Romania','United States'];
@@ -600,19 +600,29 @@ function companyList(v,cn){
 }
 
 function companyPage(coName){
-  const c=COS.find(x=>x.co===coName); if(!c) return '';
+  const c=(ALLCOS.length?ALLCOS:COS).find(x=>x.co===coName); if(!c) return '';
   const keys=Object.keys(c.byc);
   const bk=(path.cn && c.byc[path.cn])?path.cn:(keys.includes(HQK)?HQK:keys[0]);
   const rmix=m=>Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([r,n])=>(RKEY[r]||r[0])+' '+n).join(' \u00b7 ');
   let L='<div style="padding:14px 14px 0"><div class="cohead"><div class="nm">'+esc(c.co)+'<span class="playtag '+(c.play==='SENTINEL'?'S':'A')+'">'+c.play+' play</span>'+foChip(c)+'</div>'+
     '<div class="meta">'+esc(c.v)+' \u00b7 '+c.n+' people'+(c.pg?' \u00b7 part of '+esc(c.pg):'')+'</div>'+(c.foe?'<div class="meta" style="color:#006600">'+esc(c.foe)+'</div>':'')+'</div></div>';
-  const sibs=c.pg?fcos().filter(x=>x.pg===c.pg&&x.co!==c.co):[];
-  if(sibs.length){
-    L+='<div class="secttl">'+esc(c.pg)+' group</div>'+
-    '<div class="fpchips" style="padding:0 14px;margin-top:6px">'+sibs.map(s=>{
-      const sq=s.ppl.filter(p=>INSEQ.includes(p.st)).length;
-      return '<button class="fpc" onclick="go({co:\''+s.co.replace(/'/g,"\\'")+'\'})">'+esc(s.co)+' \u00b7 '+s.n+' people'+(sq?' \u00b7 '+sq+' in a sequence':'')+'</button>';
-    }).join('')+'</div>';
+  const vIn=(bk&&bk!==HQK&&bk!=='Unknown')?fcos().filter(x=>x.v===c.v&&x.byc[bk]).length:0;
+  const vAll=fcos().filter(x=>x.v===c.v).length;
+  L+='<div class="fpchips" style="padding:0 14px;margin-top:8px">'+
+    (vIn?'<button class="fpc" onclick="axis=\'v\';path={v:\''+c.v.replace(/'/g,"\\'")+'\',cn:\''+bk.replace(/'/g,"\\'")+'\',co:null,rf:null,bv:null};render()">'+esc(c.v)+' in '+esc(bk)+' \u00b7 '+vIn+' companies</button>':'')+
+    '<button class="fpc" onclick="axis=\'v\';path={v:\''+c.v.replace(/'/g,"\\'")+'\',cn:null,co:null,rf:null,bv:null};render()">'+esc(c.v)+' worldwide \u00b7 '+vAll+' companies</button></div>';
+  if(c.pg){
+    const members=(ALLCOS.length?ALLCOS:COS).filter(x=>x.pg===c.pg);
+    const mother=members.find(x=>x.co===c.pg)||null;
+    const affs=members.filter(x=>!mother||x.co!==mother.co).sort((a,b)=>b.n-a.n);
+    const chip=(x,isM)=>{
+      const here=x.co===c.co;
+      const sq=x.ppl.filter(p=>INSEQ.includes(p.st)).length;
+      const st=(isM?'border-left:3px solid var(--wc-dark);font-weight:700;':'')+(here?'background:var(--wc-blue-l80);border-color:var(--wc-blue);':'');
+      return '<button class="fpc" style="'+st+'" onclick="go({co:\''+x.co.replace(/'/g,"\\'")+'\'})">'+esc(x.co)+(isM?' \u00b7 group':'')+' \u00b7 '+x.n+' people'+(sq?' \u00b7 '+sq+' in a sequence':'')+'</button>';
+    };
+    L+='<div class="secttl">'+esc(c.pg)+' group \u00b7 '+members.length+' entities</div>'+
+      '<div class="fpchips" style="padding:0 14px;margin-top:6px">'+(mother?chip(mother,true):'')+affs.map(x=>chip(x,false)).join('')+'</div>';
   }
   L+='<div class="secttl">Countries</div><div class="grid" style="max-width:none;margin:10px 0;padding:0 14px;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px">';
   const ordered=Object.entries(c.byc).sort((a,b)=>{
@@ -795,8 +805,9 @@ async function loadData(){
     c.ppl.push({id:p.id,n:p.full_name,t:p.title||'',cn:p.country||'Unknown',scope:p.scope,rg:p.region||null,
       rf:RF_LABEL[p.role_family]||'Other',st:p.state,uc:null,em:p.email,eq:p.email_quality,ph:p.phone,li:p.linkedin_url,co:p.company_name});
   });
-  COS=Object.values(byName).filter(c=>c.ppl.length||c.fo);
-  COS.forEach(recompute);
+  ALLCOS=Object.values(byName);
+  ALLCOS.forEach(recompute);
+  COS=ALLCOS.filter(c=>c.ppl.length||c.fo);
   buildSeqs();
 }
 function buildSeqs(){
