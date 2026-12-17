@@ -38,7 +38,10 @@
     '.mmode{border:1px solid #d5d9e0;background:#fff;color:var(--wc-text);border-radius:999px;'+
     'padding:4px 12px;font-family:var(--font-display);font-size:12px;font-weight:600;cursor:pointer}'+
     '.mmode.on{background:var(--wc-dark);border-color:var(--wc-dark);color:#fff}'+
+    '.panel-h .subs{max-height:86px;overflow-y:auto;scrollbar-width:thin}'+
+    '.spill{display:inline-flex;align-items:center;white-space:nowrap;line-height:1.3;flex:0 0 auto}'+
     '</style>');
+  document.title='Installed base \u203a Lead finder \u00b7 ATLAS';
 
   /* the session starts from the installed base; Prospection and Presence sit one click away */
   S.mapMode = 'ib';
@@ -203,7 +206,11 @@
     if(S.mapMode!=='ib'){ _renderVerts(); return; }
     var el = document.getElementById('vchips');
     if(!el) return;
-    var base = S.buildings.filter(function(b){ return b.ib_status; });
+    var q1 = S.q ? S.q.toLowerCase() : '';
+    var base = S.buildings.filter(function(b){
+      return b.ib_status && (!S.ibCtry || (b.country||'Unplaced')===S.ibCtry) &&
+        (!q1 || ((b.name||'')+' '+(b.address||'')+' '+(b.ib_customer||'')).toLowerCase().indexOf(q1)>=0);
+    });
     var byS = {};
     base.forEach(function(b){ var s=b.segment||'Unassigned'; byS[s]=(byS[s]||0)+1; });
     var keys = Object.keys(byS).sort(function(a,b){ return byS[b]-byS[a]; });
@@ -238,15 +245,27 @@
       ['In contract', inC], ['Off contract', list.length-inC],
       ['Countries', Object.keys(list.reduce(function(m,b){ m[b.country||'?']=1; return m; },{})).length]
     ].map(function(x){ return '<div class="s"><div class="l">'+x[0]+'</div><div class="v">'+x[1]+'</div></div>'; }).join('');
-    /* subsegment pills follow the picked segment */
-    var scope = S.buildings.filter(function(b){ return b.ib_status && (!S.ibSeg || (b.segment||'Unassigned')===S.ibSeg); });
-    var bySub = {};
-    scope.forEach(function(b){ var s=b.subsegment||'Unassigned'; bySub[s]=(bySub[s]||0)+1; });
-    document.getElementById('p-subs').innerHTML =
-      '<button class="spill '+(S.ibSub?'':'active')+'" onclick="S.ibSub=null;render()">All<b>'+scope.length+'</b></button>'+
-      Object.keys(bySub).sort(function(a,b){ return bySub[b]-bySub[a]; }).slice(0,6).map(function(s){
-        return '<button class="spill '+(S.ibSub===s?'active':'')+'" onclick="ibPickSub(\''+s.replace(/'/g,"\\'")+'\')">'+esc(s)+'<b>'+bySub[s]+'</b></button>';
-      }).join('');
+    /* left pills: the country's segments; a picked segment turns them into its subsegments */
+    var subsEl = document.getElementById('p-subs');
+    var inCtry = S.buildings.filter(function(b){ return b.ib_status && (!S.ibCtry || (b.country||'Unplaced')===S.ibCtry); });
+    if(!S.ibSeg){
+      var bySg = {};
+      inCtry.forEach(function(b){ var s=b.segment||'Unassigned'; bySg[s]=(bySg[s]||0)+1; });
+      subsEl.innerHTML =
+        '<button class="spill active">All<b>'+inCtry.length+'</b></button>'+
+        Object.keys(bySg).sort(function(a,b){ return bySg[b]-bySg[a]; }).map(function(s){
+          return '<button class="spill" onclick="S.ibSeg=\''+s.replace(/'/g,"\\'")+'\';S.ibSub=null;render()">'+esc(s)+'<b>'+bySg[s]+'</b></button>';
+        }).join('');
+    } else {
+      var scope = inCtry.filter(function(b){ return (b.segment||'Unassigned')===S.ibSeg; });
+      var bySub = {};
+      scope.forEach(function(b){ var s=b.subsegment||'Unassigned'; bySub[s]=(bySub[s]||0)+1; });
+      subsEl.innerHTML =
+        '<button class="spill '+(S.ibSub?'':'active')+'" onclick="S.ibSub=null;render()">All \u00b7 '+esc(S.ibSeg)+'<b>'+scope.length+'</b></button>'+
+        Object.keys(bySub).sort(function(a,b){ return bySub[b]-bySub[a]; }).map(function(s){
+          return '<button class="spill '+(S.ibSub===s?'active':'')+'" onclick="ibPickSub(\''+s.replace(/'/g,"\\'")+'\')">'+esc(s)+'<b>'+bySub[s]+'</b></button>';
+        }).join('');
+    }
     var ordered = list.slice().sort(function(a,b){ return (a.name||'').localeCompare(b.name||''); }).slice(0,300);
     document.getElementById('rows').innerHTML = ordered.map(function(b){
       var on = b.ib_status==='contract';
@@ -291,7 +310,7 @@
     S.buildings.push(ins.data);
     render();
     openCard(ins.data.id);
-    toast('Pinned \u00b7 '+nm+' \u2014 door-check it, then pull contacts.');
+    toast('Pinned \u00b7 '+nm+' \u00b7 door-check it, then pull contacts.');
   };
   async function maybePin(p){
     var det = p;
@@ -433,7 +452,7 @@
   }
 
   /* presence tint: one rectangle per territory, colored by the contract share
-     of every door known there — contracts against off-contract and open candidates */
+     of every door known there · contracts against off-contract and open candidates */
   var RECTS = [];
   function presenceRects(){
     RECTS.forEach(function(r){ r.setMap(null); });
