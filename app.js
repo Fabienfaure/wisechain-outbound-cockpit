@@ -1,4 +1,13 @@
 /* ================= state & data ================= */
+document.head.insertAdjacentHTML('beforeend','<style>.libtn{background:none;border:0;padding:1px 3px;cursor:pointer;color:#0A66C2;display:inline-flex;align-items:center;flex:0 0 auto}.libtn:hover{opacity:.72}.libtn svg{width:15px;height:15px}</style>');
+const LIICON='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.13 1.45-2.13 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.07 2.07 0 1 1 0-4.13 2.07 2.07 0 0 1 0 4.13zM7.12 20.45H3.55V9h3.57v11.45z"/></svg>';
+function liU(p){return p.li||('https://www.google.com/search?q='+encodeURIComponent('site:linkedin.com/in "'+p.n+'" "'+(p.co||'')+'"'))}
+function openAllLi(){
+  const idx=SEL.size?[...SEL]:LISTED.map((_,i)=>i);
+  let blocked=0;
+  idx.forEach(i=>{const p=LISTED[i];if(!p)return;if(!window.open(liU(p),'_blank'))blocked++});
+  flash(blocked?'Chrome held back '+blocked+' tabs. Allow pop-ups for this site, then click again.':idx.length+' profiles opening');
+}
 let COS=[], ALLCOS=[], view='tiles', play='', axis='v', sortMode='n';
 let path={v:null,cn:null,co:null,bv:null};   /* current drill */
 let mapCountry='';
@@ -227,6 +236,8 @@ function peopleBlock(ps, ctx, showCompany, ri){
     const drag=' draggable="true" ondragstart="window.DRAGI='+i+'"';
     return '<div class="plr" onclick="openLead('+i+')"'+drag+'><input type="checkbox" '+(owned?'disabled':'')+(SEL.has(i)?' checked':'')+' onclick="event.stopPropagation()" onchange="SEL.has('+i+')?SEL.delete('+i+'):SEL.add('+i+');updSel()">'+
       '<span class="pn">'+esc(p.n)+'</span><span class="pt">'+esc(p.t)+'</span>'+
+      '<button class="libtn" title="'+(p.li?'LinkedIn profile':'Find on LinkedIn')+'" onclick="event.stopPropagation();window.open(liU(LISTED['+i+']),\'_blank\')">'+LIICON+'</button>'+
+      (p.lc?'<span class="pill" style="border-color:var(--wc-green-d25);color:var(--wc-green-d50)">Connected</span>':'')+
       (showCompany?'<span class="co2">'+esc(p.co||'')+'</span>':'')+
       ctySel(i,p)+
       (p.rg?'<span class="pill">'+esc(p.rg)+'</span>':'')+
@@ -236,6 +247,7 @@ function peopleBlock(ps, ctx, showCompany, ri){
   }).join('')+(LISTED.length?'':'<div class="plr">Nothing matches this role here yet.</div>')+'</div>';
   h+='<div class="selbar" ondragover="event.preventDefault()" ondrop="dropSel(event)"><span class="cnt" id="selcount">'+SEL.size+' selected</span>'+
     '<select id="bulkplay">'+SEQ_OPTS.filter(o=>o!=='\u2014').map(o=>'<option>'+o+'</option>').join('')+'</select>'+
+    '<button class="btn-sm" style="display:inline-flex;align-items:center;gap:6px" onclick="openAllLi()">'+LIICON+' Open on LinkedIn</button>'+
     '<button class="pushbtn" style="padding:8px 18px;font-size:.8rem" onclick="stageSelection()">Stage in Instantly</button></div>';
   return h;
 }
@@ -249,7 +261,7 @@ function evHTML(p){
 }
 function leadCard(p,i){
   const c=COS.find(x=>x.co===p.co)||{};
-  const liHref=p.li?p.li:('https://www.google.com/search?q='+encodeURIComponent('site:linkedin.com/in "'+p.n+'" "'+(p.co||'')+'"'));
+  const liHref=liU(p);
   return '<div class="leadcard" onclick="event.stopPropagation()">'+
     '<div class="lch">'+esc(p.n)+'<span style="font-weight:400;color:var(--wc-text-2)">'+esc(p.t)+'</span><span class="pill">'+esc(p.co||'')+'</span>'+(c.pg?'<span class="pill">'+esc(c.pg)+' group</span>':'')+(p.rg?'<span class="pill">'+esc(p.rg)+'</span>':'')+'<span class="pill '+(RKEY[p.rf]||'')+'">'+esc(p.rf)+'</span><span class="pill">'+esc(p.st)+'</span></div>'+
     '<div class="lc-row"><a href="'+esc(liHref)+'" target="_blank" rel="noopener">'+(p.li?'LinkedIn profile \u2197':'Find on LinkedIn \u2197')+'</a>'+
@@ -834,7 +846,7 @@ let SEQROWS=[],STEPROWS=[],APPROVED={};
 async function loadData(){
   const [cos,ppl,seqs,steps,appr,tgt,favs]=await Promise.all([
     fetchAll('companies','id,name,parent_group,segment_name,vertical,play,hq_lat,hq_lng,hq_country,fitout_certainty,fitout_evidence,notion_status'),
-    fetchAll('people','id,full_name,title,company_name,segment_name,play,country,scope,region,role_family,state,email,email_quality,phone,linkedin_url'),
+    fetchAll('people','id,full_name,title,company_name,segment_name,play,country,scope,region,role_family,state,email,email_quality,phone,linkedin_url,li_connected_on'),
     fetchAll('sequences','id,use_case,name,channel,status,instantly_campaign_id,senders,senders_ok,senders_checked_at'),
     fetchAll('sequence_steps','id,sequence_id,step_no,timing,subject,body'),
     fetchAll('approved_senders','email,owner_name,active'),
@@ -854,7 +866,7 @@ async function loadData(){
   ppl.forEach(p=>{
     const c=byName[p.company_name]; if(!c)return;
     c.ppl.push({id:p.id,n:p.full_name,t:p.title||'',cn:p.country||'Unknown',scope:p.scope,rg:p.region||null,
-      rf:RF_LABEL[p.role_family]||'Other',st:p.state,uc:null,em:p.email,eq:p.email_quality,ph:p.phone,li:p.linkedin_url,co:p.company_name});
+      rf:RF_LABEL[p.role_family]||'Other',st:p.state,uc:null,em:p.email,eq:p.email_quality,ph:p.phone,li:p.linkedin_url,lc:p.li_connected_on||null,co:p.company_name});
   });
   ALLCOS=Object.values(byName);
   ALLCOS.forEach(recompute);
