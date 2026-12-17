@@ -43,8 +43,8 @@
     '</style>');
   document.title='Installed base \u203a Lead finder \u00b7 ATLAS';
 
-  /* the session starts from the installed base; Prospection and Presence sit one click away */
-  S.mapMode = 'ib';
+  /* the session opens on Prospection; the base and Presence sit one click away */
+  S.mapMode = 'prospect';
   S.showIB = true;
   S.ibSeg = null;
   S.ibSub = null;
@@ -78,7 +78,19 @@
       natives.forEach(function(el){
         el.style.display = (el.id==='ctrychip'||el.id==='citychip'||el.id==='areachip') ? 'none' : '';
       });
-      box.innerHTML='';
+      /* the country pills follow the map view: every country with doors on screen gets one,
+         and a tap frames the whole country, so the next scan works that country alone */
+      var g2 = window._gmap, vb = g2 && g2.getBounds && g2.getBounds();
+      if(!vb || !window.google){ box.innerHTML=''; return; }
+      var byV = {};
+      S.buildings.forEach(function(b){
+        if(b.lat!=null && b.country && vb.contains(new google.maps.LatLng(b.lat,b.lng))) byV[b.country]=(byV[b.country]||0)+1;
+      });
+      var ks = Object.keys(byV).sort(function(a,b){ return byV[b]-byV[a]; }).slice(0,6);
+      if(S.pCtry && ks.indexOf(S.pCtry)<0) ks.unshift(S.pCtry);
+      box.innerHTML = ks.map(function(c){
+        return '<button class="chip '+(S.pCtry===c?'active':'')+'" onclick="prosCtry(\''+c.replace(/'/g,"\\'")+'\')">'+esc(c)+(byV[c]?' <b>'+byV[c]+'</b>':'')+'</button>';
+      }).join('');
       return;
     }
     natives.forEach(function(el){ el.style.display='none'; });
@@ -108,6 +120,18 @@
     var bb = new google.maps.LatLngBounds(), n = 0;
     ibFiltered().forEach(function(b){ if(b.lat!=null){ bb.extend({lat:b.lat,lng:b.lng}); n++; } });
     if(n){ viewApplied = true; g.fitBounds(bb, 60); }
+  };
+
+  window.prosCtry = function(c){
+    if(S.pCtry===c){ S.pCtry=null; render(); return; }
+    S.pCtry = c;
+    var g = window._gmap;
+    if(g && window.google){
+      var bb = new google.maps.LatLngBounds(), n = 0;
+      S.buildings.forEach(function(b){ if(b.lat!=null && (b.country||'')===c){ bb.extend({lat:b.lat,lng:b.lng}); n++; } });
+      if(n){ viewApplied = true; g.fitBounds(bb, 60); }
+    }
+    render();
   };
 
   /* a subsegment pick carries its segment, so the left card and the top pills agree */
@@ -501,6 +525,7 @@
     if(!g || !window.google) return;
     clearInterval(viewTimer);
     g.addListener('idle', function(){
+      ibTerritory();
       if(!viewApplied) return;
       try { localStorage.setItem('doors.view', JSON.stringify({ lat:g.getCenter().lat(), lng:g.getCenter().lng(), z:g.getZoom() })); } catch(e){}
     });
