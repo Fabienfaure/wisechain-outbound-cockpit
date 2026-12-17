@@ -4,7 +4,8 @@ let path={v:null,cn:null,co:null,bv:null};   /* current drill */
 let mapCountry='';
 let TARGET=['Netherlands','Germany','France','Spain','Italy','United Kingdom','Switzerland','Belgium','Austria','Sweden','Denmark','Finland','Norway','Poland','Czech Republic','Ireland','Portugal','Romania','United States'];
 let REGION_OF={};
-const REGION_ORDER=['Europe','North America','South America','Middle East','Africa','Asia','Oceania','Other'];
+const REGION_ORDER=['Europe','NA','LATAM','MEA','ASEAN','Other'];
+const SUPERREG={'Europe':'Europe','North America':'NA','South America':'LATAM','Middle East':'MEA','Africa':'MEA','Asia':'ASEAN','Oceania':'ASEAN','NA':'NA','LATAM':'LATAM','MEA':'MEA','ASEAN':'ASEAN','Other':'Other'};
 const CONTINENT={
 'United Kingdom':'Europe','Ireland':'Europe','France':'Europe','Spain':'Europe','Portugal':'Europe','Italy':'Europe','Germany':'Europe','Netherlands':'Europe','Belgium':'Europe','Luxembourg':'Europe','Switzerland':'Europe','Austria':'Europe','Denmark':'Europe','Sweden':'Europe','Norway':'Europe','Finland':'Europe','Iceland':'Europe','Poland':'Europe','Czechia':'Europe','Czech Republic':'Europe','Slovakia':'Europe','Hungary':'Europe','Romania':'Europe','Bulgaria':'Europe','Greece':'Europe','Croatia':'Europe','Slovenia':'Europe','Serbia':'Europe','Ukraine':'Europe','Estonia':'Europe','Latvia':'Europe','Lithuania':'Europe','Turkey':'Europe','T\u00fcrkiye':'Europe',
 'United States':'North America','Canada':'North America','Mexico':'North America',
@@ -13,7 +14,7 @@ const CONTINENT={
 'Algeria':'Africa','Morocco':'Africa','Tunisia':'Africa','Egypt':'Africa','Senegal':'Africa','Ivory Coast':'Africa','Ghana':'Africa','Cameroon':'Africa','Gabon':'Africa','DR Congo':'Africa','Congo':'Africa','Nigeria':'Africa','Kenya':'Africa','South Africa':'Africa',
 'Japan':'Asia','China':'Asia','South Korea':'Asia','India':'Asia','Singapore':'Asia','Malaysia':'Asia','Thailand':'Asia','Vietnam':'Asia','Indonesia':'Asia','Philippines':'Asia','Taiwan':'Asia','Hong Kong':'Asia',
 'Australia':'Oceania','New Zealand':'Oceania'};
-function regionOf(cn){return CONTINENT[cn]||REGION_OF[cn]||'Other'}
+function regionOf(cn){if(cn==='Mexico')return 'LATAM';const r=CONTINENT[cn]||REGION_OF[cn]||'Other';return SUPERREG[r]||r}
 /* clean region separator: every country listing runs Europe first, then the rest of REGION_ORDER */
 function regSep(r,meta){return '<div style="display:flex;align-items:center;gap:12px;margin:22px 2px 10px"><span style="font-family:var(--font-display);font-weight:700;font-size:12.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--wc-dark)">'+esc(r)+'</span><span class="n">'+meta+'</span><span style="flex:1;height:1px;background:var(--wc-border)"></span></div>'}
 function groupRegions(ents){const g={};ents.forEach(e=>{(g[regionOf(e[0])]=g[regionOf(e[0])]||[]).push(e)});const ord=REGION_ORDER.concat(Object.keys(g).filter(r=>REGION_ORDER.indexOf(r)<0));return ord.filter(r=>g[r]).map(r=>[r,g[r]])}
@@ -109,6 +110,17 @@ function setCountry(i,val){
   else {p.cn=val; p.scope='country'; persistPerson(p,{country:val,scope:'country'});}
   const c=COS.find(x=>x.co===(p.co||path.co)); if(c)recompute(c);
   render();
+}
+async function setNotion(co,val){
+  const c=AC().find(x=>x.co===co); if(!c)return;
+  c.ns=val||null;
+  const {error}=await sb.from('companies').update({notion_status:val||null}).eq('name',co);
+  flash(error?'write failed: '+error.message:(val?co+' marked in Notion as '+val:co+' cleared'));
+  render();
+}
+function notionSel(c){
+  const opts=['','lead','opportunity','deal'];
+  return '<select class="seqsel" aria-label="Notion status" onclick="event.stopPropagation()" onchange="setNotion(\''+c.co.replace(/'/g,"\\'")+'\',this.value)">'+opts.map(o=>'<option value="'+o+'"'+((c.ns||'')===o?' selected':'')+'>'+(o?'Notion \u00b7 '+o:'Notion status')+'</option>').join('')+'</select>';
 }
 /* favorites: each user stars the verticals and countries they work; Focus keeps the home view to those */
 function favStar(kind,name){
@@ -620,7 +632,7 @@ function groupPage(c,members){
   L+='<div class="fpchips" style="padding:0 14px;margin-top:8px">'+
     (vIn?'<button class="fpc" onclick="axis=\'v\';path={v:\''+sel.v.replace(/'/g,"\\'")+'\',cn:\''+bk2.replace(/'/g,"\\'")+'\',co:null,rf:null,bv:null};render()">'+esc(sel.v)+' in '+esc(bk2)+' \u00b7 '+vIn+' companies</button>':'')+
     '<button class="fpc" onclick="axis=\'v\';path={v:\''+sel.v.replace(/'/g,"\\'")+'\',cn:null,co:null,rf:null,bv:null};render()">'+esc(sel.v)+' worldwide \u00b7 '+vAll+' companies</button></div>';
-  L+='<div class="secttl">Countries</div><div class="grid" style="max-width:none;margin:10px 0;padding:0 14px;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px">';
+  const GSTY='<div class="grid" style="max-width:none;margin:10px 0;padding:0 14px;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px">';
   const card=(m,title,hq)=>{
     const here=m.co===sel.co;
     const sq=m.ppl.filter(p=>INSEQ.includes(p.st)).length;
@@ -628,18 +640,25 @@ function groupPage(c,members){
     return '<div class="tile" style="'+st+'" role="button" tabindex="0" onclick="go({co:\''+m.co.replace(/'/g,"\\'")+'\'})">'+
       '<div class="tt">'+esc(title)+'</div>'+(title===m.co?'':'<div class="cov">'+esc(m.co)+'</div>')+
       '<div class="nums"><b>'+m.n+'</b> people</div>'+
+      (m.ns?'<div class="cov">Notion \u00b7 '+esc(m.ns)+'</div>':'')+
       (sq?'<div class="mot">'+sq+' in a sequence</div>':'')+foChip(m)+'</div>';
   };
-  if(mother)L+=card(mother,HQK,true);
-  affs.forEach(m=>{L+=card(m,entityCountry(m)||m.co,false)});
-  const have=new Set(affs.map(m=>entityCountry(m)).filter(Boolean));
-  TARGET.filter(t=>!have.has(t)&&!SKIPC.has(t)).slice(0,8).forEach(t=>{
-    L+='<div class="tile ghost"><div class="tt">'+esc(t)+'</div><div class="nums">0 people</div>'+
-      '<button class="rsrch" onclick="openResearch(\''+sel.v.replace(/'/g,"\\'")+'\',\''+t.replace(/'/g,"\\'")+'\',\''+c.pg.replace(/'/g,"\\'")+'\')">\u26a1 Research</button></div>';
+  L+='<div class="secttl">Countries</div>';
+  if(mother)L+=GSTY+card(mother,HQK,true)+'</div>';
+  const ents=affs.map(m=>[entityCountry(m)||m.co,m]);
+  const have=new Set(ents.map(e=>e[0]));
+  TARGET.filter(t=>!have.has(t)&&!SKIPC.has(t)).forEach(t=>ents.push([t,null]));
+  groupRegions(ents).forEach(([r,list])=>{
+    L+=regSep(r,list.length+(list.length===1?' country':' countries'))+GSTY;
+    list.forEach(([cn,m])=>{
+      if(m)L+=card(m,cn,false);
+      else L+='<div class="tile ghost"><div class="tt">'+esc(cn)+'</div><div class="nums">0 people</div>'+
+        '<button class="rsrch" onclick="openResearch(\''+sel.v.replace(/'/g,"\\'")+'\',\''+cn.replace(/'/g,"\\'")+'\',\''+c.pg.replace(/'/g,"\\'")+'\')">\u26a1 Research</button></div>';
+    });
+    L+='</div>';
   });
-  L+='</div>';
   const ps=sel.ppl.slice(); ps.forEach(p=>{p.co=sel.co});
-  const R='<div class="secttl" style="max-width:none">'+esc(sel.co)+'</div>'+peopleBlock(ps,'co|'+sel.co,false,{v:sel.v,cn:entityCountry(sel),co:sel.co});
+  const R='<div class="secttl" style="max-width:none">'+esc(sel.co)+' '+notionSel(sel)+'</div>'+peopleBlock(ps,'co|'+sel.co,false,{v:sel.v,cn:entityCountry(sel),co:sel.co});
   return '<div class="vsplit"><div class="vcol left">'+L+'</div><div class="vcol">'+R+'</div></div>';
 }
 function companyPage(coName){
@@ -680,7 +699,7 @@ function companyPage(coName){
   });
   L+='</div>';
   const ps=c.ppl.filter(p=>bucketKey(p)===bk); ps.forEach(p=>{p.co=c.co});
-  let R='<div class="secttl" style="max-width:none">'+esc(bk)+'</div>'+peopleBlock(ps,'co|'+c.co+'|'+bk,false,{v:c.v,cn:bk,co:c.co});
+  let R='<div class="secttl" style="max-width:none">'+esc(bk)+' '+notionSel(c)+'</div>'+peopleBlock(ps,'co|'+c.co+'|'+bk,false,{v:c.v,cn:bk,co:c.co});
   return '<div class="vsplit"><div class="vcol left">'+L+'</div><div class="vcol">'+R+'</div></div>';
 }
 function dropRole(ev,rf){
@@ -814,7 +833,7 @@ async function fetchAll(table,cols){
 let SEQROWS=[],STEPROWS=[],APPROVED={};
 async function loadData(){
   const [cos,ppl,seqs,steps,appr,tgt,favs]=await Promise.all([
-    fetchAll('companies','id,name,parent_group,segment_name,vertical,play,hq_lat,hq_lng,hq_country,fitout_certainty,fitout_evidence'),
+    fetchAll('companies','id,name,parent_group,segment_name,vertical,play,hq_lat,hq_lng,hq_country,fitout_certainty,fitout_evidence,notion_status'),
     fetchAll('people','id,full_name,title,company_name,segment_name,play,country,scope,region,role_family,state,email,email_quality,phone,linkedin_url'),
     fetchAll('sequences','id,use_case,name,channel,status,instantly_campaign_id,senders,senders_ok,senders_checked_at'),
     fetchAll('sequence_steps','id,sequence_id,step_no,timing,subject,body'),
@@ -831,7 +850,7 @@ async function loadData(){
   FAVS={vertical:new Set(),country:new Set()};
   (favs||[]).forEach(f=>{if(FAVS[f.kind])FAVS[f.kind].add(f.name)});
   const byName={};
-  cos.forEach(c=>{byName[c.name]={co:c.name,v:c.segment_name||'Unmapped',play:c.play||'ATLAS',pg:c.parent_group||null,lat:c.hq_lat,lng:c.hq_lng,hqc:c.hq_country||null,fo:c.fitout_certainty||null,foe:c.fitout_evidence||null,vt:c.vertical||'Unmapped',n:0,byc:{},ppl:[]}});
+  cos.forEach(c=>{byName[c.name]={co:c.name,v:c.segment_name||'Unmapped',play:c.play||'ATLAS',pg:c.parent_group||null,lat:c.hq_lat,lng:c.hq_lng,hqc:c.hq_country||null,fo:c.fitout_certainty||null,foe:c.fitout_evidence||null,ns:c.notion_status||null,vt:c.vertical||'Unmapped',n:0,byc:{},ppl:[]}});
   ppl.forEach(p=>{
     const c=byName[p.company_name]; if(!c)return;
     c.ppl.push({id:p.id,n:p.full_name,t:p.title||'',cn:p.country||'Unknown',scope:p.scope,rg:p.region||null,
