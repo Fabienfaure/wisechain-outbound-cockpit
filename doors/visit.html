@@ -57,6 +57,7 @@ body{font-family:var(--font-body);background:var(--wc-bg);color:var(--wc-text)}
 .ph .t{font-family:var(--font-display);font-weight:700;font-size:14px}
 .ph .n{font-family:var(--font-mono);font-size:12px;color:var(--wc-text-2)}
 .ph .act{margin-left:auto;font-family:var(--font-display);font-size:12px;font-weight:600;color:var(--wc-blue-d50);background:none;border:0;padding:8px 4px;cursor:pointer}
+.ph .swn{margin-left:auto;color:var(--wc-text-3);font-size:17px;line-height:1}
 .pb{flex:1;overflow-y:auto;padding:10px 14px;-webkit-overflow-scrolling:touch}
 .srow{display:flex;gap:7px;position:relative}
 #qsug{position:absolute;top:50px;left:0;right:0;background:#fff;border:1px solid var(--wc-border);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.14);z-index:40;display:none;max-height:210px;overflow-y:auto}
@@ -147,6 +148,7 @@ body{font-family:var(--font-body);background:var(--wc-bg);color:var(--wc-text)}
 .qin:focus{outline:none;border-color:var(--wc-blue);box-shadow:0 0 0 3px var(--wc-blue-l80)}
 .svdiscard{position:absolute;top:12px;left:12px;z-index:5;min-height:44px;border:1.5px solid var(--wc-red);border-radius:999px;background:rgba(45,50,62,.85);color:#ffb3b4;font-family:var(--font-display);font-weight:600;font-size:12.5px;padding:8px 15px;cursor:pointer}
 .svclose{position:absolute;top:12px;right:12px;z-index:5;width:44px;height:44px;border-radius:50%;background:rgba(45,50,62,.85);color:#fff;border:0;font-size:19px;cursor:pointer}
+#areabtn{position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:1300;display:none;border:1px solid var(--wc-border);background:#fff;border-radius:999px;box-shadow:0 4px 16px rgba(0,0,0,.18);font-family:var(--font-display);font-weight:600;font-size:13px;color:var(--wc-blue-d50);padding:11px 18px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -157,12 +159,13 @@ body{font-family:var(--font-body);background:var(--wc-bg);color:var(--wc-text)}
   <a href="./">Lead finder</a>
 </div>
 <div id="map"></div>
+<button id="areabtn" onclick="areaSearch()">Search this area</button>
 
 <div class="deck">
   <div class="dots" id="dots"><i class="on"></i><i></i><i></i><i></i></div>
   <div class="pager" id="pager">
     <div class="pcard" id="card-visit">
-      <div class="ph"><span class="t">Visit</span><span class="n" id="vsub">set your destination</span></div>
+      <div class="ph"><span class="t">Visit</span><span class="n" id="vsub">set your destination</span><span class="swn">›</span></div>
       <div class="pb">
         <div class="srow">
           <input id="q" placeholder="Customer, address or city" autocomplete="off" enterkeyhint="search" oninput="qSuggest(this.value)">
@@ -178,11 +181,11 @@ body{font-family:var(--font-body);background:var(--wc-bg);color:var(--wc-text)}
       </div>
     </div>
     <div class="pcard" id="card-doors">
-      <div class="ph"><span class="t">Doors</span><span class="n" id="dsub">0</span><button class="act" onclick="pickTop()">Pick top 5</button></div>
+      <div class="ph"><span class="t">Doors</span><span class="n" id="dsub">0</span><button class="act" onclick="pickTop()">Pick top 5</button><span class="swn" style="margin-left:8px">›</span></div>
       <div class="pb" id="doorlist"><div class="empty">Set the visit on the first card. The doors around it list here, nearest first, and every filter change refreshes the list on its own.</div></div>
     </div>
     <div class="pcard" id="card-route">
-      <div class="ph"><span class="t">Route</span><span class="n" id="rsub">0 stops</span></div>
+      <div class="ph"><span class="t">Route</span><span class="n" id="rsub">0 stops</span><span class="swn">›</span></div>
       <div class="pb" id="routebody"><div class="empty">Open a door and tap Add to route, or use Pick top 5. The stops line up here in driving order.</div></div>
     </div>
     <div class="pcard" id="card-site">
@@ -220,7 +223,7 @@ var MOCK = false;
 var sb = window.supabase ? supabase.createClient('https://eecffqtgogdbwgcbfstw.supabase.co','sb_publishable_kk_5pzbhCNyu5hWutPMwwg_hEd4ALcT') : null;
 var S = { tenant:null, verts:[], buildings:[], leads:{}, people:{}, anchor:null, cur:null,
           mode:2, segs:new Set(), sel:[], key:'', showAllSegs:false, open:null, play:'maintenance',
-          visitId:null, route:null, routeReal:false, corrW:1000, subsegs:new Set() };
+          visitId:null, route:null, routeReal:false, corrW:1000, subsegs:new Set(), area:null };
 var MODES = [[1,'1 km'],[2,'2 km'],[5,'5 km'],[10,'10 km'],['there','On the way'],['back','Way back']];
 var SEG2VERT = {'Healthcare':'clinics','Education':'schools','Hospitality & Leisure':'hotels','Retail':'shopping_centres','Financial Services':'banks','Public Sector':'government','Transport':'transport','Automotive':'car_dealers','Industrial & Logistics':'logistics','Office & Professional':'offices'};
 
@@ -361,6 +364,30 @@ function fallbackOSM(){
   toast('Google Maps stayed blank here, so OpenStreetMap stands in. Allow this domain on the key, or lower this browser\u2019s shields, to bring Google back.');
 }
 window.gm_authFailure=fallbackOSM;
+/* the floating search: pan or zoom away and the button offers the visible map as the scope */
+function viewRadius(){
+  if(G.map&&window.google){var vb=G.map.getBounds();if(!vb)return null;var ne=vb.getNorthEast();var c=G.map.getCenter();
+    return {lat:c.lat(),lng:c.lng(),rm:Math.max(500,Math.min(50000,dist(c.lat(),c.lng(),ne.lat(),ne.lng())))};}
+  if(map){var c2=map.getCenter();var ne2=map.getBounds().getNorthEast();
+    return {lat:c2.lat,lng:c2.lng,rm:Math.max(500,Math.min(50000,dist(c2.lat,c2.lng,ne2.lat,ne2.lng)))};}
+  return null;
+}
+function areaBtn(show){var e=document.getElementById('areabtn');if(e)e.style.display=show?'block':'none';}
+window.areaSearch=function(){
+  var v=viewRadius();if(!v)return;
+  S.area=v;liveDone={};areaBtn(false);
+  drawFilters();drawDoors();drawRoute();mapDraw(false);
+  liveFind();
+};
+function moveCheck(){
+  var v=viewRadius();if(!v)return;
+  var ref=S.area||S.anchor;if(!ref){areaBtn(false);return;}
+  areaBtn(dist(v.lat,v.lng,ref.lat,ref.lng)>v.rm*0.35||(S.area&&Math.abs(v.rm-S.area.rm)>S.area.rm*0.4));
+}
+var wmT=setInterval(function(){
+  if(G.map&&window.google){G.map.addListener('idle',moveCheck);clearInterval(wmT);}
+  else if(FBACK&&map){map.on('moveend',moveCheck);clearInterval(wmT);}
+},700);
 function pinIcon(cls,no){return L.divIcon({className:'',html:'<div class="vpin '+cls+'">'+(no?'<b>'+no+'</b>':'')+'</div>',iconSize:[16,16],iconAnchor:[8,8]});}
 function statusCls(b){
   if(b.ib_status==='contract')return 'ok';
@@ -505,14 +532,17 @@ function drawFilters(){
   }).join('')+(corridorOn()?[500,1000,2000,5000].map(function(w){
     return '<button class="chip '+(S.corrW===w?'on':'')+'" onclick="setCorrW('+w+')">\u00b1 '+(w<1000?w+' m':(w/1000)+' km')+'</button>';
   }).join(''):'');
+  var C=S.area||S.anchor;
+  var rm2=S.area?S.area.rm:(corridorOn()?null:S.mode*1000);
+  var inReach=(C&&rm2)?S.buildings.filter(function(b){return dist(C.lat,C.lng,b.lat,b.lng)<=rm2;}):S.buildings;
   var byS={};
-  S.buildings.forEach(function(b){var s=b.segment||'Unassigned';byS[s]=(byS[s]||0)+1;});
+  inReach.forEach(function(b){var s=b.segment||'Unassigned';byS[s]=(byS[s]||0)+1;});
   var keys=Object.keys(XW);
   Object.keys(byS).forEach(function(k2){if(keys.indexOf(k2)<0&&k2!=='Unassigned')keys.push(k2);});
   keys.sort(function(a,b){return (byS[b]||0)-(byS[a]||0);});
   var shown=S.showAllSegs?keys:keys.slice(0,5);
   var html=
-    '<button class="chip '+(S.segs.size?'':'on')+'" onclick="S.segs.clear();S.subsegs.clear();drawFilters();drawAll(false);savePlan()">All</button>'+
+    '<button class="chip '+(S.segs.size?'':'on')+'" onclick="S.segs.clear();S.subsegs.clear();drawFilters();drawAll(false);savePlan()">All <span style=\"font-family:var(--font-mono);font-weight:600;color:var(--wc-text-2)\">'+inReach.length+'</span></button>'+
     shown.map(function(s){
       return '<button class="chip '+(S.segs.has(s)?'on':'')+'" onclick="togSeg(\''+s.replace(/'/g,"\\'")+'\')">'+esc(s)+(byS[s]?' <span style=\"font-family:var(--font-mono);font-weight:600;color:var(--wc-text-2)\">'+byS[s]+'</span>':'')+'</button>';
     }).join('')+
@@ -522,7 +552,7 @@ function drawFilters(){
     var g=Array.from(S.segs)[0], m=XW[g];
     if(m){
       var bySub={};
-      S.buildings.forEach(function(b){if((b.segment||'')===g){var k2=b.subsegment||'Unassigned';bySub[k2]=(bySub[k2]||0)+1;}});
+      inReach.forEach(function(b){if((b.segment||'')===g){var k2=b.subsegment||'Unassigned';bySub[k2]=(bySub[k2]||0)+1;}});
       html+='<div class="lbl" style="width:100%">'+esc(g)+' segments</div>'+
         Object.keys(m).map(function(k2){
           return '<button class="chip '+(S.subsegs.has(k2)?'on':'')+'" onclick="togSub(\''+k2.replace(/'/g,"\\'")+'\')">'+esc(k2)+(bySub[k2]?' <span style=\"font-family:var(--font-mono);font-weight:600;color:var(--wc-text-2)\">'+bySub[k2]+'</span>':'')+'</button>';
@@ -537,7 +567,7 @@ function togSub(k){
   drawFilters();drawAll(true);liveFind();
 }
 function setMode(m){
-  S.mode=m;
+  S.mode=m;S.area=null;areaBtn(false);
   if(corridorOn()){
     if(!S.cur){toast('Your position is on its way in. The 5 km circle stands in until it lands.');geolocate();}
     else routeFetch();
@@ -600,15 +630,16 @@ function sweepTypes(){
 }
 async function liveFind(){
   if(MOCK||!S.key||!S.anchor||corridorOn()||!S.segs.size||liveBusy)return;
+  var C0=S.area||S.anchor;
   var sweeps=sweepTypes();
   var typed=sweeps.filter(function(x){return x.types;});
   var named=sweeps.filter(function(x){return !x.types;});
-  var rm=S.mode*1000;
+  var rm=S.area?S.area.rm:S.mode*1000;
   /* one radius-wide sweep per vertical pick: the union of its types in one Nearby call */
   var byG={};
   typed.forEach(function(x){var g=x.label.split(' \u203a ')[0];(byG[g]=byG[g]||{label:g,types:[]}).types=byG[g].types.concat(x.types);});
   var jobs=Object.keys(byG).map(function(g){return byG[g];});
-  var todo=jobs.filter(function(x){return !liveDone[x.label+'|'+Array.from(S.subsegs).join(',')+'|'+S.anchor.lat.toFixed(4)+'|'+S.mode];});
+  var todo=jobs.filter(function(x){return !liveDone[x.label+'|'+Array.from(S.subsegs).join(',')+'|'+C0.lat.toFixed(4)+'|'+rm];});
   var fn=document.getElementById('findnote');
   if(named.length&&fn)fn.textContent='Google holds no type for '+named.map(function(x){return x.label;}).join(', ')+'. Detection for those runs on names.';
   if(!todo.length)return;
@@ -619,19 +650,19 @@ async function liveFind(){
   try{
     for(var k=0;k<todo.length;k++){
       var job=todo[k];
-      if(fn)fn.textContent='Searching Google \u00b7 '+job.label+' around '+S.anchor.name+'\u2026';
+      if(fn)fn.textContent='Searching Google \u00b7 '+job.label+' around '+(S.area?'this view':S.anchor.name)+'\u2026';
       var types=job.types.filter(function(t,i){return job.types.indexOf(t)===i;}).slice(0,50);
       var r=await fetch('https://places.googleapis.com/v1/places:searchNearby',{method:'POST',
         headers:{'Content-Type':'application/json','X-Goog-Api-Key':S.key,
         'X-Goog-FieldMask':'places.id,places.displayName,places.formattedAddress,places.location,places.businessStatus,places.primaryType,places.primaryTypeDisplayName,places.types'},
-        body:JSON.stringify({includedTypes:types,maxResultCount:20,locationRestriction:{circle:{center:{latitude:S.anchor.lat,longitude:S.anchor.lng},radius:Math.min(rm,50000)}}})});
+        body:JSON.stringify({includedTypes:types,maxResultCount:20,locationRestriction:{circle:{center:{latitude:C0.lat,longitude:C0.lng},radius:Math.min(rm,50000)}}})});
       var j=r.ok?await r.json():null;
       if(!r.ok){
         /* a type Google refuses fails the whole call: the plain text search stands in */
         r=await fetch('https://places.googleapis.com/v1/places:searchText',{method:'POST',
           headers:{'Content-Type':'application/json','X-Goog-Api-Key':S.key,
           'X-Goog-FieldMask':'places.id,places.displayName,places.formattedAddress,places.location,places.businessStatus,places.primaryType,places.primaryTypeDisplayName,places.types'},
-          body:JSON.stringify({textQuery:job.label.split(' \u203a ')[0],locationBias:{circle:{center:{latitude:S.anchor.lat,longitude:S.anchor.lng},radius:Math.min(rm,50000)}},pageSize:20})});
+          body:JSON.stringify({textQuery:job.label.split(' \u203a ')[0],locationBias:{circle:{center:{latitude:C0.lat,longitude:C0.lng},radius:Math.min(rm,50000)}},pageSize:20})});
         j=r.ok?await r.json():null;
       }
       var places=((j&&j.places)||[]).filter(function(p){return p.id&&p.location&&!known[p.id]&&p.businessStatus!=='CLOSED_PERMANENTLY'&&p.businessStatus!=='CLOSED_TEMPORARILY';});
@@ -651,8 +682,8 @@ async function liveFind(){
         var ins=await sb.from('buildings').upsert(rows,{onConflict:'tenant_id,place_id',ignoreDuplicates:true}).select('id');
         if(!ins.error)fresh+=rows.length;
       }
-      liveDone[job.label+'|'+Array.from(S.subsegs).join(',')+'|'+S.anchor.lat.toFixed(4)+'|'+S.mode]=1;
-      await sb.from('credit_ledger').insert({tenant_id:S.tenant.id,action:'live_find',credits:-1,ref_type:'visit',ref_id:S.visitId,note:'Find leads \u00b7 '+job.label+' \u00b7 '+S.mode+' km'});
+      liveDone[job.label+'|'+Array.from(S.subsegs).join(',')+'|'+C0.lat.toFixed(4)+'|'+rm]=1;
+      await sb.from('credit_ledger').insert({tenant_id:S.tenant.id,action:'live_find',credits:-1,ref_type:'visit',ref_id:S.visitId,note:'Find leads \u00b7 '+job.label+' \u00b7 '+(S.area?'map view':S.mode+' km')});
     }
   }catch(e){if(fn)fn.textContent='The Google search tripped: '+String(e.message||e).slice(0,80);}
   liveBusy=false;
@@ -713,11 +744,13 @@ function around(){
     rows.sort(function(a,b){return S.mode==='there'?a.t-b.t:b.t-a.t;});
     return rows.slice(0,20);
   }
+  if(S.area)return radiusRows(S.area.rm,segOK,S.area);
   return radiusRows(S.mode*1000,segOK);
 }
-function radiusRows(rm,segOK){
+function radiusRows(rm,segOK,c){
+  c=c||S.anchor;
   return S.buildings.filter(segOK).map(function(b){
-    return {b:b,d:dist(S.anchor.lat,S.anchor.lng,b.lat,b.lng)};
+    return {b:b,d:dist(c.lat,c.lng,b.lat,b.lng)};
   }).filter(function(x){return x.d<=rm;})
     .sort(function(a,b){return a.d-b.d;}).slice(0,20);
 }
@@ -758,6 +791,7 @@ function drawAnchor(){
   document.getElementById('vsub').textContent=S.anchor.name;
 }
 function modeLabel(){
+  if(S.area)return ' in this view';
   if(S.mode==='there')return ' on the way';
   if(S.mode==='back')return ' on the way back';
   return ' within '+S.mode+' km';
@@ -766,7 +800,7 @@ function drawDoors(){
   var rows=around();
   document.getElementById('dsub').textContent=rows.length+modeLabel();
   var fn=document.getElementById('findnote');
-  if(fn&&!liveBusy)fn.textContent=S.anchor?(rows.length+' door'+(rows.length===1?'':'s')+' in reach \u00b7 they sit on the Doors card, one swipe left'):'';
+  if(fn&&!liveBusy)fn.textContent='';
   if(S.anchor)document.getElementById('vsub').textContent=S.anchor.name+' \u00b7 '+rows.length+(rows.length===1?' door':' doors');
   if(!rows.length){
     document.getElementById('doorlist').innerHTML='<div class="empty">'+(S.anchor?'The base is empty here for these segments. The At site card scans fresh ground.':'Set the visit on the first card. The doors around it list here, nearest first.')+'</div>';
@@ -871,7 +905,7 @@ async function pickSug(i){
     var ctry='';(d.addressComponents||[]).forEach(function(c){if((c.types||[]).indexOf('country')>=0)ctry=c.longText||c.shortText||'';});
     S.anchor={name:(d.displayName&&d.displayName.text)||'',addr:d.formattedAddress||'',lat:d.location.latitude,lng:d.location.longitude,country:ctry};
     document.getElementById('q').value='';
-    S.sel=[];S.route=null;S.routeReal=false;routeKey='';
+    S.sel=[];S.route=null;S.routeReal=false;routeKey='';S.area=null;areaBtn(false);
     liveDone={};
     drawAnchor();
     if(corridorOn()&&S.cur)routeFetch();else drawAll(true);
@@ -897,7 +931,7 @@ async function locate(){
     if(!p||!p.location){toast('Zero places match "'+q+'".');return;}
     var ctry='';(p.addressComponents||[]).forEach(function(c){if((c.types||[]).indexOf('country')>=0)ctry=c.longText||c.shortText||'';});
     S.anchor={name:(p.displayName&&p.displayName.text)||q,addr:p.formattedAddress||'',lat:p.location.latitude,lng:p.location.longitude,country:ctry};
-    S.sel=[];S.route=null;S.routeReal=false;routeKey='';
+    S.sel=[];S.route=null;S.routeReal=false;routeKey='';S.area=null;areaBtn(false);
     liveDone={};
     drawAnchor();
     if(corridorOn()&&S.cur)routeFetch();else drawAll(true);
