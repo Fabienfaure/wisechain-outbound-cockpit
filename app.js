@@ -599,8 +599,53 @@ function companyList(v,cn){
   return '<div class="vsplit"><div class="vcol left">'+L+'</div><div class="vcol">'+R+'</div></div>';
 }
 
+function AC(){return ALLCOS.length?ALLCOS:COS}
+function entityCountry(m){
+  const ks=Object.keys(m.byc).filter(k=>k!=='Unknown'&&k!==HQK);
+  if(ks.length)return ks.sort((a,b)=>Object.values(m.byc[b]).reduce((x,y)=>x+y,0)-Object.values(m.byc[a]).reduce((x,y)=>x+y,0))[0];
+  return m.hqc||'';
+}
+/* a group renders as parent and children: one page, one Countries grid, each card one affiliate */
+function groupPage(c,members){
+  const mother=members.find(x=>x.co===c.pg)||null;
+  const affs=members.filter(x=>!mother||x.co!==mother.co).sort((a,b)=>b.n-a.n);
+  const sel=members.find(x=>x.co===c.co)||mother||affs[0];
+  const tot=members.reduce((a,m)=>a+m.n,0);
+  const fos=members.filter(m=>m.fo).length;
+  let L='<div style="padding:14px 14px 0"><div class="cohead"><div class="nm">'+esc(c.pg)+'<span class="playtag '+(sel.play==='SENTINEL'?'S':'A')+'">'+sel.play+' play</span></div>'+
+    '<div class="meta">'+esc(sel.v)+' \u00b7 '+members.length+' entities \u00b7 '+tot+' people'+(fos?' \u00b7 '+fos+' fitted fleets':'')+'</div></div></div>';
+  const bk2=entityCountry(sel);
+  const vIn=bk2?fcos().filter(x=>x.v===sel.v&&x.byc[bk2]).length:0;
+  const vAll=fcos().filter(x=>x.v===sel.v).length;
+  L+='<div class="fpchips" style="padding:0 14px;margin-top:8px">'+
+    (vIn?'<button class="fpc" onclick="axis=\'v\';path={v:\''+sel.v.replace(/'/g,"\\'")+'\',cn:\''+bk2.replace(/'/g,"\\'")+'\',co:null,rf:null,bv:null};render()">'+esc(sel.v)+' in '+esc(bk2)+' \u00b7 '+vIn+' companies</button>':'')+
+    '<button class="fpc" onclick="axis=\'v\';path={v:\''+sel.v.replace(/'/g,"\\'")+'\',cn:null,co:null,rf:null,bv:null};render()">'+esc(sel.v)+' worldwide \u00b7 '+vAll+' companies</button></div>';
+  L+='<div class="secttl">Countries</div><div class="grid" style="max-width:none;margin:10px 0;padding:0 14px;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px">';
+  const card=(m,title,hq)=>{
+    const here=m.co===sel.co;
+    const sq=m.ppl.filter(p=>INSEQ.includes(p.st)).length;
+    const st=(here?'border-color:var(--wc-blue);background:var(--wc-blue-l80);':'')+(hq?'border-left:3px solid var(--wc-dark);':'');
+    return '<div class="tile" style="'+st+'" role="button" tabindex="0" onclick="go({co:\''+m.co.replace(/'/g,"\\'")+'\'})">'+
+      '<div class="tt">'+esc(title)+'</div>'+(title===m.co?'':'<div class="cov">'+esc(m.co)+'</div>')+
+      '<div class="nums"><b>'+m.n+'</b> people</div>'+
+      (sq?'<div class="mot">'+sq+' in a sequence</div>':'')+foChip(m)+'</div>';
+  };
+  if(mother)L+=card(mother,HQK,true);
+  affs.forEach(m=>{L+=card(m,entityCountry(m)||m.co,false)});
+  const have=new Set(affs.map(m=>entityCountry(m)).filter(Boolean));
+  TARGET.filter(t=>!have.has(t)&&!SKIPC.has(t)).slice(0,8).forEach(t=>{
+    L+='<div class="tile ghost"><div class="tt">'+esc(t)+'</div><div class="nums">0 people</div>'+
+      '<button class="rsrch" onclick="openResearch(\''+sel.v.replace(/'/g,"\\'")+'\',\''+t.replace(/'/g,"\\'")+'\',\''+c.pg.replace(/'/g,"\\'")+'\')">\u26a1 Research</button></div>';
+  });
+  L+='</div>';
+  const ps=sel.ppl.slice(); ps.forEach(p=>{p.co=sel.co});
+  const R='<div class="secttl" style="max-width:none">'+esc(sel.co)+'</div>'+peopleBlock(ps,'co|'+sel.co,false,{v:sel.v,cn:entityCountry(sel),co:sel.co});
+  return '<div class="vsplit"><div class="vcol left">'+L+'</div><div class="vcol">'+R+'</div></div>';
+}
 function companyPage(coName){
-  const c=(ALLCOS.length?ALLCOS:COS).find(x=>x.co===coName); if(!c) return '';
+  const c=AC().find(x=>x.co===coName); if(!c) return '';
+  const members=c.pg?AC().filter(x=>x.pg===c.pg):[];
+  if(members.length>1) return groupPage(c,members);
   const keys=Object.keys(c.byc);
   const bk=(path.cn && c.byc[path.cn])?path.cn:(keys.includes(HQK)?HQK:keys[0]);
   const rmix=m=>Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([r,n])=>(RKEY[r]||r[0])+' '+n).join(' \u00b7 ');
@@ -611,19 +656,6 @@ function companyPage(coName){
   L+='<div class="fpchips" style="padding:0 14px;margin-top:8px">'+
     (vIn?'<button class="fpc" onclick="axis=\'v\';path={v:\''+c.v.replace(/'/g,"\\'")+'\',cn:\''+bk.replace(/'/g,"\\'")+'\',co:null,rf:null,bv:null};render()">'+esc(c.v)+' in '+esc(bk)+' \u00b7 '+vIn+' companies</button>':'')+
     '<button class="fpc" onclick="axis=\'v\';path={v:\''+c.v.replace(/'/g,"\\'")+'\',cn:null,co:null,rf:null,bv:null};render()">'+esc(c.v)+' worldwide \u00b7 '+vAll+' companies</button></div>';
-  if(c.pg){
-    const members=(ALLCOS.length?ALLCOS:COS).filter(x=>x.pg===c.pg);
-    const mother=members.find(x=>x.co===c.pg)||null;
-    const affs=members.filter(x=>!mother||x.co!==mother.co).sort((a,b)=>b.n-a.n);
-    const chip=(x,isM)=>{
-      const here=x.co===c.co;
-      const sq=x.ppl.filter(p=>INSEQ.includes(p.st)).length;
-      const st=(isM?'border-left:3px solid var(--wc-dark);font-weight:700;':'')+(here?'background:var(--wc-blue-l80);border-color:var(--wc-blue);':'');
-      return '<button class="fpc" style="'+st+'" onclick="go({co:\''+x.co.replace(/'/g,"\\'")+'\'})">'+esc(x.co)+(isM?' \u00b7 group':'')+' \u00b7 '+x.n+' people'+(sq?' \u00b7 '+sq+' in a sequence':'')+'</button>';
-    };
-    L+='<div class="secttl">'+esc(c.pg)+' group \u00b7 '+members.length+' entities</div>'+
-      '<div class="fpchips" style="padding:0 14px;margin-top:6px">'+(mother?chip(mother,true):'')+affs.map(x=>chip(x,false)).join('')+'</div>';
-  }
   L+='<div class="secttl">Countries</div><div class="grid" style="max-width:none;margin:10px 0;padding:0 14px;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px">';
   const ordered=Object.entries(c.byc).sort((a,b)=>{
     if(a[0]===HQK)return -1; if(b[0]===HQK)return 1;
