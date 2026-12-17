@@ -1312,11 +1312,17 @@ document.getElementById('q').addEventListener('keydown',function(e){if(e.key==='
 /* triple-tap the wordmark: the map engine states its condition */
 var tapN=0,tapT=null;
 document.querySelector('.top .wm').addEventListener('click',function(){
-  tapN++;clearTimeout(tapT);tapT=setTimeout(function(){tapN=0;},1200);
+  tapN++;clearTimeout(tapT);
   if(tapN>=3){
     tapN=0;
     toast('map \u00b7 '+(window.google?'google loaded':'google absent')+' \u00b7 '+(window.L?'leaflet loaded':'leaflet absent')+' \u00b7 '+(G.map?'gmap on':'gmap off')+' \u00b7 '+(map?'lmap on':'lmap off')+(FBACK?' \u00b7 fallback active':'')+' \u00b7 '+(ERRS.length?ERRS.join(' | '):'zero page errors'));
+    return;
   }
+  /* one tap on the logo brings the page back to the Lead finder home; three taps keep the map diagnostics */
+  tapT=setTimeout(function(){
+    if(tapN===1)location.reload();
+    tapN=0;
+  },450);
 });
 function histBack(){history.back();}
 window.addEventListener('popstate',function(){
