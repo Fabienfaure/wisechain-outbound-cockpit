@@ -1,12 +1,56 @@
 /* ================= state & data ================= */
-document.head.insertAdjacentHTML('beforeend','<style>.libtn{background:none;border:0;padding:1px 3px;cursor:pointer;color:#0A66C2;display:inline-flex;align-items:center;flex:0 0 auto}.libtn:hover{opacity:.72}.libtn svg{width:15px;height:15px}</style>');
+document.head.insertAdjacentHTML('beforeend','<style>.libtn{background:none;border:0;padding:1px 3px;cursor:pointer;color:#0A66C2;display:inline-flex;align-items:center;flex:0 0 auto}.libtn:hover{opacity:.72}.libtn svg{width:15px;height:15px}.tstat{display:flex;flex-direction:column;gap:1px;padding-right:14px;border-right:1px solid var(--wc-border-soft,#f1f3f5)}.tstat:last-of-type{border-right:0}.tk{font-size:.6rem;font-weight:500;letter-spacing:.05em;text-transform:uppercase;color:var(--wc-text-2,#6c757d)}.tv{font-family:"IBM Plex Mono",ui-monospace,monospace;font-weight:600;font-size:1rem;line-height:1.1;color:var(--wc-blue-d50,#0C6994)}.tv.amber{color:var(--wc-yellow-d25,#f08e05)}.tv.green{color:var(--wc-green-d50,#006600)}.selchip{display:inline-flex;align-items:center;gap:6px;background:var(--wc-blue-l80,#dcf2fc);border:1px solid var(--wc-blue-l40,#95d8f7);color:var(--wc-blue-d50,#0C6994);border-radius:999px;padding:2px 9px;font-size:.72rem;font-weight:500;white-space:nowrap}.scx{color:var(--wc-blue-d25,#129ede);font-weight:700;cursor:pointer;padding:0 2px}</style>');
 const LIICON='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.13 1.45-2.13 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.07 2.07 0 1 1 0-4.13 2.07 2.07 0 0 1 0 4.13zM7.12 20.45H3.55V9h3.57v11.45z"/></svg>';
 function liU(p){return p.li||('https://www.google.com/search?q='+encodeURIComponent('site:linkedin.com/in "'+p.n+'" "'+(p.co||'')+'"'))}
+let TODAY={staged:0,calls:0,liopen:0,replies:0,notion:0};
+function logLiOpen(ids){
+  if(!ids.length)return;
+  const now=new Date().toISOString();
+  sb.from('outbound_events').insert(ids.map(id=>({person_id:id,event_kind:'li_open',channel:'linkedin',source:'cockpit',source_ref:'li_open:'+id+':'+Date.now(),occurred_at:now}))).then(({error})=>{if(error)console.error('li_open',error)});
+  TODAY.liopen+=ids.length; ids.forEach(id=>{delete EVC[id]}); updSel();
+}
+function openLi(i){
+  const p=LISTED[i]; if(!p)return;
+  window.open(liU(p),'_blank');
+  logLiOpen([p.id]);
+}
 function openAllLi(){
   const idx=SEL.size?[...SEL]:LISTED.map((_,i)=>i);
-  let blocked=0;
-  idx.forEach(i=>{const p=LISTED[i];if(!p)return;if(!window.open(liU(p),'_blank'))blocked++});
-  flash(blocked?'Chrome held back '+blocked+' tabs. Allow pop-ups for this site, then click again.':idx.length+' profiles opening');
+  let blocked=0; const opened=[];
+  idx.forEach(i=>{const p=LISTED[i];if(!p)return;if(window.open(liU(p),'_blank'))opened.push(p.id);else blocked++});
+  logLiOpen(opened);
+  flash(blocked?'Chrome held back '+blocked+' tabs. Allow pop-ups for this site, then click again.':opened.length+' profiles opening');
+}
+function tstat(k,v,cls){return '<span class="tstat"><span class="tk">'+k+'</span><span class="tv'+(cls?' '+cls:'')+'">'+v+'</span></span>'}
+function selbarHTML(){
+  if(!SEL.size){
+    return tstat('Staged',TODAY.staged)+tstat('Calls',TODAY.calls)+tstat('Profiles opened',TODAY.liopen)+tstat('Replies',TODAY.replies,TODAY.replies?'amber':'')+tstat('Notion wins',TODAY.notion,TODAY.notion?'green':'')+
+      '<span style="flex:1"></span><span class="cnt" style="color:var(--wc-text-3);font-weight:400">today</span>';
+  }
+  const sel=[...SEL].filter(i=>LISTED[i]);
+  const bp=document.getElementById('bulkplay'); const bpv=bp?bp.value:'';
+  const chips=sel.slice(0,3).map(i=>'<span class="selchip">'+esc(LISTED[i].n)+'<span class="scx" onclick="chipDrop('+i+')">\u00d7</span></span>').join('')+(sel.length>3?'<span class="selchip">+'+(sel.length-3)+'</span>':'');
+  return '<span class="cnt" id="selcount">'+sel.length+' selected</span>'+chips+
+    '<select id="bulkplay">'+SEQ_OPTS.filter(o=>o!=='\u2014').map(o=>'<option'+(o===bpv?' selected':'')+'>'+o+'</option>').join('')+'</select>'+
+    '<span style="flex:1"></span>'+
+    '<button class="btn-sm" style="display:inline-flex;align-items:center;gap:6px" onclick="openAllLi()">'+LIICON+' Open on LinkedIn</button>'+
+    '<button class="pushbtn" style="padding:8px 18px;font-size:.8rem" onclick="stageSelection()">Stage in Instantly</button>'+
+    '<button class="btn-sm" onclick="clearSel()">Clear</button>';
+}
+function chipDrop(i){SEL.delete(i);const cb=document.getElementById('selcb-'+i);if(cb)cb.checked=false;updSel()}
+function clearSel(){[...SEL].forEach(i=>{const cb=document.getElementById('selcb-'+i);if(cb)cb.checked=false});SEL=new Set();updSel()}
+async function loadToday(){
+  const d=new Date(); d.setHours(0,0,0,0); const iso=d.toISOString();
+  const [ev,asg]=await Promise.all([
+    sb.from('outbound_events').select('event_kind').gte('occurred_at',iso),
+    sb.from('assignments').select('id').gte('created_at',iso)
+  ]);
+  const ks=(ev.data||[]).map(r=>r.event_kind);
+  TODAY={staged:(asg.data||[]).length,
+    calls:ks.filter(k=>k==='call').length,
+    liopen:ks.filter(k=>k==='li_open').length,
+    replies:ks.filter(k=>k==='reply'||k==='li_reply').length,
+    notion:ks.filter(k=>k==='moved_to_notion').length};
 }
 let COS=[], ALLCOS=[], view='tiles', play='', axis='v', sortMode='n';
 let path={v:null,cn:null,co:null,bv:null};   /* current drill */
@@ -234,9 +278,9 @@ function peopleBlock(ps, ctx, showCompany, ri){
       ?'<span class="pill" style="border-color:var(--wc-red);color:var(--wc-red)">Notion owns</span>'
       :'<select id="seqsel-'+i+'" class="seqsel" aria-label="Sequence" onclick="event.stopPropagation()">'+SEQ_OPTS.map(o=>'<option'+(o===def?' selected':'')+'>'+o+'</option>').join('')+'</select>';
     const drag=' draggable="true" ondragstart="window.DRAGI='+i+'"';
-    return '<div class="plr" onclick="openLead('+i+')"'+drag+'><input type="checkbox" '+(owned?'disabled':'')+(SEL.has(i)?' checked':'')+' onclick="event.stopPropagation()" onchange="SEL.has('+i+')?SEL.delete('+i+'):SEL.add('+i+');updSel()">'+
+    return '<div class="plr" onclick="openLead('+i+')"'+drag+'><input type="checkbox" id="selcb-'+i+'" '+(owned?'disabled':'')+(SEL.has(i)?' checked':'')+' onclick="event.stopPropagation()" onchange="SEL.has('+i+')?SEL.delete('+i+'):SEL.add('+i+');updSel()">'+
       '<span class="pn">'+esc(p.n)+'</span><span class="pt">'+esc(p.t)+'</span>'+
-      '<button class="libtn" title="'+(p.li?'LinkedIn profile':'Find on LinkedIn')+'" onclick="event.stopPropagation();window.open(liU(LISTED['+i+']),\'_blank\')">'+LIICON+'</button>'+
+      '<button class="libtn" title="'+(p.li?'LinkedIn profile':'Find on LinkedIn')+'" onclick="event.stopPropagation();openLi('+i+')">'+LIICON+'</button>'+
       (p.lc?'<span class="pill" style="border-color:var(--wc-green-d25);color:var(--wc-green-d50)">Connected</span>':'')+
       (showCompany?'<span class="co2">'+esc(p.co||'')+'</span>':'')+
       ctySel(i,p)+
@@ -245,10 +289,7 @@ function peopleBlock(ps, ctx, showCompany, ri){
       '<span class="pill">'+esc(p.st)+'</span></div>'+
       (LEADOPEN===i?leadCard(p,i):'');
   }).join('')+(LISTED.length?'':'<div class="plr">Nothing matches this role here yet.</div>')+'</div>';
-  h+='<div class="selbar" ondragover="event.preventDefault()" ondrop="dropSel(event)"><span class="cnt" id="selcount">'+SEL.size+' selected</span>'+
-    '<select id="bulkplay">'+SEQ_OPTS.filter(o=>o!=='\u2014').map(o=>'<option>'+o+'</option>').join('')+'</select>'+
-    '<button class="btn-sm" style="display:inline-flex;align-items:center;gap:6px" onclick="openAllLi()">'+LIICON+' Open on LinkedIn</button>'+
-    '<button class="pushbtn" style="padding:8px 18px;font-size:.8rem" onclick="stageSelection()">Stage in Instantly</button></div>';
+  h+='<div class="selbar" id="selbar" ondragover="event.preventDefault()" ondrop="dropSel(event)">'+selbarHTML()+'</div>';
   return h;
 }
 
@@ -295,7 +336,7 @@ async function logCall(pid){
   const note=((document.getElementById('lc-note')||{}).value||'').trim();
   const {error}=await sb.from('outbound_events').insert({person_id:pid,event_kind:'call',channel:'phone',classification:cls||null,note:note||null,source:'cockpit',source_ref:'call:'+pid+':'+Date.now(),occurred_at:new Date().toISOString()});
   flash(error?'log failed: '+error.message:'call logged');
-  if(!error){delete EVC[pid]; const p=LISTED[LEADOPEN]; if(p&&p.id===pid) loadEvents(p);}
+  if(!error){TODAY.calls++; delete EVC[pid]; const p=LISTED[LEADOPEN]; if(p&&p.id===pid) loadEvents(p);}
 }
 async function enrichLead(i){
   const p=LISTED[i]; if(!p)return;
@@ -307,13 +348,14 @@ async function leadOutcome(i,success){
   const kind=success?'moved_to_notion':'suppressed';
   const {error}=await sb.from('outbound_events').insert({person_id:p.id,event_kind:kind,channel:'cockpit',classification:success?'positive':'negative',source:'cockpit',source_ref:kind+':'+p.id+':'+Date.now(),occurred_at:new Date().toISOString()});
   if(error){flash('outcome failed: '+error.message);return}
+  if(success)TODAY.notion++;
   p.st=success?'notion_owned':'suppressed';
   await persistPerson(p,{state:p.st});
   delete EVC[p.id];
   const c=COS.find(x=>x.co===p.co); if(c)recompute(c);
   render();
 }
-function updSel(){const e=document.getElementById('selcount');if(e)e.textContent=SEL.size+' selected'}
+function updSel(){const e=document.getElementById('selbar');if(e)e.innerHTML=selbarHTML()}
 async function saveStep(){
   const st=curSeq.steps[curStep]; if(!st||!st.row){flash('this step has no database row');return}
   const subj=document.querySelector('#ovbox .msub'); const body=document.querySelector('#ovbox .mbody, #ovbox .btxt');
@@ -912,6 +954,7 @@ async function stageSelection(){
   await writeIntent('push',{person_ids:ids,count:ids.length});
   const touched=new Set(picks.map(x=>x.p.co));
   touched.forEach(n=>{const c=COS.find(y=>y.co===n); if(c)recompute(c)});
+  TODAY.staged+=ids.length;
   SEL=new Set(); render();
   flash(ids.length+' staged \u00b7 queued for Instantly');
 }
@@ -925,6 +968,6 @@ async function boot(){
   if(!session){document.getElementById('login').style.display='flex';return}
   UID=session.user.id;
   document.getElementById('login').style.display='none';
-  await loadData(); render();
+  await Promise.all([loadData(),loadToday()]); render();
 }
 boot();
