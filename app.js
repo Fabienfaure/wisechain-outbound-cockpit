@@ -195,7 +195,7 @@ function peopleBlock(ps, ctx, showCompany, ri){
   ri=ri||{};
   if(ctx!==CTX){CTX=ctx;SEL=new Set();roleF='';LEADOPEN=null}
   const rc={}; ps.forEach(p=>{rc[p.rf]=(rc[p.rf]||0)+1});
-  let h='<div class="secttl" style="max-width:none">People <span class="n">role tiles filter the list \u00b7 click a row for the lead card</span></div><div class="rt">';
+  let h='<div class="secttl" style="max-width:none">People</div><div class="rt">';
   h+='<button class="rtile'+(roleF?'':' on')+'" onclick="roleF=\'\';LEADOPEN=null;render()">All<span class="n">'+ps.length+'</span></button>';
   Object.entries(rc).sort((a,b)=>sortMode==='az'?a[0].localeCompare(b[0]):b[1]-a[1]).forEach(([rf,n])=>{
     h+='<button class="rtile'+(roleF===rf?' on':'')+'" onclick="roleF=\''+rf.replace(/'/g,"\\'")+'\';LEADOPEN=null;render()" ondragover="event.preventDefault()" ondrop="dropRole(event,\''+rf.replace(/'/g,"\\'")+'\')">'+esc(rf)+'<span class="n">'+n+'</span></button>';
@@ -223,7 +223,6 @@ function peopleBlock(ps, ctx, showCompany, ri){
       (LEADOPEN===i?leadCard(p,i):'');
   }).join('')+(LISTED.length?'':'<div class="plr">Nothing matches this role here yet.</div>')+'</div>';
   h+='<div class="selbar" ondragover="event.preventDefault()" ondrop="dropSel(event)"><span class="cnt" id="selcount">'+SEL.size+' selected</span>'+
-    '<span style="font-size:.74rem;color:var(--wc-text-2)">row choice wins \u00b7 fallback for the rest</span>'+
     '<select id="bulkplay">'+SEQ_OPTS.filter(o=>o!=='\u2014').map(o=>'<option>'+o+'</option>').join('')+'</select>'+
     '<button class="pushbtn" style="padding:8px 18px;font-size:.8rem" onclick="stageSelection()">Stage in Instantly</button></div>';
   return h;
@@ -340,7 +339,7 @@ function tilesVertical(){
   if(focusMode&&FAVS.vertical.size) gs=gs.filter(g=>FAVS.vertical.has(g)||fcos().some(c=>(c.vt||'Unmapped')===g&&FAVS.vertical.has(c.v)));
   else gs=favFirst(gs,'vertical');
   gs=gs.filter(g=>g!=='Unmapped').concat(gs.indexOf('Unmapped')>=0?['Unmapped']:[]);
-  let h='<div class="secttl">Verticals <span class="n">one card per business area \u00b7 the Notion market map \u00b7 click for its segments</span></div><div class="grid">';
+  let h='<div class="secttl">Verticals</div><div class="grid">';
   gs.forEach(g=>{
     const s=bvStats(g);
     h+='<div class="tile" style="position:relative" role="button" tabindex="0" onclick="goBV(\''+g.replace(/'/g,"\\'")+'\')">'+favStar('vertical',g)+
@@ -358,7 +357,7 @@ function tilesVertical(){
 function bvPage(g){
   const cos=fcos().filter(c=>(c.vt||'Unmapped')===g);
   const ss=sortNames(bvSegs(g).slice(),v=>vertStats(v).ppl);
-  let L='<div class="secttl">'+esc(g)+' \u2014 segments <span class="n">pick one to work it</span></div><div class="grid">';
+  let L='<div class="secttl">'+esc(g)+' \u00b7 segments</div><div class="grid">';
   ss.forEach(v=>{
     const s=vertStats(v);
     L+='<div class="tile" role="button" tabindex="0" onclick="go({v:\''+v.replace(/'/g,"\\'")+'\'})"><div class="tt">'+icon(v)+esc(v)+'</div>'+
@@ -377,7 +376,7 @@ function bvPage(g){
       const s=byC[k]=byC[k]||{ppl:0,cos:new Set(),seq:0,fo:0};
       s.ppl++; if(INSEQ.includes(p.st))s.seq++; });
   });
-  L+='<div class="secttl" style="margin-top:20px">Countries <span class="n">grouped by region</span></div>';
+  L+='<div class="secttl" style="margin-top:20px">Countries</div>';
   groupRegions(sortEnt(Object.entries(byC),s=>s.ppl)).forEach(([r,ents])=>{
     L+=regSep(r,ents.length+(ents.length===1?' country':' countries'))+'<div class="grid">';
     ents.forEach(([cn,s])=>{
@@ -405,7 +404,7 @@ function vertPage(v){
       const s=byC[k]=byC[k]||{ppl:0,cos:new Set(),seq:0,fo:0};
       s.ppl++; if(INSEQ.includes(p.st))s.seq++; });
   });
-  let L='<div class="secttl">'+esc(v)+' \u2014 countries <span class="n">grouped by region</span></div>';
+  let L='<div class="secttl">'+esc(v)+' \u00b7 countries</div>';
   groupRegions(sortEnt(Object.entries(byC),s=>s.ppl)).forEach(([r,ents])=>{
     L+=regSep(r,ents.length+(ents.length===1?' country':' countries'))+'<div class="grid">';
     ents.forEach(([cn,s])=>{
@@ -419,7 +418,7 @@ function vertPage(v){
   });
   const unk=cos.reduce((a,c)=>a+(c.byc['Unknown']?Object.values(c.byc['Unknown']).reduce((x,y)=>x+y,0):0),0);
   if(unk){
-    L+='<div class="grid" style="margin-top:10px"><div class="tile ghost" role="button" tabindex="0" style="cursor:pointer" onclick="go({cn:\'Unknown\'})"><div class="tt">No country yet</div><div class="nums"><b>'+unk+'</b> people to place</div><div class="nums" style="color:var(--wc-text-3)">drag each onto a country on its brand page</div></div></div>';
+    L+='<div class="grid" style="margin-top:10px"><div class="tile ghost" role="button" tabindex="0" style="cursor:pointer" onclick="go({cn:\'Unknown\'})"><div class="tt">No country yet</div><div class="nums"><b>'+unk+'</b> people to place</div></div></div>';
   }
   const empty=TARGET.filter(t=>!byC[t]&&!SKIPC.has(t));
   if(empty.length){
@@ -430,7 +429,7 @@ function vertPage(v){
       L+='</div>';
     });
   }
-  let R='<div class="secttl">Brands <span class="n">names \u00b7 footprint, every brand we hold</span></div><div class="colist">';
+  let R='<div class="secttl">Brands</div><div class="colist">';
   cos.sort((a,b)=>sortMode==='az'?a.co.localeCompare(b.co):b.n-a.n).forEach(c=>{
     const ctr=Object.keys(c.byc).filter(k=>k!=='Unknown'&&k!==HQK);
     R+='<div class="cocard" role="button" tabindex="0" onclick="go({co:\''+c.co.replace(/'/g,"\\'")+'\'})">'+
@@ -462,7 +461,7 @@ function tilesCountryAll(){
   Object.entries(byC).forEach(([cn,s])=>{(groups[regionOf(cn)]=groups[regionOf(cn)]||[]).push([cn,s])});
   TARGET.filter(t=>!byC[t]&&!SKIPC.has(t)).forEach(t=>{(groups[regionOf(t)]=groups[regionOf(t)]||[]).push([t,null])});
   const cf=FAVS.country;
-  let h='<div class="secttl">Countries <span class="n">grouped by region \u00b7 click one, then pick the vertical \u00b7 star the ones you work</span></div>';
+  let h='<div class="secttl">Countries</div>';
   const order=REGION_ORDER.concat(Object.keys(groups).filter(r=>REGION_ORDER.indexOf(r)<0));
   order.forEach(r=>{
     let ent=groups[r]; if(!ent)return;
@@ -484,7 +483,7 @@ function tilesCountryAll(){
       }else{
         h+='<div class="tile ghost" style="position:relative" role="button" tabindex="0" onclick="axis=\'cn\';go({cn:\''+cn.replace(/'/g,"\\'")+'\'})">'+favStar('country',cn)+'<div class="tt">'+esc(cn)+'</div>'+
            '<div class="nums"><b>0</b> people</div>'+
-           '<div class="nums" style="color:var(--wc-text-3)">target country \u00b7 research opens it</div></div>';
+           '<div class="nums" style="color:var(--wc-text-3)">target country</div></div>';
       }
     });
     h+='</div>';
@@ -496,7 +495,7 @@ function cnPage(cn){
   const inC=fcos().filter(c=>c.byc[cn]);
   const verts={};
   inC.forEach(c=>{const m=c.byc[cn];verts[c.v]=verts[c.v]||{ppl:0,cos:0};verts[c.v].ppl+=Object.values(m).reduce((a,b)=>a+b,0);verts[c.v].cos++});
-  let L='<div class="secttl">'+esc(cn)+' \u2014 verticals <span class="n">pick one to work vertical \u00d7 country</span></div><div class="grid">';
+  let L='<div class="secttl">'+esc(cn)+' \u00b7 verticals</div><div class="grid">';
   sortEnt(Object.entries(verts),s=>s.ppl).forEach(([v,s])=>{
     const silent=brandsSilentIn(v,cn).length+majorsMissing(v).length;
     L+='<div class="tile" role="button" tabindex="0" onclick="go({v:\''+v.replace(/'/g,"\\'")+'\'})"><div class="tt">'+icon(v)+esc(v)+'</div>'+
@@ -524,7 +523,7 @@ function tilesRoles(){
     roles[p.rf]=roles[p.rf]||{n:0,ctr:new Set()};
     roles[p.rf].n++; if(p.cn!=='Unknown')roles[p.rf].ctr.add(p.cn);
   }));
-  let h='<div class="secttl">Roles <span class="n">click one to see where it lives</span></div><div class="grid">';
+  let h='<div class="secttl">Roles</div><div class="grid">';
   sortEnt(Object.entries(roles),s=>s.n).forEach(([rf,s])=>{
     h+='<div class="tile" role="button" tabindex="0" onclick="axis=\'rf\';path.rf=\''+rf.replace(/'/g,"\\'")+'\';render()"><div class="tt">'+esc(rf)+'</div>'+
        '<div class="nums"><b>'+s.n+'</b> people</div>'+
@@ -536,7 +535,7 @@ function tilesRoles(){
 /* role entry: LEFT the companies holding the role \u00b7 RIGHT verticals on top, countries below, people after */
 function rfPage(rf){
   const have=fcos().map(c=>({c:c,n:c.ppl.filter(p=>p.rf===rf).length})).filter(x=>x.n);
-  let L='<div class="secttl">'+esc(rf)+' \u2014 companies <span class="n">'+have.length+' hold this role</span></div><div class="colist">';
+  let L='<div class="secttl">'+esc(rf)+' \u00b7 companies <span class="n">'+have.length+' hold this role</span></div><div class="colist">';
   have.sort((a,b)=>sortMode==='az'?a.c.co.localeCompare(b.c.co):b.n-a.n).forEach(x=>{
     L+='<div class="cocard" role="button" tabindex="0" onclick="axis=\'v\';path={v:\''+x.c.v.replace(/'/g,"\\'")+'\',cn:null,co:\''+x.c.co.replace(/'/g,"\\'")+'\',rf:null};render()">'+
       '<div class="nm">'+esc(x.c.co)+'<span class="playtag '+(x.c.play==='SENTINEL'?'S':'A')+'">'+x.c.play+'</span>'+foChip(x.c)+'</div>'+
@@ -609,13 +608,13 @@ function companyPage(coName){
     '<div class="meta">'+esc(c.v)+' \u00b7 '+c.n+' people'+(c.pg?' \u00b7 part of '+esc(c.pg):'')+'</div>'+(c.foe?'<div class="meta" style="color:#006600">'+esc(c.foe)+'</div>':'')+'</div></div>';
   const sibs=c.pg?fcos().filter(x=>x.pg===c.pg&&x.co!==c.co):[];
   if(sibs.length){
-    L+='<div class="secttl">'+esc(c.pg)+' group <span class="n">each affiliate runs its own org \u00b7 effort counted separately</span></div>'+
+    L+='<div class="secttl">'+esc(c.pg)+' group</div>'+
     '<div class="fpchips" style="padding:0 14px;margin-top:6px">'+sibs.map(s=>{
       const sq=s.ppl.filter(p=>INSEQ.includes(p.st)).length;
       return '<button class="fpc" onclick="go({co:\''+s.co.replace(/'/g,"\\'")+'\'})">'+esc(s.co)+' \u00b7 '+s.n+' people'+(sq?' \u00b7 '+sq+' in a sequence':'')+'</button>';
     }).join('')+'</div>';
   }
-  L+='<div class="secttl">Countries <span class="n">click to work it \u00b7 drag a name onto a tile to assign it</span></div><div class="grid" style="max-width:none;margin:10px 0;padding:0 14px;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px">';
+  L+='<div class="secttl">Countries</div><div class="grid" style="max-width:none;margin:10px 0;padding:0 14px;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px">';
   const ordered=Object.entries(c.byc).sort((a,b)=>{
     if(a[0]===HQK)return -1; if(b[0]===HQK)return 1;
     if(sortMode==='az')return a[0].localeCompare(b[0]);
@@ -630,11 +629,11 @@ function companyPage(coName){
       '<div class="tt">'+esc(k)+'</div><div class="nums"><b>'+tot+'</b> people</div><div class="cov">'+rmix(m)+'</div></div>';
   });
   if(!c.byc[HQK]){
-    L+='<div class="tile ghost" ondragover="event.preventDefault()" ondrop="dropPerson(event,\''+HQK+'\')" style="border-left:3px dashed var(--wc-dark)"><div class="tt">'+HQK+'</div><div class="nums">drop HQ and global people here</div></div>';
+    L+='<div class="tile ghost" ondragover="event.preventDefault()" ondrop="dropPerson(event,\''+HQK+'\')" style="border-left:3px dashed var(--wc-dark)"><div class="tt">'+HQK+'</div><div class="nums">0 people</div></div>';
   }
   const peerC=new Set(); fcos().filter(x=>x.v===c.v&&x.co!==c.co).forEach(x=>Object.keys(x.byc).forEach(k=>{if(k!=='Unknown'&&k!==HQK)peerC.add(k)}));
   [...peerC].filter(k=>!c.byc[k]).slice(0,10).forEach(k=>{
-    L+='<div class="tile ghost" ondragover="event.preventDefault()" ondrop="dropPerson(event,\''+k.replace(/'/g,"\\'")+'\')"><div class="tt">'+esc(k)+'</div><div class="nums">peers covered \u00b7 0 here \u00b7 drop to assign</div>'+
+    L+='<div class="tile ghost" ondragover="event.preventDefault()" ondrop="dropPerson(event,\''+k.replace(/'/g,"\\'")+'\')"><div class="tt">'+esc(k)+'</div><div class="nums">peers covered \u00b7 0 here</div>'+
       '<button class="rsrch" onclick="openResearch(\''+c.v.replace(/'/g,"\\'")+'\',\''+k.replace(/'/g,"\\'")+'\',\''+c.co.replace(/'/g,"\\'")+'\')">\u26a1 Research</button></div>';
   });
   L+='</div>';
@@ -719,18 +718,18 @@ function renderEd(){
     '<div class="ed-body">'+inner+'</div>';
 }
 function openPush(co){
-  document.getElementById('ovbox').innerHTML='<div class="ed-h"><span class="t">Push to Instantly \u2014 '+esc(co)+'</span><button class="x" onclick="closeOv()" aria-label="Close">\u2715</button></div>'+
+  document.getElementById('ovbox').innerHTML='<div class="ed-h"><span class="t">Push to Instantly \u00b7 '+esc(co)+'</span><button class="x" onclick="closeOv()" aria-label="Close">\u2715</button></div>'+
     '<div class="confirm"><h3>You click, Claude takes over:</h3><ol>'+
     '<li>Leads and their assigned sequences leave this screen for the machine</li>'+
     '<li>Email formats verified (Lusha, then Instantly verification)</li>'+
     '<li>Verified leads staged into the matching campaign; DM-channel people go to your LinkedIn queue</li>'+
-    '<li>Overlap guard: anyone you already spoke with on LinkedIn, and anyone with a Notion conversation or opportunity, is skipped \u2014 their row carries the suppression flag</li>'+
-    '<li>You review the sequence in Instantly and click Launch \u2014 that click stays yours</li></ol>'+
+    '<li>Overlap guard: anyone you already spoke with on LinkedIn, and anyone with a Notion conversation or opportunity, is skipped \u00b7 their row carries the suppression flag</li>'+
+    '<li>You review the sequence in Instantly and click Launch \u00b7 that click stays yours</li></ol>'+
     '<div style="margin-top:14px"><button class="pushbtn" onclick="closeOv()">Close</button></div></div>';
   document.getElementById('ov').classList.add('show');
 }
 function openResearch(v,cn,co,role){
-  document.getElementById('ovbox').innerHTML='<div class="ed-h"><span class="t">Research \u2014 '+(co?esc(co)+' \u00b7 ':'')+esc(v)+(cn&&cn!=='Unknown'?' \u00b7 '+esc(cn):'')+(role?' \u00b7 '+esc(role):'')+'</span><button class="x" onclick="closeOv()" aria-label="Close">\u2715</button></div>'+
+  document.getElementById('ovbox').innerHTML='<div class="ed-h"><span class="t">Research \u00b7 '+(co?esc(co)+' \u00b7 ':'')+esc(v)+(cn&&cn!=='Unknown'?' \u00b7 '+esc(cn):'')+(role?' \u00b7 '+esc(role):'')+'</span><button class="x" onclick="closeOv()" aria-label="Close">\u2715</button></div>'+
     '<div class="confirm"><h3>One click starts the harvest, in this order:</h3><ol>'+
     '<li>'+(co?'Map '+esc(co)+'\u2019s organisation in scope':'Map the vertical: every company that makes it, majors included')+'</li>'+
     '<li>Footprint'+(co?'':' per company')+': which countries hold a service organisation'+(cn?', '+esc(cn)+' first':'')+'; affiliates under one group stay distinct when they run different orgs</li>'+
