@@ -117,6 +117,9 @@ body{font-family:var(--font-body);background:var(--wc-bg);color:var(--wc-text)}
 .fkick{font-family:var(--font-display);font-size:10.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--wc-text-2)}
 .fbody h2{font-family:var(--font-display);font-size:19px;margin:3px 0 2px}
 .faddr{font-size:12.5px;color:var(--wc-text-2)}
+.fphone{font-size:12.5px;margin-top:3px}
+.fphone a{color:var(--wc-blue-d50);text-decoration:none;font-family:var(--font-mono)}
+.svrf{position:absolute;right:12px;top:64px;background:rgba(45,50,62,.78);color:#fff;font:500 10.5px/1 'IBM Plex Sans',sans-serif;padding:5px 8px;border-radius:4px;pointer-events:none}
 .fsec{background:var(--wc-surface);border:1px solid var(--wc-border);border-radius:10px;padding:12px 13px;margin-top:11px}
 .fsec .sh{display:flex;align-items:baseline;gap:7px;margin-bottom:8px}
 .fsec .sh .t{font-family:var(--font-display);font-weight:700;font-size:13px}
@@ -1023,9 +1026,12 @@ function drawHero(b){
   var svAct=(!MOCK&&window.google&&google.maps&&S.key)
     ? '<button class="fsv" onclick="svOpen(\''+b.id+'\')">Walk up to the door</button>'
     : '<button class="fsv" onclick="window.open(\''+svLink+'\',\'_blank\')">Walk up to the door \u00b7 Google Maps</button>';
+  var l9=leadOfB(b),dv9=l9&&l9.door_view;
   hero.innerHTML=svBig+
     '<button class="fclose" onclick="closeFloater()">\u00d7</button>'+
-    '<span class="svdt" id="svdt"></span>'+svAct;
+    '<span class="svdt" id="svdt"></span>'+
+    ((dv9&&dv9.pano&&S.key)?'<span class="svrf">Drag to reframe \u00b7 pinch to zoom</span>':'')+svAct;
+  if(dv9&&dv9.pano&&S.key&&!MOCK)heroGestures(b);
   if(S.key&&!MOCK){
     fetch('https://maps.googleapis.com/maps/api/streetview/metadata?'+svQ(b)+'&key='+S.key)
       .then(function(r){return r.json();})
@@ -1039,6 +1045,46 @@ function drawHero(b){
       }).catch(function(){});
   }
 }
+function heroGestures(b){
+  var l=leadOfB(b); if(!l||!l.door_view)return;
+  var dv=l.door_view;
+  var img=document.querySelector('#fhero img'); if(!img)return;
+  img.style.touchAction='none';
+  var pts={},tx=0,ty=0,sc=1,saveT2=null;
+  function feedback(){ img.style.transform='translate('+tx+'px,'+ty+'px) scale('+sc+')'; }
+  function commit(){
+    var degPx=(dv.fov||90)/Math.max(1,img.clientWidth);
+    dv.heading=Math.round(((dv.heading||0)-tx*degPx)%360+360)%360;
+    dv.pitch=Math.max(-90,Math.min(90,Math.round((dv.pitch||0)+ty*degPx)));
+    dv.fov=Math.max(15,Math.min(120,Math.round((dv.fov||90)/sc)));
+    tx=0;ty=0;sc=1;
+    img.style.transform='';
+    img.src='https://maps.googleapis.com/maps/api/streetview?size=640x300&pano='+encodeURIComponent(dv.pano)+'&heading='+dv.heading+'&pitch='+dv.pitch+'&fov='+dv.fov+'&key='+S.key;
+    clearTimeout(saveT2);
+    saveT2=setTimeout(function(){ sb.from('leads').update({door_view:dv}).eq('id',l.id).then(function(r){ if(r.error)toast('Framing save failed: '+r.error.message); }); },900);
+  }
+  img.addEventListener('pointerdown',function(e){ pts[e.pointerId]=[e.clientX,e.clientY]; try{img.setPointerCapture(e.pointerId);}catch(e2){} e.preventDefault(); });
+  img.addEventListener('pointermove',function(e){
+    if(!(e.pointerId in pts))return;
+    var ids=Object.keys(pts),prev=pts[e.pointerId];
+    if(ids.length===1){ tx+=e.clientX-prev[0]; ty+=e.clientY-prev[1]; }
+    else if(ids.length===2){
+      var a=pts[ids[0]],c=pts[ids[1]];
+      var d0=Math.hypot(a[0]-c[0],a[1]-c[1]);
+      var n1=(ids[0]===String(e.pointerId))?[e.clientX,e.clientY]:a;
+      var n2=(ids[1]===String(e.pointerId))?[e.clientX,e.clientY]:c;
+      var d1=Math.hypot(n1[0]-n2[0],n1[1]-n2[1]);
+      if(d0>0&&d1>0)sc=Math.max(.4,Math.min(3,sc*d1/d0));
+    }
+    pts[e.pointerId]=[e.clientX,e.clientY];
+    feedback();
+  });
+  function up(e){ if(!(e.pointerId in pts))return; delete pts[e.pointerId]; if(!Object.keys(pts).length&&(tx||ty||sc!==1))commit(); }
+  img.addEventListener('pointerup',up);
+  img.addEventListener('pointercancel',up);
+  img.addEventListener('wheel',function(e){ e.preventDefault(); sc=Math.max(.4,Math.min(3,sc*(e.deltaY>0?0.9:1.1))); feedback(); clearTimeout(img._wz); img._wz=setTimeout(commit,350); },{passive:false});
+}
+var PHB={};
 function openFloater(bid){
   var b=S.buildings.find(function(x){return x.id===bid;});
   if(!b)return;
@@ -1047,6 +1093,18 @@ function openFloater(bid){
   if(lp&&lp.door_check)S.play=(lp.door_check==='Automatic door visible')?'maintenance':'modernization';
   drawHero(b);
   drawFloaterBody(b);
+  var lf=leadOfB(b);
+  if(!MOCK&&S.key&&!PHB[b.id]&&!(lf&&lf.company_phone)&&b.place_id&&String(b.place_id).indexOf('custom:')!==0){
+    fetch('https://places.googleapis.com/v1/places/'+b.place_id,{headers:{'X-Goog-Api-Key':S.key,'X-Goog-FieldMask':'internationalPhoneNumber,nationalPhoneNumber,websiteUri'}})
+      .then(function(r){return r.ok?r.json():null;})
+      .then(function(d){
+        if(!d)return;
+        PHB[b.id]={phone:d.internationalPhoneNumber||d.nationalPhoneNumber||'',web:d.websiteUri||''};
+        var l2=leadOfB(b);
+        if(l2&&PHB[b.id].phone&&!l2.company_phone){ l2.company_phone=PHB[b.id].phone; sb.from('leads').update({company_phone:PHB[b.id].phone}).eq('id',l2.id).then(function(){}); }
+        if(S.open===b.id)drawFloaterBody(b);
+      }).catch(function(){});
+  }
   document.getElementById('floater').classList.add('open');
   history.pushState({v:'door'},'');
 }
@@ -1066,6 +1124,12 @@ function drawFloaterBody(b){
     '<div class="fkick">'+esc(b.subsegment||b.segment||'')+'</div>'+
     '<h2>'+esc(b.name||'')+'</h2>'+
     '<div class="faddr">'+esc(b.address||'')+'</div>'+
+    (function(){
+      var ph0=(l&&l.company_phone)||(PHB[b.id]&&PHB[b.id].phone)||'';
+      var wb0=(PHB[b.id]&&PHB[b.id].web)||'';
+      if(!ph0&&!wb0)return '';
+      return '<div class="fphone">'+(ph0?'<a href="tel:'+esc(ph0.replace(/\s/g,''))+'">'+esc(ph0)+'</a>':'')+(ph0&&wb0?' \u00b7 ':'')+(wb0?'<a href="'+esc(wb0)+'" target="_blank" rel="noopener">Website</a>':'')+'</div>';
+    })()+
     '<div style="margin-top:7px">'+statusTag(b)+(b.ib_customer?' <span class="tag">'+esc(b.ib_customer)+'</span>':'')+((l&&l.occupant_name)?' <span class="tag">'+esc(l.occupant_name)+'</span>':'')+((l&&l.door_check)?' <span class="tag ok">Door checked'+(l.door_subtype?' \u00b7 '+esc(l.door_subtype):'')+'</span>':'')+'</div>'+
     '<div class="fsec"><div class="sh"><span class="t">Contacts</span><span class="n">'+ppl.length+'</span>'+
     '<button class="act" onclick="enrich(\''+b.id+'\')">'+(ppl.length?'Search more':'Find contacts')+' · 3 cr</button></div>'+
@@ -1073,13 +1137,13 @@ function drawFloaterBody(b){
     '<div class="lbl">The right person at this door</div>'+
     '<div class="qgrid"><div class="g1"><div class="lbl">Name</div><input class="qin" id="qpn"></div><div class="g2"><div class="lbl">Role</div><input class="qin" id="qpt"></div><button class="btn dark" onclick="savePerson(\''+b.id+'\')">Save</button></div>'+
     '</div>'+
+    '<div class="facts"><a class="go" href="'+nav+'" target="_blank" rel="noopener">Go there now \u00b7 Google Maps</a>'+
+    '<button onclick="routeTog(\''+b.id+'\')">'+(onRoute?'Stop '+routeNo(b.id)+' · take it off':'Add to route')+'</button></div>'+
     '<div class="fsec"><div class="sh"><span class="t">Doorstep pitch</span></div>'+
     '<div class="chips">'+PLAYS.map(function(p){
       return '<button class="chip '+(S.play===p[0]?'on':'')+'" onclick="setPlay(\''+p[0]+'\',\''+b.id+'\')">'+p[1]+'</button>';
     }).join('')+'</div>'+
-    '<div class="pitchlines">'+pitchLines(b,S.play).map(function(s){return '<p>'+esc(s)+'</p>';}).join('')+'</div></div>'+
-    '<div class="facts"><a class="go" href="'+nav+'" target="_blank" rel="noopener">Go there now \u00b7 Google Maps</a>'+
-    '<button onclick="routeTog(\''+b.id+'\')">'+(onRoute?'Stop '+routeNo(b.id)+' · take it off':'Add to route')+'</button></div>';
+    '<div class="pitchlines">'+pitchLines(b,S.play).map(function(s){return '<p>'+esc(s)+'</p>';}).join('')+'</div></div>';
 }
 function setPlay(p,bid){
   S.play=p;
@@ -1108,6 +1172,7 @@ async function enrich(bid){
     if(ins.error){toast(ins.error.message);return;}
     S.leads[b.id]=ins.data;l=ins.data;
   }
+  var n0=pplOfB(b).length;
   toast('Contact search running \u00b7 3 cr\u2026');
   var it=await sb.from('intents').insert({tenant_id:S.tenant.id,kind:'find_contacts',payload:{lead_id:l.id,building_id:b.id},created_by:'visit'}).select().single();
   if(it.error){toast(it.error.message);return;}
@@ -1116,8 +1181,10 @@ async function enrich(bid){
   await loadDoors();
   var b2=S.buildings.find(function(x){return x.id===bid;});
   if(b2&&S.open===bid)drawFloaterBody(b2);
-  if(r&&r.data&&r.data.result)toast(r.data.result);
-  else toast('Search done. The card holds what came back.');
+  var n1=b2?pplOfB(b2).length:n0;
+  if(n1>n0)toast((n1-n0)+(n1-n0===1?' contact':' contacts')+' in \u00b7 on the card now.');
+  else if(r&&r.data&&r.data.result)toast(r.data.result);
+  else toast('Zero contacts this pass. The hourly AI pass keeps hunting \u00b7 the console holds the trail.');
 }
 
 async function savePerson(bid){
