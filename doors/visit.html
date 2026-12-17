@@ -106,6 +106,8 @@ body{font-family:var(--font-body);background:var(--wc-bg);color:var(--wc-text)}
 .fhero{position:relative;flex:none;height:220px;background:var(--wc-dark)}
 .fhero img{width:100%;height:100%;object-fit:cover}
 .fhero .noimg{width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#aeb6c4;font-family:var(--font-display);font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.svdt{position:absolute;left:10px;bottom:10px;background:rgba(45,50,62,.78);color:#fff;font:500 11px/1 'IBM Plex Mono',monospace;padding:5px 8px;border-radius:4px;pointer-events:none}
+.svdt:empty{display:none}
 .fclose{position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:50%;background:rgba(45,50,62,.85);color:#fff;border:0;font-size:19px;cursor:pointer}
 .fsv{position:absolute;bottom:10px;right:12px;border:0;border-radius:999px;background:rgba(255,255,255,.95);font-family:var(--font-display);font-weight:600;font-size:12px;padding:10px 15px;cursor:pointer}
 .fbody{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 16px calc(20px + env(safe-area-inset-bottom))}
@@ -155,14 +157,14 @@ body{font-family:var(--font-body);background:var(--wc-bg);color:var(--wc-text)}
 <div class="top">
   <img class="wm" src="data:image/png;base64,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" alt="ASSA ABLOY">
   <span class="pr">Plan a visit</span>
-  <span class="atl"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAoBAMAAAB+0KVeAAAAMFBMVEXbMjXaMjS9NDXaMjXYMTT/WFiqVVV/AAD4BnWqAFUAAADoNTj/AADbMjXaMTTZMTTKaIzhAAAAEHRSTlMYkATNTwIDAgIDAP4B8bFwOG3LeQAAAn1JREFUeF6Nk11Ik1EYx//n9K7sxS9WirpcwxLURIdeiAzTlCSakl6kF5EDoQuNQilD0HQJ1kVUQlFiYatmydvUaV+rmb514cU0UwuTCToVRJ2UAx1b09fw3cyigh7Ozfnx/M+f5+MQDn8G/Qv7J/R0mbbSn4bxAOGgsG0xKogH69aSw1D4uKBPKeJBDO3vdIhenBAp7ToJZsaPtKxGXOgemZWIUDs8ltGqySBxjkc5ekkhLz4cWtXxUt23TOt1+28/ZmEU1TZdcWkWe5wWuWIUJ4A8n1M7Pa8dpYGRjUebyV1RLbwJtt5yjUwR1eSsPmVl1esedch4zXRfSsbLe7LKcr0+oMsq90DiVwo0Xd/lVW/ok+Y5gKgmk8tyFVqfj0tQuT9IiT26f2XE72f12hljtpkpSJveSgQqheUwKSk7/WsiYHwxkE5vjtUyGz2ipmqxVcbFmVnieX2lV6kFjHnwSABnkH/sOF2Kx6tKYO3Iqez6IaA0xxW3zizt/cSWSLWK2PD+kCT5aAt/8cE6A9p14I5jzxdHFKo1mYPDJmuIG+OrbKA5gpX1APZOXYdZ2frxLbEfm6tR960FJPJgAjRTpsKwSzKon+u2J5gdPYb49xZ7p0fJs+pe6reT01crB+tQMydcZsO/LzQ1lBNetq2YYc+kB+vg8VQ1pu2eH8olllQTFdwpfd+sSUUOp4XKbRUVxODMX0Dy2TTNDUeIf+2OeyjubwBn4QCOt3eyushnEg6wGDgG03Uc2s7ta/scJKt40s1hLMZGOCAKE9RZ1YzQVN4m1x8Ut04MxWh+gv2h4L0wvkFMW9irgtw3v00oZBbIuc1F3ZT/Fv//EX4Ayq/8jhQp2QMAAAAASUVORK5CYII=" alt="">ATLAS</span>
+  <span class="atl"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAoBAMAAAB+0KVeAAAAMFBMVEXbMjXaMjS9NDXaMjXYMTT/WFiqVVV/AAD4BnWqAFUAAADoNTj/AADbMjXaMTTZMTTKaIzhAAAAEHRSTlMYkATNTwIDAgIDAP4B8bFwOG3LeQAAAn1JREFUeF6Nk11Ik1EYx//n9K7sxS9WirpcwxLURIdeiAzTlCSakl6kF5EDoQuNQilD0HQJ1kVUQlFiYatmydvUaV+rmb114cU0UwuTCToVRJ2UAx1b09fw3cyigh7Ozfnx/M+f5+MQDn8G/Qv7J/R0mbbSn4bxAOGgsG0xKogH69aSw1D4uKBPKeJBDO3vdIhenBAp7ToJZsaPtKxGXOgemZWIUDs8ltGqySBxjkc5ekkhLz4cWtXxUt23TOt1+28/ZmEU1TZdcWkWe5wWuWIUJ4A8n1M7Pa8dpYGRjUebyV1RLbwJtt5yjUwR1eSsPmVl1esedch4zXRfSsbLe7LKcr0+oMsq90DiVwo0Xd/lVW/ok+Y5gKgmk8tyFVqfj0tQuT9IiT26f2XE72f12hljtpkpSJveSgQqheUwKSk7/WsiYHwxkE5vjtUyGz2ipmqxVcbFmVnieX2lV6kFjHnwSABnkH/sOF2Kx6tKYO3Iqez6IaA0xxW3zizt/cSWSLWK2PD+kCT5aAt/8cE6A9p14I5jzxdHFKo1mYPDJmuIG+OrbKA5gpX1APZOXYdZ2frxLbEfm6tR960FJPJgAjRTpsKwSzKon+u2J5gdPYb49xZ7p0fJs+pe6reT01crB+tQMydcZsO/LzQ1lBNetq2YYc+kB+vg8VQ1pu2eH8olllQTFdwpfd+sSUUOp4XKbRUVxODMX0Dy2TTNDUeIf+2OeyjubwBn4QCOt3eyushnEg6wGDgG03Uc2s7ta/scJKt40s1hLMZGOCAKE9RZ1YzQVN4m1x8Ut04MxWh+gv2h4L0wvkFMW9irgtw3v00oZBbIuc1F3ZT/Fv//EX4Ayq/8jhQp2QMAAAAASUVORK5CYII=" alt="">ATLAS</span>
   <a href="./">Lead finder</a>
 </div>
 <div id="map"></div>
 <button id="areabtn" onclick="areaSearch()">Search this area</button>
 
 <div class="deck">
-  <div class="dots" id="dots"><i class="on"></i><i></i><i></i><i></i></div>
+  <div class="dots" id="dots"><i class="on"></i><i></i><i></i><i></i><i></i></div>
   <div class="pager" id="pager">
     <div class="pcard" id="card-visit">
       <div class="ph"><span class="t">Visit</span><span class="n" id="vsub">set your destination</span><span class="swn">›</span></div>
@@ -187,6 +189,10 @@ body{font-family:var(--font-body);background:var(--wc-bg);color:var(--wc-text)}
     <div class="pcard" id="card-route">
       <div class="ph"><span class="t">Route</span><span class="n" id="rsub">0 stops</span><span class="swn">›</span></div>
       <div class="pb" id="routebody"><div class="empty">Open a door and tap Add to route, or use Pick top 5. The stops line up here in driving order.</div></div>
+    </div>
+    <div class="pcard" id="card-ppl">
+      <div class="ph"><span class="t">Contacts</span><span class="n" id="psub">0</span><span class="swn">›</span></div>
+      <div class="pb" id="pplbody"><div class="empty">Contacts found on your doors list here, newest first, each with a call link and an email link.</div></div>
     </div>
     <div class="pcard" id="card-site">
       <div class="ph"><span class="t">At site</span><span class="n">fresh ground</span></div>
@@ -237,6 +243,22 @@ function dist(a,b,c,d){var R=6371e3,p1=a*Math.PI/180,p2=c*Math.PI/180,dp=(c-a)*M
 function fmtd(m){return m<950?Math.round(m/10)*10+' m':(m/1000).toFixed(1)+' km';}
 function leadOfB(b){return S.leads[b.id];}
 function pplOfB(b){var l=leadOfB(b);return l?(S.people[l.id]||[]):[];}
+function drawPpl(){
+  var el=document.getElementById('pplbody');if(!el)return;
+  var rows=[];
+  S.buildings.forEach(function(b){pplOfB(b).forEach(function(p){rows.push({p:p,b:b});});});
+  rows.sort(function(x,y){return (y.p.created_at||'').localeCompare(x.p.created_at||'');});
+  var n=document.getElementById('psub');if(n)n.textContent=rows.length;
+  if(!rows.length){el.innerHTML='<div class="empty">Contacts found on your doors list here, newest first, each with a call link and an email link.</div>';return;}
+  el.innerHTML=rows.slice(0,30).map(function(x){
+    var p=x.p,b=x.b,ph=(p.phone||'').replace(/\s/g,'');
+    return '<div class="prow2"><div class="pn">'+esc(p.full_name||'')+'</div>'+
+      '<div class="pt">'+esc(p.title||'')+' \u00b7 <a href="#" onclick="openFloater(\''+b.id+'\');return false">'+esc(b.name||'')+'</a></div>'+
+      (p.email?'<div><a href="mailto:'+esc(p.email)+'">'+esc(p.email)+'</a> <span class="tag '+(p.email_status==='valid'?'ok':'')+'">'+esc(p.email_status||'unchecked')+'</span></div>':'')+
+      (p.phone?'<div><a href="tel:'+esc(ph)+'">'+esc(p.phone)+'</a></div>':'')+
+      '</div>';
+  }).join('')+(rows.length>30?'<div class="empty">Showing 30 of '+rows.length+' \u00b7 newest first.</div>':'');
+}
 
 /* ---------- map: Google Maps live, drawn tiles in the mockup ---------- */
 var map, lyr = { doors:null, anchor:null, cur:null, corridor:null, band:null };
@@ -300,7 +322,7 @@ function gDraw(fit){
   G.ovs=[];
   if(G.line){ G.line.setMap(null); G.line=null; }
   if(G.band){ G.band.setMap(null); G.band=null; }
-  var rows=around();
+  var rows=around().slice(0,150);
   rows.forEach(function(x){
     var no=routeNo(x.b.id);
     var html='<div><div class="vpin '+statusCls(x.b)+'">'+(no?'<b>'+no+'</b>':'')+'</div></div>';
@@ -411,7 +433,7 @@ function mapDraw(fit){
   lyr.doors.clearLayers();
   if(lyr.corridor){map.removeLayer(lyr.corridor);lyr.corridor=null;}
   if(lyr.band){map.removeLayer(lyr.band);lyr.band=null;}
-  var rows=around();
+  var rows=around().slice(0,150);
   rows.forEach(function(x){
     var no=routeNo(x.b.id);
     L.marker([x.b.lat,x.b.lng],{icon:pinIcon(statusCls(x.b),no)}).on('click',function(){openFloater(x.b.id);}).addTo(lyr.doors);
@@ -453,12 +475,13 @@ async function loadDoors(){
   var r=await Promise.all([
     fetchAll('buildings','id,name,segment,subsegment,vertical,ib_status,ib_customer,country,address,lat,lng,excluded_reason,place_id'),
     fetchAll('leads','id,building_id,state,occupant_name,owner_name,company_phone,door_check,door_view,door_subtype'),
-    fetchAll('people','id,lead_id,full_name,title,phone,email,email_status,source,source_ref,dismissed')
+    fetchAll('people','id,lead_id,full_name,title,phone,email,email_status,source,source_ref,dismissed,created_at')
   ]);
   S.buildings=r[0].filter(function(b){return b.lat!=null&&!b.excluded_reason;});
   S.leads={};S.people={};
   r[1].forEach(function(l){S.leads[l.building_id]=l;});
   r[2].forEach(function(p){ if(!p.dismissed)(S.people[p.lead_id]=S.people[p.lead_id]||[]).push(p); });
+  drawPpl();
 }
 async function boot(){
   if(MOCK){mapInit();seed();drawFilters();drawAll(true);return;}
@@ -742,7 +765,7 @@ function around(){
       return {b:b,d:pr.d,t:pr.s};
     }).filter(function(x){return x.d<=S.corrW;});
     rows.sort(function(a,b){return S.mode==='there'?a.t-b.t:b.t-a.t;});
-    return rows.slice(0,20);
+    return rows;
   }
   if(S.area)return radiusRows(S.area.rm,segOK,S.area);
   return radiusRows(S.mode*1000,segOK);
@@ -752,7 +775,7 @@ function radiusRows(rm,segOK,c){
   return S.buildings.filter(segOK).map(function(b){
     return {b:b,d:dist(c.lat,c.lng,b.lat,b.lng)};
   }).filter(function(x){return x.d<=rm;})
-    .sort(function(a,b){return a.d-b.d;}).slice(0,20);
+    .sort(function(a,b){return a.d-b.d;});
 }
 /* distance (m) from a point to a polyline, plus how far along it the nearest spot sits */
 function lineDist(plat,plng,line){
@@ -806,7 +829,7 @@ function drawDoors(){
     document.getElementById('doorlist').innerHTML='<div class="empty">'+(S.anchor?'The base is empty here for these segments. The At site card scans fresh ground.':'Set the visit on the first card. The doors around it list here, nearest first.')+'</div>';
     return;
   }
-  document.getElementById('doorlist').innerHTML=rows.map(function(x){
+  document.getElementById('doorlist').innerHTML=rows.slice(0,30).map(function(x){
     var b=x.b,no=routeNo(b.id);
     return '<div class="drow" onclick="openFloater(\''+b.id+'\')">'+
       svThumb(b,76,56)+
@@ -815,7 +838,7 @@ function drawDoors(){
         '<div class="dmeta">'+esc(b.subsegment||b.segment||'')+(b.address?' · '+esc(b.address):'')+'</div>'+
         statusTag(b)+(no?' <span class="tag route">Stop '+no+'</span>':'')+(b.ib_customer?' <span class="tag">'+esc(b.ib_customer)+'</span>':'')+
       '</div></div>';
-  }).join('');
+  }).join('')+(rows.length>30?'<div class="empty">Showing 30 of '+rows.length+' · nearest first. A segment or subsegment pick narrows the list.</div>':'');
 }
 function routeRows(){
   return around().filter(function(x){return S.sel.indexOf(x.b.id)>=0;}).slice(0,9);
@@ -946,7 +969,7 @@ var PLAYS=[['maintenance','Maintenance'],['upgrade','Upgrade'],['modernization',
 var OBS={
  sliding:'Your sliding door takes every customer that comes in, and the rollers and the belt wear by cycle count.',
  revolving:'When a revolving door stops, the whole entrance stops. Drive, sensors and seals age together on these.',
- swing:'Swing operators fade quietly: the arm slows, the close hardens, and the first sign is usually a complaint.',
+ swing:'A swing operator wears out in stages: the arm slows, the close hardens, and the first sign is usually a complaint.',
  wood:'That wood-framed manual door keeps customers pushing and heat leaking at your busiest point.',
  aluminium:'The aluminium frame is sound, and frames like this take a new operator cleanly.'
 };
@@ -962,9 +985,10 @@ function refSite(b){
 function pitchLines(b,play){
   var ref=refSite(b);
   var l=leadOfB(b),sub=l&&l.door_subtype;
+  var tn=(S.tenant&&S.tenant.name)||'ASSA ABLOY';
   var clarify=ref
-    ? 'Morning. We look after the doors at '+ref+' nearby, I was on site and yours is on my route.'
-    : 'Morning. We maintain automatic doors across this area and yours is on my route today.';
+    ? 'Hello, we are '+tn+'. We look after the doors at '+ref+' nearby and yours is on my route.'
+    : 'Hello, we are '+tn+'. We build and service automatic entrance doors, and yours is on my route today.';
   var L2={
     maintenance:[
       'From the street your entrance shows its hours. That model runs well past its service interval before anyone notices.',
@@ -987,12 +1011,7 @@ function pitchLines(b,play){
   if(sub&&OBS[sub])lines[0]=OBS[sub];
   return [clarify].concat(lines);
 }
-function openFloater(bid){
-  var b=S.buildings.find(function(x){return x.id===bid;});
-  if(!b)return;
-  S.open=bid;
-  var lp=leadOfB(b);
-  if(lp&&lp.door_check)S.play=(lp.door_check==='Automatic door visible')?'maintenance':'modernization';
+function drawHero(b){
   var hero=document.getElementById('fhero');
   var svBig=S.key
     ? '<img src="https://maps.googleapis.com/maps/api/streetview?size=640x300&'+svQ(b)+'&key='+S.key+'" alt="">'
@@ -1002,7 +1021,28 @@ function openFloater(bid){
     ? '<button class="fsv" onclick="svOpen(\''+b.id+'\')">Walk up to the door</button>'
     : '<button class="fsv" onclick="window.open(\''+svLink+'\',\'_blank\')">Walk up to the door \u00b7 Google Maps</button>';
   hero.innerHTML=svBig+
-    '<button class="fclose" onclick="closeFloater()">\u00d7</button>'+svAct;
+    '<button class="fclose" onclick="closeFloater()">\u00d7</button>'+
+    '<span class="svdt" id="svdt"></span>'+svAct;
+  if(S.key&&!MOCK){
+    fetch('https://maps.googleapis.com/maps/api/streetview/metadata?'+svQ(b)+'&key='+S.key)
+      .then(function(r){return r.json();})
+      .then(function(j){
+        var el=document.getElementById('svdt');
+        if(el&&j&&j.status==='OK'&&j.date){
+          var p=String(j.date).split('-');
+          var M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+          el.textContent='Street shot '+(M[(parseInt(p[1],10)||1)-1]||'')+' '+p[0];
+        }
+      }).catch(function(){});
+  }
+}
+function openFloater(bid){
+  var b=S.buildings.find(function(x){return x.id===bid;});
+  if(!b)return;
+  S.open=bid;
+  var lp=leadOfB(b);
+  if(lp&&lp.door_check)S.play=(lp.door_check==='Automatic door visible')?'maintenance':'modernization';
+  drawHero(b);
   drawFloaterBody(b);
   document.getElementById('floater').classList.add('open');
   history.pushState({v:'door'},'');
@@ -1163,7 +1203,7 @@ async function tagDoorM(i){
   await loadDoors();
   drawFilters();
   var b2=S.buildings.find(function(x){return x.id===svBid||x.id===b.id;});
-  if(b2&&S.open===b2.id)drawFloaterBody(b2);
+  if(b2&&S.open===b2.id){drawHero(b2);drawFloaterBody(b2);}
   drawAll(false);
 }
 
