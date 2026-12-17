@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Installed base › Enrichment console · ATLAS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Open+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{
+  --wc-blue:#58BEEF;--wc-blue-l80:#dcf2fc;--wc-blue-l60:#b9e5f9;--wc-blue-l40:#95d8f7;--wc-blue-d25:#129ede;--wc-blue-d50:#0C6994;
+  --wc-dark:#2D323E;--wc-yellow:#FBB24C;--wc-yellow-l80:#fef0db;--wc-yellow-d25:#f08e05;--wc-yellow-d50:#a05f04;
+  --wc-red:#D93235;--wc-red-l80:#f7d6d7;--wc-green-l80:#c2ffc2;--wc-green-d25:#009900;--wc-green-d50:#006600;
+  --wc-text:#1a1a1a;--wc-text-2:#6c757d;--wc-text-3:#9ca3af;
+  --wc-border:#e1e4e8;--wc-border-soft:#f1f3f5;--wc-bg:#f8f9fa;--wc-surface:#ffffff;--wc-surface-blue:#f8fbff;
+  --radius-sm:4px;--radius-md:6px;--radius-lg:8px;
+  --shadow-subtle:0 2px 12px rgba(0,0,0,0.04);--shadow-medium:0 4px 16px rgba(0,0,0,0.08);
+  --font-display:'IBM Plex Sans',sans-serif;--font-mono:'IBM Plex Mono',ui-monospace,monospace;--font-body:'Open Sans',sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:var(--font-body);color:var(--wc-text);background:var(--wc-bg)}
+.topbar{height:52px;background:#fff;border-bottom:3px solid var(--wc-blue);display:flex;align-items:center;padding:0 20px;gap:14px}
+.topbar .brand{margin-left:auto;font-family:var(--font-display);font-weight:700;font-size:13px;letter-spacing:.04em;color:var(--wc-dark)}
+.wrap{max-width:1150px;margin:0 auto;padding:22px 18px 60px}
+h1{font-family:var(--font-display);font-size:1.5rem;font-weight:600;margin:0 0 4px}
+.sub{color:var(--wc-text-2);font-size:.9rem;margin:0 0 18px}
+.sub a{color:var(--wc-blue-d50)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
+.kpi{background:var(--wc-surface);border:1px solid var(--wc-border);border-radius:var(--radius-md);padding:12px 14px;box-shadow:var(--shadow-subtle)}
+.kpi .l{font-size:.68rem;font-weight:500;letter-spacing:.05em;text-transform:uppercase;color:var(--wc-text-2)}
+.kpi .v{font-family:var(--font-mono);font-weight:700;font-size:1.45rem;color:var(--wc-blue-d50)}
+.kpi .v.amber{color:var(--wc-yellow-d25)}.kpi .v.red{color:var(--wc-red)}.kpi .v.green{color:var(--wc-green-d50)}
+.fr{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.fpill{border:1px solid var(--wc-border);background:#fff;border-radius:999px;padding:5px 13px;font-family:var(--font-display);font-size:12.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.fpill b{font-weight:600;color:var(--wc-text-2)}
+.fpill.on{background:var(--wc-dark);border-color:var(--wc-dark);color:#fff}
+.fpill.on b{color:#b9c0ca}
+.run{background:var(--wc-surface);border:1px solid var(--wc-border);border-radius:var(--radius-lg);box-shadow:var(--shadow-subtle);padding:13px 16px;margin-bottom:10px}
+.r1{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.r1 .nm{font-family:var(--font-display);font-weight:600;font-size:.95rem}
+.r1 .meta{color:var(--wc-text-2);font-size:.8rem}
+.r1 .when{margin-left:auto;font-family:var(--font-mono);font-size:.72rem;color:var(--wc-text-3);white-space:nowrap}
+.verd{display:inline-flex;align-items:center;border-radius:999px;padding:2px 10px;font-family:var(--font-display);font-size:.7rem;font-weight:700;letter-spacing:.03em;white-space:nowrap}
+.verd.hit{background:var(--wc-green-l80);color:var(--wc-green-d50)}
+.verd.ai{background:var(--wc-yellow-l80);color:var(--wc-yellow-d50)}
+.verd.err{background:var(--wc-red-l80);color:var(--wc-red)}
+.verd.pend{background:var(--wc-border-soft);color:var(--wc-text-2)}
+.res{font-size:.82rem;color:var(--wc-text);margin-top:7px;line-height:1.55}
+.res .mut{color:var(--wc-text-2)}
+.ppl{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.pp{border:1px solid var(--wc-border);border-radius:999px;padding:2px 10px;font-size:.72rem;display:inline-flex;align-items:center;gap:6px}
+.pp .src{font-family:var(--font-mono);font-size:.62rem;color:var(--wc-blue-d50);text-transform:uppercase}
+.pp .ok{color:var(--wc-green-d50)}.pp .bad{color:var(--wc-red)}.pp .unk{color:var(--wc-text-3)}
+.note{background:var(--wc-surface);border:1px solid var(--wc-border);border-left:3px solid var(--wc-yellow);border-radius:var(--radius-md);padding:14px 16px;font-size:.9rem}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <img src="data:image/png;base64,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" alt="ASSA ABLOY" style="height:19px;display:block">
+  <div class="brand" style="display:flex;align-items:center;gap:7px"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAoBAMAAAB+0KVeAAAAMFBMVEXbMjXaMjS9NDXaMjXYMTT/WFiqVVV/AAD4BnWqAFUAAADoNTj/AADbMjXaMTTZMTTKaIzhAAAAEHRSTlMYkATNTwIDAgIDAP4B8bFwOG3LeQAAAn1JREFUeF6Nk11Ik1EYx//n9K7sxS9WirpcwxLURIdeiAzTlCSakl6kF5EDoQuNQilD0HQJ1kVUQlFiYatmydvUaV+rmb514cU0UwuTCToVRJ2UAx1b09fw3cyigh7Ozfnx/M+f5+MQDn8G/Qv7J/R0mbbSn4bxAOGgsG0xKogH69aSw1D4uKBPKeJBDO3vdIhenBAp7ToJZsaPtKxGXOgemZWIUDs8ltGqySBxjkc5ekkhLz4cWtXxUt23TOt1+28/ZmEU1TZdcWkWe5wWuWIUJ4A8n1M7Pa8dpYGRjUebyV1RLbwJtt5yjUwR1eSsPmVl1esedch4zXRfSsbLe7LKcr0+oMsq90DiVwo0Xd/lVW/ok+Y5gKgmk8tyFVqfj0tQuT9IiT26f2XE72f12hljtpkpSJveSgQqheUwKSk7/WsiYHwxkE5vjtUyGz2ipmqxVcbFmVnieX2lV6kFjHnwSABnkH/sOF2Kx6tKYO3Iqez6IaA0xxW3zizt/cSWSLWK2PD+kCT5aAt/8cE6A9p14I5jzxdHFKo1mYPDJmuIG+OrbKA5gpX1APZOXYdZ2frxLbEfm6tR960FJPJgAjRTpsKwSzKon+u2J5gdPYb49xZ7p0fJs+pe6reT01crB+tQMydcZsO/LzQ1lBNetq2YYc+kB+vg8VQ1pu2eH8olllQTFdwpfd+sSUUOp4XKbRUVxODMX0Dy2TTNDUeIf+2OeyjubwBn4QCOt3eyushnEg6wGDgG03Uc2s7ta/scJKt40s1hLMZGOCAKE9RZ1YzQVN4m1x8Ut04MxWh+gv2h4L0wvkFMW9irgtw3v00oZBbIuc1F3ZT/Fv//EX4Ayq/8jhQp2QMAAAAASUVORK5CYII=" alt="" style="height:19px;display:block">ATLAS</div>
+</div>
+<div class="wrap">
+  <h1>Enrichment console</h1>
+  <p class="sub">Every contact-research run, its sources, its gate verdicts and what landed. <a href="./">Back to the Lead finder</a></p>
+  <div class="stats" id="stats"></div>
+  <div class="fr" id="filters"></div>
+  <div id="runs"><div class="note">Loading the runs…</div></div>
+</div>
+<script>
+var sb=window.supabase.createClient('https://eecffqtgogdbwgcbfstw.supabase.co','sb_publishable_kk_5pzbhCNyu5hWutPMwwg_hEd4ALcT');
+var RUNS=[],F='all';
+function esc(s){return (s==null?'':String(s)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function clean(s){return esc(s).replace(/\u2014/g,'\u00b7')}
+function verdict(it){
+  if(it.status==='error')return 'err';
+  if(it.status==='done')return (it.result||'').indexOf('Contacts live')===0?'hit':'hit';
+  if((it.result||'').indexOf('live pass')===0)return 'ai';
+  return 'pend';
+}
+var VL={hit:'Contacts landed',ai:'AI pass queue',err:'Error',pend:'Running'};
+function kpi(l,v,cls){return '<div class="kpi"><div class="l">'+l+'</div><div class="v'+(cls?' '+cls:'')+'">'+v+'</div></div>'}
+function num(re,s){var m=(s||'').match(re);return m?parseInt(m[1],10):0}
+function draw(){
+  var counts={all:RUNS.length,hit:0,ai:0,err:0,pend:0};
+  RUNS.forEach(function(r){counts[r.v]++});
+  var list=RUNS.filter(function(r){return F==='all'||r.v===F});
+  var added=0,suppressed=0,revealed=0,phones=0;
+  RUNS.forEach(function(r){
+    added+=num(/(\d+) new/,r.it.result)+num(/(\d+) completed/,r.it.result);
+    suppressed+=num(/(\d+) suppressed/,r.it.result)+num(/(\d+) contact\(s\) suppressed/,r.it.result);
+    revealed+=num(/(\d+) emails revealed/,r.it.result);
+    phones+=num(/(\d+) phone numbers/,r.it.result);
+  });
+  document.getElementById('stats').innerHTML=
+    kpi('Runs',counts.all)+
+    kpi('Contacts added',added)+
+    kpi('Emails revealed',revealed)+
+    kpi('Phones',phones)+
+    kpi('Killed by the gates',suppressed,suppressed?'amber':'')+
+    kpi('In the AI queue',counts.ai,counts.ai?'amber':'')+
+    kpi('Errors',counts.err,counts.err?'red':'');
+  document.getElementById('filters').innerHTML=['all','hit','ai','err','pend'].map(function(k){
+    return '<button class="fpill'+(F===k?' on':'')+'" onclick="F=\''+k+'\';draw()">'+(k==='all'?'All runs':VL[k])+'<b>'+counts[k]+'</b></button>';
+  }).join('');
+  document.getElementById('runs').innerHTML=list.map(function(r){
+    var b=r.b||{};
+    var ppl=(r.ppl||[]).map(function(p){
+      var ec=p.email_status==='valid'?'ok':(p.email_status==='invalid'?'bad':'unk');
+      return '<span class="pp"><span class="src">'+esc(p.source||'?')+'</span>'+esc(p.full_name||'')+
+        (p.email?' <span class="'+ec+'">'+esc(p.email_status||'unchecked')+'</span>':'')+
+        (p.phone?' <span class="ok">phone</span>':'')+'</span>';
+    }).join('');
+    return '<div class="run"><div class="r1">'+
+      '<span class="verd '+r.v+'">'+VL[r.v]+'</span>'+
+      '<span class="nm">'+esc(b.name||'lead '+String(r.it.payload&&r.it.payload.lead_id||'').slice(0,8))+'</span>'+
+      '<span class="meta">'+esc(b.country||'')+(b.segment?' \u00b7 '+esc(b.segment):'')+(b.subsegment?' \u00b7 '+esc(b.subsegment):'')+'</span>'+
+      '<span class="when">'+esc((r.it.processed_at||r.it.created_at||'').replace('T',' ').slice(0,16))+'</span></div>'+
+      '<div class="res">'+(r.it.result?clean(r.it.result):'<span class="mut">The chain is running; the row updates on reload.</span>')+'</div>'+
+      (ppl?'<div class="ppl">'+ppl+'</div>':'')+
+      '</div>';
+  }).join('')||'<div class="note">Zero runs under this filter.</div>';
+}
+async function boot(){
+  var s=await sb.auth.getSession();
+  if(!s.data.session){
+    document.getElementById('runs').innerHTML='<div class="note">This console reads the live database and needs your Lead finder sign-in. <a href="./">Sign in on the Lead finder</a>, then reload this page.</div>';
+    return;
+  }
+  var it=await sb.from('intents').select('id,kind,status,result,payload,created_at,processed_at').eq('kind','find_contacts').order('created_at',{ascending:false}).limit(300);
+  if(it.error){document.getElementById('runs').innerHTML='<div class="note">Read failed: '+esc(it.error.message)+'</div>';return}
+  var its=it.data||[];
+  var leadIds=[]; its.forEach(function(x){var id=x.payload&&x.payload.lead_id; if(id&&leadIds.indexOf(id)<0)leadIds.push(id)});
+  var leads={},blds={},pplBy={};
+  for(var i=0;i<leadIds.length;i+=100){
+    var chunk=leadIds.slice(i,i+100);
+    var lr=await sb.from('leads').select('id,building_id').in('id',chunk);
+    (lr.data||[]).forEach(function(l){leads[l.id]=l});
+    var pr=await sb.from('people').select('lead_id,full_name,title,email,email_status,phone,source').in('lead_id',chunk);
+    (pr.data||[]).forEach(function(p){(pplBy[p.lead_id]=pplBy[p.lead_id]||[]).push(p)});
+  }
+  var bids=[]; Object.keys(leads).forEach(function(k){var b=leads[k].building_id; if(b&&bids.indexOf(b)<0)bids.push(b)});
+  for(var j=0;j<bids.length;j+=100){
+    var br=await sb.from('buildings').select('id,name,country,segment,subsegment').in('id',bids.slice(j,j+100));
+    (br.data||[]).forEach(function(b){blds[b.id]=b});
+  }
+  RUNS=its.map(function(x){
+    var lid=x.payload&&x.payload.lead_id;
+    var l=lid?leads[lid]:null;
+    return {it:x,v:verdict(x),b:l?blds[l.building_id]:null,ppl:lid?(pplBy[lid]||[]):[]};
+  });
+  draw();
+}
+boot();
+</script>
+</body>
+</html>
