@@ -167,7 +167,7 @@ body{font-family:var(--font-body);background:var(--wc-bg);color:var(--wc-text)}
   <div class="dots" id="dots"><i class="on"></i><i></i><i></i><i></i><i></i></div>
   <div class="pager" id="pager">
     <div class="pcard" id="card-visit">
-      <div class="ph"><span class="t">Visit</span><span class="n" id="vsub">set your destination</span><span class="swn">›</span></div>
+      <div class="ph"><span class="t">Find leads</span><span class="n" id="vsub">set the visit below</span><span class="swn">›</span></div>
       <div class="pb">
         <div class="srow">
           <input id="q" placeholder="Customer, address or city" autocomplete="off" enterkeyhint="search" oninput="qSuggest(this.value)">
@@ -175,7 +175,7 @@ body{font-family:var(--font-body);background:var(--wc-bg);color:var(--wc-text)}
           <div id="qsug"></div>
         </div>
         <div class="anchorline" id="anchor" style="display:none"></div>
-        <div class="lbl">Find leads</div>
+        <div class="lbl">Distance</div>
         <div class="chips" id="radii"></div>
         <div class="lbl">Segments</div>
         <div class="chips" id="segs"></div>
@@ -811,7 +811,7 @@ function drawAnchor(){
   var a=document.getElementById('anchor');
   a.style.display='flex';
   a.innerHTML='<span class="d"></span><span class="nm">'+esc(S.anchor.name)+'</span><span class="ad">'+esc(S.anchor.addr||'')+'</span>';
-  document.getElementById('vsub').textContent=S.anchor.name;
+  document.getElementById('vsub').textContent='near '+S.anchor.name;
 }
 function modeLabel(){
   if(S.area)return ' in this view';
@@ -824,7 +824,7 @@ function drawDoors(){
   document.getElementById('dsub').textContent=rows.length+modeLabel();
   var fn=document.getElementById('findnote');
   if(fn&&!liveBusy)fn.textContent='';
-  if(S.anchor)document.getElementById('vsub').textContent=S.anchor.name+' \u00b7 '+rows.length+(rows.length===1?' door':' doors');
+  if(S.anchor)document.getElementById('vsub').textContent='near '+S.anchor.name+' \u00b7 '+rows.length+(rows.length===1?' door':' doors');
   if(!rows.length){
     document.getElementById('doorlist').innerHTML='<div class="empty">'+(S.anchor?'The base is empty here for these segments. The At site card scans fresh ground.':'Set the visit on the first card. The doors around it list here, nearest first.')+'</div>';
     return;
