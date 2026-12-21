@@ -130,6 +130,9 @@ function openContactPage(pid){
 /* the pitch — the play the door check earns, drafted for the seller to edit */
 function pitchOf(b,l,ppl){
   const d=l&&l.door_check;
+  /* The company the rep speaks for is tenants.company_name; tenants.name is the platform name (Fabien, 21 Dec 2026). */
+  const co=(S.tenant&&S.tenant.company_name)||'Our team';
+  const sign=(S.tenant&&S.tenant.company_name)||'';
   let pitch=null;
     const first=((ppl[0]&&ppl[0].full_name)||'').split(' ')[0]||'there';
     const town=b.city||CITY;
@@ -137,14 +140,14 @@ function pitchOf(b,l,ppl){
       const frame=d.indexOf('wood')>=0?'wood':'aluminium';
       const CATL={pharmacies:'For a pharmacy that means hands-free entry for patients, prams and couriers, and a door that shuts itself behind each one.',hotels:'For a hotel that means guests, luggage and trolleys move through with every hand full.',supermarkets:'For a store that means trolleys and baskets roll straight through, and the heating bill drops with every self-closing cycle.',shopping_centres:'For a centre that means footfall flows instead of queuing at a heavy door.',clinics:'For a practice that means wheelchairs, crutches and prams come through without help from the desk.',hospitals:'For a hospital that means beds, wheelchairs and visitors move through hands-free.',elder_care:'For a care home that means residents with walkers and wheelchairs come and go without waiting for a hand.'};
       pitch={play:'Modernisation play',subject:'The '+frame+'-frame door at '+b.name,
-        body:'Hi '+first+',\n\nThe entrance at '+b.name+' on '+(b.address||town)+' runs on a manual '+frame+'-frame door. Doors like that drag, swell and bleed heat, and every visitor fights them with full hands.\n\nrecord fits an automatic sliding door into an existing '+frame+' opening in a day. '+(CATL[b.vertical]||'Your visitors walk in hands-free and the door shuts itself behind each one.')+'\n\nGive me 15 minutes this week and I will bring the exact model and the price for your opening.\n\nrecord UK'};
+        body:'Hi '+first+',\n\nThe entrance at '+b.name+' on '+(b.address||town)+' runs on a manual '+frame+'-frame door. Doors like that drag, swell and bleed heat, and every visitor fights them with full hands.\n\n'+co+' fits an automatic sliding door into an existing '+frame+' opening in a day. '+(CATL[b.vertical]||'Your visitors walk in hands-free and the door shuts itself behind each one.')+'\n\nGive me 15 minutes this week and I will bring the exact model and the price for your opening.\n\n'+sign};
     } else if(d==='Automatic door visible'){
       const st2=(l.door_subtype||'automatic door').toLowerCase();
       pitch={play:'Service contract play',subject:'The '+st2+' at '+b.name,
-        body:'Hi '+first+',\n\nThe '+st2+' at '+b.name+' carries your whole entrance. The day it stops, the entrance stops with it.\n\nrecord services '+st2+'s across '+town+': the EN 16005 safety inspection, wear parts on the van, and a fixed response time when it matters.\n\nGive me 15 minutes this week and I will put a number on keeping it running.\n\nrecord UK'};
+        body:'Hi '+first+',\n\nThe '+st2+' at '+b.name+' carries your whole entrance. The day it stops, the entrance stops with it.\n\n'+co+' services '+st2+'s across '+town+': the EN 16005 safety inspection, wear parts on the van, and a fixed response time when it matters.\n\nGive me 15 minutes this week and I will put a number on keeping it running.\n\n'+sign};
     } else if(d==='No door visible from the street'){
       pitch={play:'Service play · confirm the door by call',subject:'Your entrance at '+b.name,
-        body:'Hi '+first+',\n\nrecord services and modernises entrance doors across '+town+'. A two minute call tells me what runs at '+b.name+' today, and I will bring a concrete number for keeping it running or replacing it.\n\nrecord UK'};
+        body:'Hi '+first+',\n\n'+co+' services and modernises entrance doors across '+town+'. A two minute call tells me what runs at '+b.name+' today, and I will bring a concrete number for keeping it running or replacing it.\n\n'+sign};
     }
   return pitch;
 }
@@ -217,7 +220,7 @@ function openLeadPage(bid){
        <div style="padding:14px 18px">
          <div style="font-family:var(--font-display);font-weight:600;font-size:14px">${esc(pitch.subject)}</div>
          <div style="white-space:pre-wrap;font-size:13.5px;line-height:1.6;margin-top:8px;font-family:var(--font-body)">${esc(pitch.body)}</div>
-         <div class="srcl" style="margin-top:10px">The full app reads the street capture with AI and pulls the recommended model from the record catalog.</div>
+         <div class="srcl" style="margin-top:10px">The full app reads the street capture with AI and pulls the recommended model from the catalogue.</div>
        </div></section>`
     : `<section class="lcard"><div class="ch"><h2>Pitch</h2><span class="n">drafts itself after the door check</span></div><div style="padding:14px 18px" class="empty">Run the door check first. A frame door earns the modernisation play; an automatic door earns the service play. The draft lands here with the capture behind it.</div></section>`;
   /* checks — every process and its status, in the open */
