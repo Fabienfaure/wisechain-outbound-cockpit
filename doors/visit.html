@@ -991,10 +991,10 @@ function refSite(b){
 function pitchLines(b,play){
   var ref=refSite(b);
   var l=leadOfB(b),sub=l&&l.door_subtype;
-  var tn=(S.tenant&&S.tenant.name)||'ASSA ABLOY';
+  var tn=S.tenant&&S.tenant.company_name; /* the rep's company, tenants.company_name; tenants.name is the platform name (Fabien, 21 Dec 2026) */ var hello=tn?'Hello, we are '+tn+'.':'Hello.';
   var clarify=ref
-    ? 'Hello, we are '+tn+'. We look after the doors at '+ref+' nearby and yours is on my route.'
-    : 'Hello, we are '+tn+'. We build and service automatic entrance doors, and yours is on my route today.';
+    ? hello+' We look after the doors at '+ref+' nearby and yours is on my route.'
+    : hello+' We build and service automatic entrance doors, and yours is on my route today.';
   var L2={
     maintenance:[
       'From the street your entrance shows its hours. That model runs well past its service interval before anyone notices.',
