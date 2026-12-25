@@ -522,6 +522,7 @@ function mxSelCol(cn){ MX.sel={co:null,cn:cn}; render() }
 function mxClear(){ MX.sel=null; render() }
 function mxTab(t){ if(t==='matrix'&&MXON&&MX.tab==='matrix'&&!SETON)MX.level='top'; SETON=false; MXON=true; MX.tab=t; MX.sel=null; if(t==='campaigns'&&CAMPROWS===null)mxLoadCamps(); render() }
 function mxSeqs(){ return SEQS.filter(q=>q.ch==='email'&&q.steps.length) }
+function tdash(t){ return (t||'').replace(/\s*\u2014\s*/g,' \u00b7 ') }
 function mxSelInfo(){
   const inSeg=fcos().filter(c=>c.v===MX.seg);
   const cos=(MX.sel&&MX.sel.co)?inSeg.filter(c=>c.co===MX.sel.co):inSeg;
@@ -799,7 +800,7 @@ function mxMatrixView(){
   h+='<div class="mxtop" style="padding:10px 0 0"><button class="mxback" onclick="mxLevelVert()" aria-label="Back to the vertical">\u2190</button><span class="mxbt">'+esc(MX.vt)+'</span></div>';
   h+='<div class="mxvt">'+vts.map(g=>'<button class="mxvtb'+(g===MX.vt?' on':'')+'" onclick="mxVt(\''+mxQ(g)+'\')">'+esc(g)+'</button>').join('')+'</div>';
   h+='<div class="mxh1">'+esc(MX.seg)+'</div>';
-  h+='<div class="mxsub">'+ppl+' people in '+off.size+' country offices</div>';
+  h+='<div class="mxsub">'+ppl+' '+(ppl===1?'person':'people')+' in '+off.size+' country office'+(off.size===1?'':'s')+'</div>';
   h+='<div class="mxchips">'+segs.map(sg=>'<button class="mxchip'+(sg===MX.seg?' on':'')+'" onclick="mxSeg(\''+mxQ(sg)+'\')">'+esc(sg)+'</button>').join('')+'</div>';
   if(regs.length>1) h+='<div class="mxreg2">'+regs.map(r=>'<button class="'+(r===MX.reg?'on':'')+'" onclick="mxReg(\''+mxQ(r)+'\')">'+esc(r)+'</button>').join('')+'</div>';
   h+=lensHint();
@@ -832,7 +833,7 @@ function mxMatrixView(){
     const icH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="17" height="17"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>';
     h+='<div class="mxfloat"><button class="mxx" onclick="mxClear()" aria-label="Clear selection">\u2715</button>'+
       '<button class="mxhm" onclick="mxLevelTop()" title="Market overview" aria-label="Market overview">'+icH+'</button>'+
-      '<div class="mxfi"><div class="t">'+esc(title)+'</div><div class="s">'+n+' people in '+info.coN+' '+(info.coN===1?'company':'companies')+'</div></div>'+
+      '<div class="mxfi"><div class="t">'+esc(title)+'</div><div class="s">'+n+' '+(n===1?'person':'people')+' in '+info.coN+' '+(info.coN===1?'company':'companies')+'</div></div>'+
       '<div class="mxfa"><button class="mxsec" onclick="mxOpenPeople()">'+(n?'People':'Enrich')+'</button>'+
       (n?'<button class="mxcta" onclick="mxCampaign()">Campaign</button>':'')+'</div></div>';
   }
@@ -849,7 +850,7 @@ function mxCampView(){
   h+='<div class="mxsub">'+esc(MX.seg)+' \u00b7 '+n+' people</div>';
   h+='<div class="mxcos">'+Object.entries(byCo).sort((a,b)=>b[1]-a[1]).map(([co,k])=>'<div class="mxcorow"><span>'+esc(co)+'</span><b>'+k+'</b></div>').join('')+'</div>';
   h+='<div class="mxsect">Play</div>';
-  h+=seqs.map((q,i)=>'<div class="playcard'+(i===MX.seqIdx?' on':'')+'" role="button" tabindex="0" onclick="mxPick('+i+')"><div class="pt">'+esc(q.title)+'</div><div class="pg">'+esc(q.assign[0])+' \u00b7 '+q.steps.length+' emails</div>'+(i===MX.seqIdx?'<span class="chk">\u2713</span>':'')+'</div>').join('');
+  h+=seqs.map((q,i)=>'<div class="playcard'+(i===MX.seqIdx?' on':'')+'" role="button" tabindex="0" onclick="mxPick('+i+')"><div class="pt">'+esc(tdash(q.title))+'</div><div class="pg">'+esc(q.assign[0])+' \u00b7 '+q.steps.length+' emails</div>'+(i===MX.seqIdx?'<span class="chk">\u2713</span>':'')+'</div>').join('');
   if(s){
     h+='<div class="mxsect">What '+esc(fn)+' receives</div>';
     h+=s.steps.map(st=>'<div class="mxem"><span class="d">'+esc(st.row.timing||st.tab)+'</span><div class="mc"><div class="ms">'+esc(st.subject||'')+'</div><div class="mb">'+esc((st.body||'').slice(0,200))+'</div></div></div>').join('');
@@ -871,7 +872,7 @@ function mxPlaysView(){
   let h='<div class="mx2"><div class="mxh1" style="margin-top:14px">Plays</div><div class="mxsub" style="margin-bottom:14px">Live sequences, ready for any territory</div>';
   SEQS.forEach((q,gi)=>{
     if(q.ch!=='email'||!q.steps.length)return;
-    h+='<div class="mxplay" role="button" tabindex="0" onclick="openEd('+gi+')"><div class="pt">'+esc(q.title)+'</div><div class="pg">'+esc(q.assign[0])+' \u00b7 '+esc(q.status)+'</div>'+
+    h+='<div class="mxplay" role="button" tabindex="0" onclick="openEd('+gi+')"><div class="pt">'+esc(tdash(q.title))+'</div><div class="pg">'+esc(q.assign[0])+' \u00b7 '+esc(q.status)+'</div>'+
       '<div class="mxdays">'+q.steps.map((st,i)=>'<span class="dch c'+Math.min(i,2)+'">'+esc(st.row.timing||('Step '+(i+1)))+'</span>').join('<i></i>')+'</div>'+
       '<span class="chev">\u203a</span></div>';
   });
