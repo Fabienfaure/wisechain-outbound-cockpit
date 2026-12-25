@@ -472,9 +472,16 @@ function mxTopView(){
   const regs=['Global'].concat(MXREGS.filter(r=>regSet.has(r)));
   if(regs.indexOf(MX.treg)<0)MX.treg='Global';
   const rp={}; cos.forEach(c=>{rp[c.co]=mxRegPpl(c,MX.treg)});
-  const cell={}, vtT={}, sgT={};
-  cos.forEach(c=>{ const vt=c.vt||'Unmapped', sg=c.v, n=rp[c.co]; if(!n)return;
-    const k=vt+'|'+sg; cell[k]=(cell[k]||0)+n; vtT[vt]=(vtT[vt]||0)+n; sgT[sg]=(sgT[sg]||0)+n });
+  const cset={}, vtT={}, sgT={};
+  cos.forEach(c=>{ const vt=c.vt||'Unmapped', sg=c.v;
+    Object.keys(c.byc).forEach(cn=>{ if(cn==='Unknown'||cn===HQK||SKIPC.has(cn))return;
+      if(MX.treg!=='Global'&&regionOf(cn)!==MX.treg)return;
+      if(!mxPpl(c,cn))return;
+      const k=vt+'|'+sg; (cset[k]=cset[k]||new Set()).add(cn);
+      vtT[vt]=(vtT[vt]||0)+0; sgT[sg]=(sgT[sg]||0)+0 });
+    const n=rp[c.co]; if(!n)return;
+    vtT[vt]=(vtT[vt]||0)+n; sgT[sg]=(sgT[sg]||0)+n });
+  const cell={}; Object.entries(cset).forEach(([k,st])=>{cell[k]=st.size});
   let vts=Object.keys(vtT).sort((a,b)=>vtT[b]-vtT[a]);
   vts=vts.filter(g=>g!=='Unmapped').concat(vts.indexOf('Unmapped')>=0?['Unmapped']:[]);
   const sgs=Object.keys(sgT).sort((a,b)=>sgT[b]-sgT[a]).slice(0,30);
@@ -491,13 +498,13 @@ function mxTopView(){
     h+='<tr><td class="rowh2" title="'+esc(vt)+'">'+esc(vt)+'</td>';
     sgs.forEach(sg=>{
       const n=cell[vt+'|'+sg]||0;
-      const hc=n>25?'h4':n>10?'h3':n>3?'h2':n>0?'h1':'h0';
+      const hc=n>6?'h4':n>3?'h3':n>1?'h2':n>0?'h1':'h0';
       h+='<td>'+(n?'<button class="mxcell2 '+hc+'" onclick="mxOpenSeg(\''+mxQ(vt)+'\',\''+mxQ(sg)+'\')">'+n+'</button>':'<span class="mxcell2 h0" style="cursor:default;display:inline-flex;align-items:center;justify-content:center">\u00b7</span>')+'</td>';
     });
     h+='</tr>';
   });
   h+='</tbody></table></div>';
-  h+='<div class="mxhint">Each number is the people at one vertical \u00d7 segment intersection, inside the picked region. A tap opens that segment\u2019s country matrix. Global counts every office, HQ included.</div>';
+  h+='<div class="mxhint">Each number counts the countries covered at one vertical \u00d7 segment intersection, inside the picked region. A tap opens that segment\u2019s matrix: companies \u00d7 countries with people as the number, and from there the people themselves.</div>';
   h+='</div>';
   return h;
 }
@@ -568,7 +575,9 @@ function mxMatrixView(){
   if(sel){
     const info=mxSelInfo(); const n=info.rows.length;
     const title=sel.co?sel.co+' \u00b7 '+mxDisp(sel.cn):mxDisp(sel.cn);
+    const icH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="17" height="17"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>';
     h+='<div class="mxfloat"><button class="mxx" onclick="mxClear()" aria-label="Clear selection">\u2715</button>'+
+      '<button class="mxhm" onclick="mxLevelTop()" title="Market overview" aria-label="Market overview">'+icH+'</button>'+
       '<div class="mxfi"><div class="t">'+esc(title)+'</div><div class="s">'+n+' people in '+info.coN+' '+(info.coN===1?'company':'companies')+'</div></div>'+
       '<div class="mxfa"><button class="mxsec" onclick="mxOpenPeople()">'+(n?'People':'Enrich')+'</button>'+
       (n?'<button class="mxcta" onclick="mxCampaign()">Campaign</button>':'')+'</div></div>';
