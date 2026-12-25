@@ -185,9 +185,9 @@ table.mxt2{border-collapse:separate;border-spacing:6px 8px;width:max-content;mar
 .mxfloat{position:fixed;left:50%;transform:translateX(-50%);bottom:88px;width:min(680px,calc(100% - 20px));background:var(--wc-surface);border-radius:999px;box-shadow:0 10px 36px rgba(0,0,0,.2);display:flex;align-items:center;gap:10px;padding:8px 8px 8px 6px;z-index:46}
 .mxx{border:none;background:none;color:var(--wc-text-2);font-size:1rem;padding:10px 4px 10px 12px;cursor:pointer}
 .mxhm{flex:none;border:none;background:var(--wc-border-soft);border-radius:999px;width:38px;height:38px;display:flex;align-items:center;justify-content:center;color:var(--wc-text);cursor:pointer}
-.mxfi{min-width:0;flex:1}
-.mxfi .t{font-family:var(--font-display);font-weight:700;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mxfi .s{font-family:var(--font-body);font-size:.76rem;color:var(--wc-text-2)}
+.mxfi{min-width:0;overflow:hidden;min-width:0;flex:1}
+.mxfi .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--font-display);font-weight:700;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mxfi .s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--font-body);font-size:.76rem;color:var(--wc-text-2)}
 .mxfa{display:flex;gap:6px;flex:none}
 .mxsec{font-family:var(--font-display);font-weight:600;font-size:.82rem;padding:11px 14px;border-radius:999px;border:1px solid var(--wc-border);background:var(--wc-surface);color:var(--wc-text);cursor:pointer}
 .mxcta{font-family:var(--font-display);font-weight:700;font-size:.86rem;padding:11px 20px;border-radius:999px;border:none;background:var(--wc-yellow);color:var(--wc-dark);cursor:pointer}
@@ -432,7 +432,7 @@ body:has(.selbar) #gnav .mxnav{bottom:78px}
     <div class="err" id="l-err"></div>
   </div>
 </div>
-<script src="app.js?v=16"></script>
+<script src="app.js?v=17"></script>
 <script>
 /* Navigation chrome: history integration, in-app Back, Top, Refresh. */
 function toTop(){

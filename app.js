@@ -567,7 +567,7 @@ async function mxLoadCamps(){
   CAMPROWS=data||[];
   if(MXON&&MX.tab==='campaigns')render();
 }
-function mxLensTab(l){ MX.lens=l; if(SETON||!MXON||MX.tab!=='matrix'){ SETON=false; MXON=true; MX.tab='matrix'; MX.sel=null; } render() }
+function mxLensTab(l){ const here=MXON&&!SETON&&MX.tab==='matrix'; if(here&&MX.lens===l){ MX.level='top'; MX.sel=null; } MX.lens=l; if(!here){ SETON=false; MXON=true; MX.tab='matrix'; MX.sel=null; } render() }
 function mxNav(){
   if(MXON&&(MX.tab==='camp'||MX.tab==='done'))return '';
   const act=(MXON&&!SETON)?MX.tab:null;
@@ -629,7 +629,6 @@ function mxTopView(){
   });
   h+=mxAddRow('vertical',cols.length);
   h+='</tbody></table></div>';
-  h+='<div class="mxhint">Each number counts the segments active in that vertical and country. A tap opens the vertical: segments \u00d7 countries with companies as the number. A dot is a gap, and it opens the same drill.</div>';
   h+='</div>';
   return h;
 }
@@ -688,7 +687,6 @@ function mxVertView(){
   });
   h+=mxAddRow('segment',cols.length);
   h+='</tbody></table></div>';
-  h+='<div class="mxhint">Each number counts the companies with people in that segment and country. A tap opens the segment with the country selected: companies \u00d7 countries with people as the number. A dot opens the segment to enrich it.</div>';
   h+='</div>';
   return h;
 }
@@ -720,11 +718,10 @@ function settingsPage(){
   let h='<div class="setwrap"><nav class="setnav">'+navItems.map(x=>'<a href="#'+x[0]+'">'+x[1]+'</a>').join('')+'</nav><div class="setmain">';
   h+='<div class="mxtop" style="padding:14px 0 0"><button class="mxback" onclick="setToggle()" aria-label="Close settings">\u2190</button><span class="mxbt">Settings</span></div>';
 
-  h+='<section id="s-over"><div class="mxh1">Overview</div><div class="mxsub">Everything the matrices read, in one place. These tables open for your account alone.</div>';
+  h+='<section id="s-over"><div class="mxh1">Overview</div>';
   h+='<div class="kpis">'+kpi('people',ppl)+kpi('companies',cos.length)+kpi('segments',segsC)+kpi('ICP cards',carded)+kpi('TAM in view',eur(tam))+kpi('signed',eur(rev),'good')+'</div></section>';
 
   h+='<section id="s-fin"><div class="mxsect">Financial parameters</div>';
-  h+='<div class="mxhint" style="margin:0 0 12px">Units per office, \u20ac per unit per year, attach share 0 to 1. TAM = known offices \u00d7 units \u00d7 price \u00d7 attach. The expected-footprint layer (country macros, benchmark basket, conversion target) lands with the next migration.</div>';
   segs.forEach(sg=>{
     const a=LENSA[sg]; const k=sg.replace(/[^a-zA-Z0-9]/g,'');
     h+='<div class="setrow"><div class="sn" title="'+esc(sg)+'">'+esc(sg)+'</div>'+
@@ -757,7 +754,6 @@ function settingsPage(){
   h+='<section id="s-health"><div class="mxsect">Health</div>';
   h+='<div class="kpis">'+kpi('build','v15')+kpi('database','LIVE')+kpi('fresh people',st.fresh)+kpi('staged',st.staged)+kpi('fresh signals',sig)+kpi('assignments',OPSTAT?OPSTAT.assignments:'\u2026')+kpi('verified empty',vfdN)+'</div>';
   h+='<div style="margin-top:14px"><button class="rsrch" onclick="refreshData()">\u21BB Reload from the database</button></div>';
-  h+='<div class="mxhint">LIVE means this page is reading Supabase right now. Deploys flow from GitHub main to Cloudflare Pages in under a minute; the build number follows the cache stamp. Instantly sending stats live in Instantly, next to your Launch click.</div>';
   h+='</section>';
   h+='</div></div>';
   return h;
@@ -830,7 +826,6 @@ function mxMatrixView(){
     h+='</tr>';
   });
   h+='</tbody></table></div>';
-  h+='<div class="mxhint">Tap a number to work that country office. Tap a country code for every company there. An empty dot opens the same drill, ready to enrich.</div>';
   if(sel){
     const info=mxSelInfo(); const n=info.rows.length;
     const title=sel.co?sel.co+' \u00b7 '+mxDisp(sel.cn):mxDisp(sel.cn);
@@ -838,9 +833,7 @@ function mxMatrixView(){
     h+='<div class="mxfloat"><button class="mxx" onclick="mxClear()" aria-label="Clear selection">\u2715</button>'+
       '<button class="mxhm" onclick="mxLevelTop()" title="Market overview" aria-label="Market overview">'+icH+'</button>'+
       '<div class="mxfi"><div class="t">'+esc(title)+'</div><div class="s">'+n+' people in '+info.coN+' '+(info.coN===1?'company':'companies')+'</div></div>'+
-      '<div class="mxfa">'+(MX.lens==='tam'?'<button class="mxsec" onclick="mxLens(\'gtm\')">GTM</button>':'<button class="mxsec" onclick="mxLens(\'tam\')">TAM</button>')+
-      (MX.lens==='rev'?'<button class="mxsec" onclick="mxLens(\'gtm\')">GTM</button>':'<button class="mxsec" onclick="mxLens(\'rev\')">Rev</button>')+
-      '<button class="mxsec" onclick="mxOpenPeople()">'+(n?'People':'Enrich')+'</button>'+
+      '<div class="mxfa"><button class="mxsec" onclick="mxOpenPeople()">'+(n?'People':'Enrich')+'</button>'+
       (n?'<button class="mxcta" onclick="mxCampaign()">Campaign</button>':'')+'</div></div>';
   }
   h+='</div>';
@@ -862,7 +855,7 @@ function mxCampView(){
     h+=s.steps.map(st=>'<div class="mxem"><span class="d">'+esc(st.row.timing||st.tab)+'</span><div class="mc"><div class="ms">'+esc(st.subject||'')+'</div><div class="mb">'+esc((st.body||'').slice(0,200))+'</div></div></div>').join('');
   }
   h+='<button class="mxbig" onclick="mxQueue()">Queue '+n+' people for Instantly</button>';
-  h+='<div class="mxhint" style="text-align:center">Fabien reads the sequence and clicks Launch in Instantly.</div></div>';
+  h+='</div>';
   return h;
 }
 function mxDoneView(){
@@ -882,7 +875,7 @@ function mxPlaysView(){
       '<div class="mxdays">'+q.steps.map((st,i)=>'<span class="dch c'+Math.min(i,2)+'">'+esc(st.row.timing||('Step '+(i+1)))+'</span>').join('<i></i>')+'</div>'+
       '<span class="chev">\u203a</span></div>';
   });
-  h+='<div class="mxhint">A tap opens the full emails for reading and editing.</div></div>';
+  h+='</div>';
   return h;
 }
 function pplIndex(){ const m={}; fcos().forEach(c=>c.ppl.forEach(p=>{m[p.id]={n:p.n,t:p.t,co:c.co}})); return m }
@@ -918,7 +911,7 @@ function mxCampsView(){
   });
   const list=Object.values(g).sort((a,b)=>b.last.localeCompare(a.last));
   const tot=list.reduce((a,x)=>a+x.n,0);
-  h+='<div class="mxsub" style="margin-bottom:14px">'+tot+' people queued over '+list.length+' campaigns. Open a campaign to edit it: everything here can be changed and undone until you push it to Instantly.</div>';
+  h+='<div class="mxsub" style="margin-bottom:14px">'+tot+' people queued over '+list.length+' campaigns.</div>';
   const now=Date.now(); const idx=pplIndex();
   list.forEach(x=>{
     const fresh=x.last&&(now-new Date(x.last).getTime())<7*86400000;
@@ -937,7 +930,7 @@ function mxCampsView(){
       h+='</div>';
     }
   });
-  h+='<div class="mxhint">Push sends the queue to Instantly as a draft campaign. The Launch click stays in Instantly, and sent, opened and replies live there.</div></div>';
+  h+='</div>';
   return h;
 }
 function render(){
