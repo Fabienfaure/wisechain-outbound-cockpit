@@ -377,32 +377,98 @@ async function saveStep(){
   flash(error?'save failed: '+error.message:'step saved');
 }
 
-/* ===== Matrix: market x geography heat view ===== */
-let MXON=false, MX={vt:null,seg:null,reg:null,sel:null};
+/* ===== Matrix: market x geography, Lovable navigation on live data ===== */
+let MXON=false, MX={vt:null,seg:null,reg:null,sel:null,tab:'matrix',seqIdx:0,done:null};
+let CAMPROWS=null;
 const MXREGS=['Europe','Americas','Middle East & Africa','APAC'];
 const MXEU=new Set(['Netherlands','Germany','France','Spain','Italy','United Kingdom','Switzerland','Belgium','Austria','Sweden','Denmark','Finland','Norway','Poland','Czech Republic','Ireland','Portugal','Romania','Greece','Hungary','Slovakia','Slovenia','Croatia','Bulgaria','Lithuania','Latvia','Estonia','Luxembourg','Turkey','Ukraine','Serbia','Iceland']);
 const MXAM=new Set(['United States','Canada','Mexico','Brazil','Argentina','Chile','Colombia','Peru']);
 const MXMEA=new Set(['United Arab Emirates','Saudi Arabia','Qatar','Kuwait','Oman','Bahrain','Israel','Egypt','South Africa','Morocco','Nigeria','Kenya']);
 function regionOf(cn){ if(MXEU.has(cn))return 'Europe'; if(MXAM.has(cn))return 'Americas'; if(MXMEA.has(cn))return 'Middle East & Africa'; return 'APAC' }
 const MXCC={'United States':'US','United Kingdom':'UK','Netherlands':'NL','Germany':'DE','France':'FR','Spain':'ES','Italy':'IT','Switzerland':'CH','Belgium':'BE','Austria':'AT','Sweden':'SE','Denmark':'DK','Finland':'FI','Norway':'NO','Poland':'PL','Czech Republic':'CZ','Ireland':'IE','Portugal':'PT','Romania':'RO','Greece':'GR','Hungary':'HU','Luxembourg':'LU','Turkey':'TR','Canada':'CA','Mexico':'MX','Brazil':'BR','Argentina':'AR','Chile':'CL','Colombia':'CO','United Arab Emirates':'AE','Saudi Arabia':'SA','Qatar':'QA','Kuwait':'KW','Oman':'OM','Israel':'IL','Egypt':'EG','South Africa':'ZA','Japan':'JP','South Korea':'KR','Korea':'KR','India':'IN','Singapore':'SG','Australia':'AU','New Zealand':'NZ','Thailand':'TH','Malaysia':'MY','Indonesia':'ID','Vietnam':'VN','Philippines':'PH','Taiwan':'TW','Hong Kong':'HK'};
-function mxCC(cn){ return MXCC[cn]||cn.slice(0,3) }
-function mxToggle(){ MXON=!MXON; MX.sel=null; render() }
-function mxBtnSync(){ const b=document.getElementById('mxbtn'); if(b)b.classList.toggle('on',MXON) }
+function mxCC(cn){ return cn===HQK?'HQ':(MXCC[cn]||cn.slice(0,3)) }
+function mxToggle(){ MXON=!MXON; MX.sel=null; MX.tab='matrix'; render() }
+function mxBtnSync(){ const b=document.getElementById('mxbtn'); if(b)b.classList.toggle('on',MXON);
+  const cr=document.getElementById('crumbs'); if(cr)cr.style.display=MXON?'none':'' }
 function mxQ(s){ return (s||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'") }
 function mxPpl(c,cn){ const m=c.byc[cn]; return m?Object.values(m).reduce((a,b)=>a+b,0):0 }
 function mxVt(g){ MX.vt=g; MX.seg=null; MX.reg=null; MX.sel=null; render() }
 function mxSeg(sg){ MX.seg=sg; MX.sel=null; render() }
 function mxReg(r){ MX.reg=r; MX.sel=null; render() }
 function mxSel(co,cn){ MX.sel={co:co,cn:cn}; render() }
-function mxOpenCo(){ if(!MX.sel)return; MXON=false; axis='v'; path={v:MX.seg,cn:MX.sel.cn===HQK?null:MX.sel.cn,co:MX.sel.co,rf:null,bv:null}; render() }
-function mxOpenCn(){ if(!MX.sel)return; MXON=false; axis='v'; path={v:MX.seg,cn:MX.sel.cn,co:null,rf:null,bv:null}; render() }
+function mxSelCol(cn){ MX.sel={co:null,cn:cn}; render() }
+function mxClear(){ MX.sel=null; render() }
+function mxTab(t){ MX.tab=t; if(t==='campaigns'&&CAMPROWS===null)mxLoadCamps(); render() }
+function mxSeqs(){ return SEQS.filter(q=>q.ch==='email'&&q.steps.length) }
+function mxSelInfo(){
+  const inSeg=fcos().filter(c=>c.v===MX.seg);
+  const cos=(MX.sel&&MX.sel.co)?inSeg.filter(c=>c.co===MX.sel.co):inSeg;
+  const rows=[];
+  cos.forEach(c=>{c.ppl.forEach(p=>{ if(bucketKey(p)===MX.sel.cn) rows.push({p:p,co:c.co}) })});
+  return {rows:rows,coN:new Set(rows.map(r=>r.co)).size};
+}
+function mxDisp(cn){ return cn===HQK?'HQ / International':cn }
+function mxOpenPeople(){
+  if(!MX.sel)return; MXON=false; axis='v';
+  if(MX.sel.co){ path={v:MX.seg,cn:MX.sel.cn===HQK?null:MX.sel.cn,co:MX.sel.co,rf:null,bv:null} }
+  else{ path={v:MX.seg,cn:MX.sel.cn,co:null,rf:null,bv:null} }
+  render();
+}
+function mxCampaign(){
+  const info=mxSelInfo();
+  if(!info.rows.length){ flash('enrich this office first'); return }
+  if(!mxSeqs().length){ flash('the sequences table is empty'); return }
+  MX.seqIdx=0; MX.tab='camp'; render();
+}
+function mxPick(i){ MX.seqIdx=i; render() }
+async function mxQueue(){
+  const info=mxSelInfo(); const s=mxSeqs()[MX.seqIdx];
+  if(!s||!info.rows.length)return;
+  const rows=info.rows.map(r=>{ const co=COS.find(c=>c.co===r.co)||{};
+    return {person_id:r.p.id,sequence_id:s.id,use_case:s.assign[0],segment_name:co.v||null,
+      country:(MX.sel.cn==='Unknown'||MX.sel.cn===HQK)?null:MX.sel.cn,
+      role_family:RF_KEYOF[r.p.rf]||'other',scope:r.p.scope,play:co.play||null};
+  });
+  const {error}=await sb.from('assignments').upsert(rows,{onConflict:'person_id,sequence_id',ignoreDuplicates:true});
+  if(error){ flash('queue failed: '+error.message); return }
+  const ids=info.rows.map(r=>r.p.id);
+  await sb.from('people').update({state:'staged'}).in('id',ids).in('state',['fresh','harvested']);
+  info.rows.forEach(r=>{ if(r.p.st==='fresh'||r.p.st==='harvested')r.p.st='staged' });
+  await writeIntent('push',{person_ids:ids,count:ids.length});
+  new Set(info.rows.map(r=>r.co)).forEach(nm=>{ const c=COS.find(y=>y.co===nm); if(c)recompute(c) });
+  TODAY.staged+=ids.length; CAMPROWS=null;
+  MX.done={n:ids.length,where:mxDisp(MX.sel.cn),seq:s.title};
+  MX.sel=null; MX.tab='done'; render();
+}
+async function mxLoadCamps(){
+  const {data}=await sb.from('assignments').select('use_case,segment_name,country,play,created_at');
+  CAMPROWS=data||[];
+  if(MXON&&MX.tab==='campaigns')render();
+}
+function mxNav(){
+  if(MX.tab==='camp'||MX.tab==='done')return '';
+  const icG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>';
+  const icM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>';
+  const icS='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>';
+  const it=(t,lb,ic)=>'<button class="mxnb'+(MX.tab===t?' on':'')+'" onclick="mxTab(\''+t+'\')">'+ic+'<span>'+lb+'</span></button>';
+  return '<div class="mxnav">'+it('matrix','Matrix',icG)+it('plays','Plays',icM)+it('campaigns','Campaigns',icS)+'</div>';
+}
 function matrixPage(){
+  let body;
+  if(MX.tab==='camp')body=mxCampView();
+  else if(MX.tab==='done')body=mxDoneView();
+  else if(MX.tab==='plays')body=mxPlaysView();
+  else if(MX.tab==='campaigns')body=mxCampsView();
+  else body=mxMatrixView();
+  return body+mxNav();
+}
+function mxMatrixView(){
   const cos=fcos();
   let vts=[...new Set(cos.map(c=>c.vt||'Unmapped'))];
   const vtPpl=g=>cos.filter(c=>(c.vt||'Unmapped')===g).reduce((a,c)=>a+c.n,0);
   vts.sort((a,b)=>vtPpl(b)-vtPpl(a));
   vts=vts.filter(g=>g!=='Unmapped').concat(vts.indexOf('Unmapped')>=0?['Unmapped']:[]);
-  if(!vts.length) return '<div class="mx"><div class="mxh1">Matrix</div><div class="mxsub">The filtered set holds no companies.</div></div>';
+  if(!vts.length) return '<div class="mx2"><div class="mxh1">Matrix</div><div class="mxsub">The filtered set holds no companies.</div></div>';
   if(!MX.vt||vts.indexOf(MX.vt)<0) MX.vt=vts[0];
   const inVt=cos.filter(c=>(c.vt||'Unmapped')===MX.vt);
   let segs=[...new Set(inVt.map(c=>c.v))];
@@ -420,54 +486,117 @@ function matrixPage(){
   inSeg.forEach(c=>{Object.keys(c.byc).forEach(cn=>{ if(cn==='Unknown'||cn===HQK||SKIPC.has(cn))return; if(regionOf(cn)!==MX.reg)return; cnTot[cn]=(cnTot[cn]||0)+mxPpl(c,cn) })});
   const cols=Object.keys(cnTot).sort((a,b)=>cnTot[b]-cnTot[a]).slice(0,14);
   const hqAny=inSeg.some(c=>mxPpl(c,HQK)>0);
-  const rows=inSeg.filter(c=>cols.some(cn=>mxPpl(c,cn)>0)||(hqAny&&mxPpl(c,HQK)>0)||(c.hqc&&cols.indexOf(c.hqc)>=0))
-    .sort((a,b)=>cols.reduce((x,cn)=>x+mxPpl(b,cn),0)-cols.reduce((x,cn)=>x+mxPpl(a,cn),0));
-  let h='<div class="mx">';
-  h+='<div class="mxtabs">'+vts.map(g=>'<button class="mxtab'+(g===MX.vt?' on':'')+'" onclick="mxVt(\''+mxQ(g)+'\')">'+esc(g)+'</button>').join('')+'</div>';
+  const allCols=hqAny?cols.concat([HQK]):cols;
+  const rows=inSeg.filter(c=>allCols.some(cn=>mxPpl(c,cn)>0)||(c.hqc&&cols.indexOf(c.hqc)>=0))
+    .sort((a,b)=>allCols.reduce((x,cn)=>x+mxPpl(b,cn),0)-allCols.reduce((x,cn)=>x+mxPpl(a,cn),0));
+  let h='<div class="mx2">';
+  h+='<div class="mxvt">'+vts.map(g=>'<button class="mxvtb'+(g===MX.vt?' on':'')+'" onclick="mxVt(\''+mxQ(g)+'\')">'+esc(g)+'</button>').join('')+'</div>';
   h+='<div class="mxh1">'+esc(MX.seg)+'</div>';
-  h+='<div class="mxsub"><b>'+ppl+'</b> people in <b>'+off.size+'</b> country offices</div>';
+  h+='<div class="mxsub">'+ppl+' people in '+off.size+' country offices</div>';
   h+='<div class="mxchips">'+segs.map(sg=>'<button class="mxchip'+(sg===MX.seg?' on':'')+'" onclick="mxSeg(\''+mxQ(sg)+'\')">'+esc(sg)+'</button>').join('')+'</div>';
-  if(regs.length>1) h+='<div class="mxreg">'+regs.map(r=>'<button class="'+(r===MX.reg?'on':'')+'" onclick="mxReg(\''+mxQ(r)+'\')">'+esc(r)+'</button>').join('')+'</div>';
-  if(!cols.length&&!hqAny){ h+='<div class="mxsub">No placed people in this segment yet.</div></div>'; return h }
-  h+='<div class="mxwrap"><table class="mxt"><thead><tr><th class="rowh">Company</th>';
-  cols.forEach(cn=>{h+='<th title="'+esc(cn)+'">'+esc(mxCC(cn))+'</th>'});
-  if(hqAny)h+='<th title="'+esc(HQK)+'">HQ</th>';
+  if(regs.length>1) h+='<div class="mxreg2">'+regs.map(r=>'<button class="'+(r===MX.reg?'on':'')+'" onclick="mxReg(\''+mxQ(r)+'\')">'+esc(r)+'</button>').join('')+'</div>';
+  if(!allCols.length){ h+='<div class="mxhint">This segment has placed people in another region, or none yet. The classic pages enrich it.</div></div>'; return h }
+  const sel=MX.sel;
+  h+='<div class="mxgridwrap"><table class="mxt2"><thead><tr><th class="rowh2"></th>';
+  allCols.forEach(cn=>{
+    const on=sel&&!sel.co&&sel.cn===cn;
+    h+='<th><button class="mxcode'+(on?' on':'')+'" title="'+esc(mxDisp(cn))+'" onclick="mxSelCol(\''+mxQ(cn)+'\')">'+esc(mxCC(cn))+'</button></th>';
+  });
   h+='</tr></thead><tbody>';
   rows.forEach(c=>{
-    h+='<tr><td class="rowh" title="'+esc(c.co)+'">'+esc(c.co)+'</td>';
-    const cell=(cn)=>{
+    h+='<tr><td class="rowh2" title="'+esc(c.co)+'">'+esc(c.co)+'</td>';
+    allCols.forEach(cn=>{
       const n=mxPpl(c,cn);
-      const selOn=MX.sel&&MX.sel.co===c.co&&MX.sel.cn===cn;
-      if(!n)return '<td><span class="mxcell h0">\u00b7</span></td>';
-      const hc=n>7?'h4':n>3?'h3':n>1?'h2':'h1';
-      return '<td><span class="mxcell '+hc+(selOn?' sel':'')+'" role="button" tabindex="0" onclick="mxSel(\''+mxQ(c.co)+'\',\''+mxQ(cn)+'\')">'+n+'</span></td>';
-    };
-    cols.forEach(cn=>{h+=cell(cn)});
-    if(hqAny)h+=cell(HQK);
+      const isSel=sel&&((sel.co===c.co&&sel.cn===cn)||(!sel.co&&sel.cn===cn));
+      const dim=sel&&!isSel;
+      const hc=n>7?'h4':n>3?'h3':n>1?'h2':n>0?'h1':'h0';
+      h+='<td><button class="mxcell2 '+hc+(isSel&&sel.co?' sel':'')+(dim?' dim':'')+'" onclick="mxSel(\''+mxQ(c.co)+'\',\''+mxQ(cn)+'\')">'+(n||'\u00b7')+'</button></td>';
+    });
     h+='</tr>';
   });
   h+='</tbody></table></div>';
-  if(MX.sel){
-    const c=inSeg.find(x=>x.co===MX.sel.co);
-    const n=c?mxPpl(c,MX.sel.cn):0;
-    const m=(c&&c.byc[MX.sel.cn])||{};
-    const brk=Object.entries(m).sort((a,b)=>b[1]-a[1]).map(([rf,k])=>k+' '+esc(rf)).join(' \u00b7 ');
-    h+='<div class="mxbar"><div><div class="t">'+esc(MX.sel.co)+' \u00b7 '+esc(MX.sel.cn===HQK?'HQ / International':MX.sel.cn)+'</div>'+
-      '<div class="s"><b>'+n+'</b> people'+(brk?' \u00b7 '+brk:'')+'</div></div>'+
-      '<div class="act"><button class="mxgo sec" onclick="mxOpenCn()">All companies here</button>'+
-      '<button class="mxgo" onclick="mxOpenCo()">Open the '+n+' people</button></div></div>';
+  h+='<div class="mxhint">Tap a number to work that country office. Tap a country code for every company there. An empty dot opens the same drill, ready to enrich.</div>';
+  if(sel){
+    const info=mxSelInfo(); const n=info.rows.length;
+    const title=sel.co?sel.co+' \u00b7 '+mxDisp(sel.cn):mxDisp(sel.cn);
+    h+='<div class="mxfloat"><button class="mxx" onclick="mxClear()" aria-label="Clear selection">\u2715</button>'+
+      '<div class="mxfi"><div class="t">'+esc(title)+'</div><div class="s">'+n+' people in '+info.coN+' '+(info.coN===1?'company':'companies')+'</div></div>'+
+      '<div class="mxfa"><button class="mxsec" onclick="mxOpenPeople()">'+(n?'People':'Enrich')+'</button>'+
+      (n?'<button class="mxcta" onclick="mxCampaign()">Campaign</button>':'')+'</div></div>';
   }
   h+='</div>';
   return h;
 }
-
+function mxCampView(){
+  const info=mxSelInfo(); const seqs=mxSeqs(); const s=seqs[MX.seqIdx]||seqs[0];
+  const n=info.rows.length;
+  const byCo={}; info.rows.forEach(r=>{byCo[r.co]=(byCo[r.co]||0)+1});
+  const first=((info.rows[0]||{}).p||{}).n; const fn=first?first.split(' ')[0]:'the first recipient';
+  let h='<div class="mx2 mxpage"><div class="mxtop"><button class="mxback" onclick="MX.tab=\'matrix\';render()" aria-label="Back">\u2190</button><span class="mxbt">New campaign</span></div>';
+  h+='<div class="mxh1">'+esc(mxDisp(MX.sel.cn))+'</div>';
+  h+='<div class="mxsub">'+esc(MX.seg)+' \u00b7 '+n+' people</div>';
+  h+='<div class="mxcos">'+Object.entries(byCo).sort((a,b)=>b[1]-a[1]).map(([co,k])=>'<div class="mxcorow"><span>'+esc(co)+'</span><b>'+k+'</b></div>').join('')+'</div>';
+  h+='<div class="mxsect">Play</div>';
+  h+=seqs.map((q,i)=>'<div class="playcard'+(i===MX.seqIdx?' on':'')+'" role="button" tabindex="0" onclick="mxPick('+i+')"><div class="pt">'+esc(q.title)+'</div><div class="pg">'+esc(q.assign[0])+' \u00b7 '+q.steps.length+' emails</div>'+(i===MX.seqIdx?'<span class="chk">\u2713</span>':'')+'</div>').join('');
+  if(s){
+    h+='<div class="mxsect">What '+esc(fn)+' receives</div>';
+    h+=s.steps.map(st=>'<div class="mxem"><span class="d">'+esc(st.row.timing||st.tab)+'</span><div class="mc"><div class="ms">'+esc(st.subject||'')+'</div><div class="mb">'+esc((st.body||'').slice(0,200))+'</div></div></div>').join('');
+  }
+  h+='<button class="mxbig" onclick="mxQueue()">Queue '+n+' people for Instantly</button>';
+  h+='<div class="mxhint" style="text-align:center">Fabien reads the sequence and clicks Launch in Instantly.</div></div>';
+  return h;
+}
+function mxDoneView(){
+  const d=MX.done||{n:0,where:'',seq:''};
+  return '<div class="mx2 mxpage"><div class="mxtop"><button class="mxback" onclick="mxTab(\'matrix\')" aria-label="Back">\u2190</button></div>'+
+    '<div class="mxkick">OUTBOUND COCKPIT</div><div class="mxnum">'+d.n+'</div>'+
+    '<div class="mxh1" style="margin-top:0">people queued for '+esc(d.where)+'</div>'+
+    '<div class="mxsub" style="margin-bottom:26px">The '+esc(d.seq)+' emails go out after your Launch in Instantly.</div>'+
+    '<button class="mxbig" onclick="mxTab(\'campaigns\')">See campaigns</button>'+
+    '<button class="mxghost" onclick="mxTab(\'matrix\')">Back to the matrix</button></div>';
+}
+function mxPlaysView(){
+  let h='<div class="mx2"><div class="mxh1" style="margin-top:14px">Plays</div><div class="mxsub" style="margin-bottom:14px">Live sequences, ready for any territory</div>';
+  SEQS.forEach((q,gi)=>{
+    if(q.ch!=='email'||!q.steps.length)return;
+    h+='<div class="mxplay" role="button" tabindex="0" onclick="openEd('+gi+')"><div class="pt">'+esc(q.title)+'</div><div class="pg">'+esc(q.assign[0])+' \u00b7 '+esc(q.status)+'</div>'+
+      '<div class="mxdays">'+q.steps.map((st,i)=>'<span class="dch c'+Math.min(i,2)+'">'+esc(st.row.timing||('Step '+(i+1)))+'</span>').join('<i></i>')+'</div>'+
+      '<span class="chev">\u203a</span></div>';
+  });
+  h+='<div class="mxhint">A tap opens the full emails for reading and editing.</div></div>';
+  return h;
+}
+function mxCampsView(){
+  let h='<div class="mx2"><div class="mxh1" style="margin-top:14px">Campaigns</div>';
+  if(CAMPROWS===null){ h+='<div class="mxsub">Reading the queue\u2026</div></div>'; return h }
+  const g={};
+  CAMPROWS.forEach(r=>{
+    const k=(r.segment_name||'?')+'|'+(r.country||'HQ')+'|'+(r.use_case||'?');
+    g[k]=g[k]||{seg:r.segment_name||'Unmapped',cn:r.country,uc:r.use_case||'',n:0,last:''};
+    g[k].n++; if((r.created_at||'')>g[k].last)g[k].last=r.created_at||'';
+  });
+  const list=Object.values(g).sort((a,b)=>b.last.localeCompare(a.last));
+  const tot=list.reduce((a,x)=>a+x.n,0);
+  h+='<div class="mxsub" style="margin-bottom:14px">'+tot+' people queued over '+list.length+' campaigns</div>';
+  const now=Date.now();
+  list.forEach(x=>{
+    const fresh=x.last&&(now-new Date(x.last).getTime())<7*86400000;
+    const when=x.last?new Date(x.last).toLocaleDateString('en-GB',{day:'numeric',month:'short'}):'';
+    h+='<div class="cmprow"><span class="cc'+(fresh?' hot':'')+'">'+esc(x.cn?mxCC(x.cn):'HQ')+'</span>'+
+      '<div class="ci"><div class="t">'+esc(x.seg)+(x.cn?' in '+esc(x.cn):'')+'</div><div class="s">'+esc(x.uc)+' \u00b7 queued '+when+'</div></div>'+
+      '<div class="cn2"><b>'+x.n+'</b><span>queued</span></div></div>';
+  });
+  h+='<div class="mxhint">Sent, opened and replies live in Instantly, next to your Launch click.</div></div>';
+  return h;
+}
 function render(){
   renderCrumbs();
   const st=document.getElementById('stage');
   mxBtnSync();
   if(MXON){ st.style.overflow=''; st.innerHTML=matrixPage(); return }
   const atHome=(path.v===null&&path.cn===null&&path.co===null&&!path.rf&&!path.bv);
-  st.style.overflow=(view==='tiles'&&!atHome)?'hidden':'';
+  const mxNarrow=window.matchMedia('(max-width:900px)').matches;
+  st.style.overflow=(view==='tiles'&&!atHome&&!mxNarrow)?'hidden':'';
   if(path.co!==null){ st.innerHTML=companyPage(path.co); return }
   if(axis==='v'&&path.bv&&path.v===null&&path.cn===null){ st.innerHTML=bvPage(path.bv); return }
   if(atHome){
@@ -1137,6 +1266,8 @@ async function boot(){
   if(!session){document.getElementById('login').style.display='flex';return}
   UID=session.user.id;
   document.getElementById('login').style.display='none';
-  await Promise.all([loadData(),loadToday()]); render();
+  await Promise.all([loadData(),loadToday()]);
+  if(window.matchMedia('(max-width:900px)').matches) MXON=true;
+  render();
 }
 boot();
