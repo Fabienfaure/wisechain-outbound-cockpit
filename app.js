@@ -399,7 +399,7 @@ function mxReg(r){ MX.reg=r; MX.sel=null; render() }
 function mxSel(co,cn){ MX.sel={co:co,cn:cn}; render() }
 function mxSelCol(cn){ MX.sel={co:null,cn:cn}; render() }
 function mxClear(){ MX.sel=null; render() }
-function mxTab(t){ MXON=true; MX.tab=t; MX.sel=null; if(t==='campaigns'&&CAMPROWS===null)mxLoadCamps(); render() }
+function mxTab(t){ if(t==='matrix'&&MXON&&MX.tab==='matrix')MX.level='top'; MXON=true; MX.tab=t; MX.sel=null; if(t==='campaigns'&&CAMPROWS===null)mxLoadCamps(); render() }
 function mxSeqs(){ return SEQS.filter(q=>q.ch==='email'&&q.steps.length) }
 function mxSelInfo(){
   const inSeg=fcos().filter(c=>c.v===MX.seg);
@@ -538,7 +538,8 @@ function mxMatrixView(){
   const rows=inSeg.filter(c=>allCols.some(cn=>mxPpl(c,cn)>0)||(c.hqc&&cols.indexOf(c.hqc)>=0))
     .sort((a,b)=>allCols.reduce((x,cn)=>x+mxPpl(b,cn),0)-allCols.reduce((x,cn)=>x+mxPpl(a,cn),0));
   let h='<div class="mx2">';
-  h+='<div class="mxvt"><button class="mxvtb ov" onclick="mxLevelTop()">\u25a6 Overview</button>'+vts.map(g=>'<button class="mxvtb'+(g===MX.vt?' on':'')+'" onclick="mxVt(\''+mxQ(g)+'\')">'+esc(g)+'</button>').join('')+'</div>';
+  h+='<div class="mxtop" style="padding:10px 0 0"><button class="mxback" onclick="mxLevelTop()" aria-label="Back to the market overview">\u2190</button><span class="mxbt">Market</span></div>';
+  h+='<div class="mxvt">'+vts.map(g=>'<button class="mxvtb'+(g===MX.vt?' on':'')+'" onclick="mxVt(\''+mxQ(g)+'\')">'+esc(g)+'</button>').join('')+'</div>';
   h+='<div class="mxh1">'+esc(MX.seg)+'</div>';
   h+='<div class="mxsub">'+ppl+' people in '+off.size+' country offices</div>';
   h+='<div class="mxchips">'+segs.map(sg=>'<button class="mxchip'+(sg===MX.seg?' on':'')+'" onclick="mxSeg(\''+mxQ(sg)+'\')">'+esc(sg)+'</button>').join('')+'</div>';
