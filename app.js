@@ -786,8 +786,21 @@ function drawer(id,label,title,peek,body){
   const seen=dwSeen(id); if(!seen)dwMark(id);
   return '<details class="dw"'+(seen?'':' open')+'><summary><span class="chev">\u25b6</span><span class="dwlayer">'+label+'</span><b>'+title+'</b><span class="dwpeek">'+peek+'</span></summary><div class="dwb">'+body+'</div></details>';
 }
+let RSQ=new Set();
+async function mxResearch(v){
+  const co=fcos().find(c=>c.v===v)||{};
+  const ok=await writeIntent('research_segment',{segment:v,vertical:co.vt||null,method:'double double: 2 passes Claude, 2 passes GPT, attack round each, referee merge',target:'segment_profiles + segment_buyers + account_context'});
+  if(ok){RSQ.add(v);render()}
+}
 function icpPanel(v){
-  const p=PROFILES[v]; if(!p)return '';
+  const p=PROFILES[v];
+  if(!p){
+    if(RSQ.has(v))return drawer('icpq-'+v,'SEGMENT \u00b7 ICP',esc(v),'queued','<p>Queued for the double double. The card lands here after the referee merge.</p>');
+    return drawer('icpe-'+v,'SEGMENT \u00b7 ICP',esc(v),'empty card',
+      '<p>This segment has an empty card.</p>'+
+      '<button class="rsrch" style="margin-top:6px" onclick="mxResearch(\''+mxQ(v)+'\')">\u26a1 Start the double double</button>'+
+      '<div class="mxhint" style="margin-top:8px">Two passes on Claude and two on GPT, an attack round on each draft, one referee merge. The ICP card, the buyer profiles and the context land in this zone.</div>');
+  }
   let b='';
   if(p.description)b+='<p style="margin:2px 0 6px">'+esc(p.description)+'</p>';
   b+='<div class="fitrow"><span class="fitbox"><b>'+(p.atlas_fit==null?'\u2014':p.atlas_fit)+'</b>ATLAS</span><span class="fitbox"><b>'+(p.s1_fit==null?'\u2014':p.s1_fit)+'</b>S1</span><span class="fitbox"><b>'+(p.s2_fit==null?'\u2014':p.s2_fit)+'</b>S2</span>'+(p.fit_verdict?'<span class="fitbox verdict">'+esc(p.fit_verdict)+'</span>':'')+'</div>';
