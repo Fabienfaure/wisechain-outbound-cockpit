@@ -381,6 +381,30 @@ async function saveStep(){
 let MXON=false, MX={vt:null,seg:null,reg:null,sel:null,tab:'matrix',seqIdx:0,done:null,level:'top',treg:'Global',lens:'gtm'};
 let SETON=false;
 function mxLens(l){ MX.lens=l; render() }
+function mxAdd(kind){ MX.add=kind; render() }
+async function mxAddSave(kind){
+  const el=document.getElementById('addname'); const name=el?el.value.trim():'';
+  if(!name){flash('name first');return}
+  if(kind==='vertical'){
+    const {error}=await sb.from('verticals').insert({name:name,qa_status:'draft',updated_by:'cockpit'});
+    if(error){flash('insert failed: '+error.message);return}
+    VLIST.push(name); MX.add=null; MX.vt=name; MX.level='vert';
+  } else {
+    const {error}=await sb.from('segments').insert({name:name,vertical_name:MX.vt,play:'ATLAS'});
+    if(error){flash('insert failed: '+error.message);return}
+    SEGLIST.push({name:name,vertical_name:MX.vt});
+    await sb.from('lens_assumptions').upsert({segment_name:name,unit_kind:'fleet_vans',updated_by:'cockpit'},{onConflict:'segment_name'});
+    LENSA[name]=LENSA[name]||{segment_name:name,unit_kind:'fleet_vans',attach_rate:1};
+    MX.add=null;
+  }
+  render();
+}
+function mxAddRow(kind,colsN){
+  if(MX.add===kind)
+    return '<tr><td class="rowh2"><input id="addname" class="addin" placeholder="'+(kind==='vertical'?'New vertical name':'New segment name')+'" onkeydown="if(event.key===\'Enter\')mxAddSave(\''+kind+'\')"></td>'+
+      '<td colspan="'+colsN+'" style="text-align:left"><button class="rsrch" onclick="mxAddSave(\''+kind+'\')">Save</button> <button class="rsrch" style="background:var(--wc-surface);border-color:var(--wc-border);color:var(--wc-text-2)" onclick="MX.add=null;render()">Cancel</button></td></tr>';
+  return '<tr><td class="rowh2"><button class="addrow" onclick="mxAdd(\''+kind+'\')">+ Add a '+kind+'</button></td><td colspan="'+colsN+'"></td></tr>';
+}
 let GAPQ=new Set();
 function mxGap(seg,cn){ MX.gap={seg:seg,cn:cn}; MX.tab='gap'; render() }
 async function mxGapOrder(){
@@ -416,7 +440,19 @@ function gapPage(){
   h+='</div>';
   return h;
 }
-function setToggle(){ SETON=!SETON; render() }
+let OPSTAT=null;
+function setToggle(){ SETON=!SETON; if(SETON&&!OPSTAT)loadOps(); render() }
+async function loadOps(){
+  const [iq,ac]=await Promise.all([
+    sb.from('intents').select('kind,status,created_at').order('created_at',{ascending:false}).limit(200),
+    sb.from('assignments').select('id',{count:'exact',head:true})
+  ]);
+  const rows=iq.data||[];
+  const sum={queued:{},done:{},last:rows[0]?rows[0].created_at:null};
+  rows.forEach(r=>{ const b=(r.status==='queued')?sum.queued:(r.status==='done'?sum.done:null); if(b)b[r.kind]=(b[r.kind]||0)+1 });
+  OPSTAT={intents:sum,assignments:ac.count||0};
+  if(SETON)render();
+}
 function eur(n){ if(!n)return '\u00b7'; return '\u20ac'+(n>=1e6?(n/1e6).toFixed(n>=1e7?0:1)+'M':n>=1e3?Math.round(n/1e3)+'k':Math.round(n)) }
 function tamOf(seg){ const a=LENSA[seg]; if(!a||!a.units_per_office||!a.price_eur_unit_year)return 0; return a.units_per_office*a.price_eur_unit_year*(a.attach_rate||1) }
 function lensReady(){ return Object.values(LENSA).some(a=>a.units_per_office&&a.price_eur_unit_year) }
@@ -427,12 +463,13 @@ function lensRow(){ const L=[['gtm','GTM'],['tam','TAM \u20ac'],['rev','Revenue 
   (MX.lens==='tam'&&!lensReady()?'<div class="mxhint">TAM reads units and prices from Settings. Set them there and these cells fill live.</div>':'') }
 function segVtMap(cos){ const m={}; cos.forEach(c=>{ if(!m[c.v])m[c.v]=c.vt||'Unmapped' }); return m }
 let CAMPROWS=null;
-const MXREGS=['Europe','Americas','Middle East & Africa','APAC'];
+const MXREGS=['EU','NA','LATAM','MEA','APAC'];
 const MXEU=new Set(['Netherlands','Germany','France','Spain','Italy','United Kingdom','Switzerland','Belgium','Austria','Sweden','Denmark','Finland','Norway','Poland','Czech Republic','Ireland','Portugal','Romania','Greece','Hungary','Slovakia','Slovenia','Croatia','Bulgaria','Lithuania','Latvia','Estonia','Luxembourg','Turkey','Ukraine','Serbia','Iceland']);
-const MXAM=new Set(['United States','Canada','Mexico','Brazil','Argentina','Chile','Colombia','Peru']);
+const MXNA=new Set(['United States','Canada']);
+const MXLATAM=new Set(['Mexico','Brazil','Argentina','Chile','Colombia','Peru']);
 const MXMEA=new Set(['United Arab Emirates','Saudi Arabia','Qatar','Kuwait','Oman','Bahrain','Israel','Egypt','South Africa','Morocco','Nigeria','Kenya']);
-function regionOf(cn){ if(MXEU.has(cn))return 'Europe'; if(MXAM.has(cn))return 'Americas'; if(MXMEA.has(cn))return 'Middle East & Africa'; return 'APAC' }
-const MXCC={'United States':'US','United Kingdom':'UK','Netherlands':'NL','Germany':'DE','France':'FR','Spain':'ES','Italy':'IT','Switzerland':'CH','Belgium':'BE','Austria':'AT','Sweden':'SE','Denmark':'DK','Finland':'FI','Norway':'NO','Poland':'PL','Czech Republic':'CZ','Ireland':'IE','Portugal':'PT','Romania':'RO','Greece':'GR','Hungary':'HU','Luxembourg':'LU','Turkey':'TR','Canada':'CA','Mexico':'MX','Brazil':'BR','Argentina':'AR','Chile':'CL','Colombia':'CO','United Arab Emirates':'AE','Saudi Arabia':'SA','Qatar':'QA','Kuwait':'KW','Oman':'OM','Israel':'IL','Egypt':'EG','South Africa':'ZA','Japan':'JP','South Korea':'KR','Korea':'KR','India':'IN','Singapore':'SG','Australia':'AU','New Zealand':'NZ','Thailand':'TH','Malaysia':'MY','Indonesia':'ID','Vietnam':'VN','Philippines':'PH','Taiwan':'TW','Hong Kong':'HK'};
+function regionOf(cn){ if(MXEU.has(cn))return 'EU'; if(MXNA.has(cn))return 'NA'; if(MXLATAM.has(cn))return 'LATAM'; if(MXMEA.has(cn))return 'MEA'; return 'APAC' }
+const MXCC={'United States':'USA','United Kingdom':'GBR','Netherlands':'NLD','Germany':'DEU','France':'FRA','Spain':'ESP','Italy':'ITA','Switzerland':'CHE','Belgium':'BEL','Austria':'AUT','Sweden':'SWE','Denmark':'DNK','Finland':'FIN','Norway':'NOR','Poland':'POL','Czech Republic':'CZE','Czechia':'CZE','Ireland':'IRL','Portugal':'PRT','Romania':'ROU','Greece':'GRC','Hungary':'HUN','Slovakia':'SVK','Slovenia':'SVN','Croatia':'HRV','Bulgaria':'BGR','Lithuania':'LTU','Latvia':'LVA','Estonia':'EST','Luxembourg':'LUX','Turkey':'TUR','Ukraine':'UKR','Serbia':'SRB','Iceland':'ISL','Canada':'CAN','Mexico':'MEX','Brazil':'BRA','Argentina':'ARG','Chile':'CHL','Colombia':'COL','Peru':'PER','United Arab Emirates':'ARE','Saudi Arabia':'SAU','Qatar':'QAT','Kuwait':'KWT','Oman':'OMN','Bahrain':'BHR','Israel':'ISR','Egypt':'EGY','South Africa':'ZAF','Morocco':'MAR','Nigeria':'NGA','Kenya':'KEN','Algeria':'DZA','Japan':'JPN','South Korea':'KOR','Korea':'KOR','India':'IND','China':'CHN','Singapore':'SGP','Australia':'AUS','New Zealand':'NZL','Thailand':'THA','Malaysia':'MYS','Indonesia':'IDN','Vietnam':'VNM','Philippines':'PHL','Taiwan':'TWN','Hong Kong':'HKG'};
 function mxCC(cn){ return cn===HQK?'HQ':(MXCC[cn]||cn.slice(0,3)) }
 function mxToggle(){ MXON=!MXON; SETON=false; MX.sel=null; MX.tab='matrix'; MX.level='top'; render() }
 function mxBtnSync(){ const b=document.getElementById('mxbtn'); if(b)b.classList.toggle('on',MXON);
@@ -489,7 +526,7 @@ async function mxQueue(){
   MX.sel=null; MX.tab='done'; render();
 }
 async function mxLoadCamps(){
-  const {data}=await sb.from('assignments').select('use_case,segment_name,country,play,created_at');
+  const {data}=await sb.from('assignments').select('id,person_id,use_case,segment_name,country,play,created_at');
   CAMPROWS=data||[];
   if(MXON&&MX.tab==='campaigns')render();
 }
@@ -517,6 +554,7 @@ function mxTopView(){
   const cols=mxColsFor(cos);
   const vtT={};
   cos.forEach(c=>{ const vt=c.vt||'Unmapped'; vtT[vt]=(vtT[vt]||0)+c.n });
+  VLIST.forEach(v=>{ if(!(v in vtT))vtT[v]=0 });
   let vts=Object.keys(vtT).sort((a,b)=>vtT[b]-vtT[a]);
   vts=vts.filter(g=>g!=='Unmapped').concat(vts.indexOf('Unmapped')>=0?['Unmapped']:[]);
   const cell={}, cT={}, cR={};
@@ -545,6 +583,7 @@ function mxTopView(){
     });
     h+='</tr>';
   });
+  h+=mxAddRow('vertical',cols.length);
   h+='</tbody></table></div>';
   h+='<div class="mxhint">Each number counts the segments active in that vertical and country. A tap opens the vertical: segments \u00d7 countries with companies as the number. A dot is a gap, and it opens the same drill.</div>';
   h+='</div>';
@@ -556,11 +595,13 @@ function mxVertView(){
   const vtPpl=g=>cos.filter(c=>(c.vt||'Unmapped')===g).reduce((a,c)=>a+c.n,0);
   vts.sort((a,b)=>vtPpl(b)-vtPpl(a));
   vts=vts.filter(g=>g!=='Unmapped').concat(vts.indexOf('Unmapped')>=0?['Unmapped']:[]);
-  if(!vts.length) return mxTopView();
+  if(vts.indexOf(MX.vt)<0&&VLIST.indexOf(MX.vt)>=0)vts.push(MX.vt);
+  if(!vts.length&&!VLIST.length) return mxTopView();
   if(!MX.vt||vts.indexOf(MX.vt)<0) MX.vt=vts[0];
   const inVt=cos.filter(c=>(c.vt||'Unmapped')===MX.vt);
   let segs=[...new Set(inVt.map(c=>c.v))];
   const segPpl=sg=>inVt.filter(c=>c.v===sg).reduce((a,c)=>a+c.n,0);
+  SEGLIST.forEach(x=>{ if(x.vertical_name===MX.vt&&segs.indexOf(x.name)<0)segs.push(x.name) });
   segs.sort((a,b)=>segPpl(b)-segPpl(a));
   const regs=mxRegsOf(inVt);
   if(regs.length&&regs.indexOf(MX.reg)<0) MX.reg=regs[0];
@@ -577,7 +618,14 @@ function mxVertView(){
   h+='<div class="mxh1">'+esc(MX.vt)+'</div>';
   h+='<div class="mxsub">'+ppl+' people \u00b7 '+segs.length+' segments \u00b7 '+inVt.length+' companies</div>';
   h+='<div style="height:10px"></div>'+mxRegRow(regs)+lensRow();
-  if(!cols.length){ h+='<div class="mxhint">This vertical has placed people in another region, or none yet.</div></div>'; return h }
+  if(!cols.length){
+    h+='<div class="mxgridwrap"><table class="mxt2"><tbody>';
+    segs.forEach(sg=>{h+='<tr><td class="rowh2" role="button" tabindex="0" onclick="mxOpenSeg(\''+mxQ(MX.vt)+'\',\''+mxQ(sg)+'\')">'+esc(sg)+'</td><td></td></tr>'});
+    h+=mxAddRow('segment',1);
+    h+='</tbody></table></div>';
+    h+='<div class="mxhint">This vertical holds '+segs.length+' segment'+(segs.length===1?'':'s')+' and zero placed people. Open a segment to research it, or add the next one.</div></div>';
+    return h;
+  }
   h+='<div class="mxgridwrap"><table class="mxt2"><thead><tr><th class="rowh2"></th>';
   cols.forEach(cn=>{h+='<th><span class="mxcode" title="'+esc(cn)+'">'+esc(mxCC(cn))+'</span></th>'});
   h+='</tr></thead><tbody>';
@@ -594,6 +642,7 @@ function mxVertView(){
     });
     h+='</tr>';
   });
+  h+=mxAddRow('segment',cols.length);
   h+='</tbody></table></div>';
   h+='<div class="mxhint">Each number counts the companies with people in that segment and country. A tap opens the segment with the country selected: companies \u00d7 countries with people as the number. A dot opens the segment to enrich it.</div>';
   h+='</div>';
@@ -611,12 +660,27 @@ async function saveAssumption(seg){
 }
 function settingsPage(){
   const segs=Object.keys(LENSA).sort();
-  const tam=fcos().reduce((t,c)=>{let x=0;Object.keys(c.byc).forEach(cn=>{if(cn!=='Unknown'&&cn!==HQK&&mxPpl(c,cn)>0)x+=tamOf(c.v)});return t+x},0);
+  const cos=fcos();
+  const tam=cos.reduce((t,c)=>{let x=0;Object.keys(c.byc).forEach(cn=>{if(cn!=='Unknown'&&cn!==HQK&&mxPpl(c,cn)>0)x+=tamOf(c.v)});return t+x},0);
   const rev=revAt(()=>true);
-  let h='<div class="mx2 mxpage"><div class="mxtop"><button class="mxback" onclick="setToggle()" aria-label="Close settings">\u2190</button><span class="mxbt">Settings</span></div>';
-  h+='<div class="mxh1">Lens parameters</div>';
-  h+='<div class="mxsub">TAM across known offices '+eur(tam)+' \u00b7 signed '+eur(rev)+' \u00b7 these tables open for your account alone</div>';
-  h+='<div class="mxsect">Assumptions per segment</div><div class="mxhint" style="margin:0 0 10px">Units per office, \u20ac per unit per year, attach share 0 to 1. TAM = known offices \u00d7 units \u00d7 price \u00d7 attach.</div>';
+  const ppl=cos.reduce((a,c)=>a+c.n,0);
+  const segsC=new Set(cos.map(c=>c.v)).size;
+  const carded=Object.keys(PROFILES).length;
+  const st={fresh:0,staged:0,other:0};
+  cos.forEach(c=>c.ppl.forEach(p=>{ if(p.st==='fresh'||p.st==='harvested')st.fresh++; else if(p.st==='staged')st.staged++; else st.other++ }));
+  let sig=0; Object.values(ISIG||{}).forEach(a=>{sig+=(a||[]).filter(x=>x.status==='fresh').length});
+  const vfdN=Object.keys(VERD).length;
+  const iq=OPSTAT?OPSTAT.intents:null;
+  const kpi=(lb,v,cls)=>'<div class="kpi2'+(cls?' '+cls:'')+'"><b>'+v+'</b><span>'+lb+'</span></div>';
+  const navItems=[['s-over','Overview'],['s-fin','Financial parameters'],['s-con','Enrichment machines'],['s-deals','Deals'],['s-health','Health']];
+  let h='<div class="setwrap"><nav class="setnav">'+navItems.map(x=>'<a href="#'+x[0]+'">'+x[1]+'</a>').join('')+'</nav><div class="setmain">';
+  h+='<div class="mxtop" style="padding:14px 0 0"><button class="mxback" onclick="setToggle()" aria-label="Close settings">\u2190</button><span class="mxbt">Settings</span></div>';
+
+  h+='<section id="s-over"><div class="mxh1">Overview</div><div class="mxsub">Everything the matrices read, in one place. These tables open for your account alone.</div>';
+  h+='<div class="kpis">'+kpi('people',ppl)+kpi('companies',cos.length)+kpi('segments',segsC)+kpi('ICP cards',carded)+kpi('TAM in view',eur(tam))+kpi('signed',eur(rev),'good')+'</div></section>';
+
+  h+='<section id="s-fin"><div class="mxsect">Financial parameters</div>';
+  h+='<div class="mxhint" style="margin:0 0 12px">Units per office, \u20ac per unit per year, attach share 0 to 1. TAM = known offices \u00d7 units \u00d7 price \u00d7 attach. The expected-footprint layer (country macros, benchmark basket, conversion target) lands with the next migration.</div>';
   segs.forEach(sg=>{
     const a=LENSA[sg]; const k=sg.replace(/[^a-zA-Z0-9]/g,'');
     h+='<div class="setrow"><div class="sn" title="'+esc(sg)+'">'+esc(sg)+'</div>'+
@@ -626,14 +690,32 @@ function settingsPage(){
       '<input id="la-'+k+'" type="number" step="0.05" min="0.05" max="1" placeholder="attach" value="'+(a.attach_rate||1)+'">'+
       '<button class="rsrch" onclick="saveAssumption(\''+mxQ(sg)+'\')">Save</button></div>';
   });
-  h+='<div class="mxsect">Deals, signed</div>';
+  h+='</section>';
+
+  h+='<section id="s-con"><div class="mxsect">Enrichment machines</div>';
+  const card=(t,sub,body)=>'<div class="opcard"><div class="opt">'+t+'</div><div class="ops">'+sub+'</div>'+(body?'<div class="opb">'+body+'</div>':'')+'</div>';
+  const q=iq?iq.queued:{}, d=iq?iq.done:{};
+  h+='<div class="opgrid">';
+  h+=card('Live queue','Orders from the matrix and the gap pages',
+    iq?('<b>'+((q['research_segment']||0)+(q['research_gap']||0))+'</b> queued \u00b7 <b>'+((d['research_segment']||0)+(d['research_gap']||0))+'</b> done \u00b7 <b>'+(q['push']||0)+'</b> pushes waiting'):'Reading the queue\u2026');
+  h+=card('BDR \u00b7 ATLAS 5S','Nightly 07:20, one unit per run: live order, queue item, or a below-5 gap from 3 Jan','Claude side of the double double. Results land in segment cards, companies and people.');
+  h+=card('Lead Factory \u00b7 GPT','Runs in your Chrome, live sessions','The two GPT passes and the referee merge. Say \u201crun the GPT passes\u201d in a session and the pending marks clear.');
+  h+=card('Night call miner','Weeknights 04:17','Fireflies into the Notion Q&A corpus, Buyer Voice and post drafts.');
+  h+='</div></section>';
+
+  h+='<section id="s-deals"><div class="mxsect">Deals, signed</div>';
   if(!DEALS.length)h+='<div class="mxhint">The deals table is empty. The sync reads won opportunities from Notion; say the word in a session and it runs.</div>';
-  else DEALS.filter(d=>d.stage==='signed').forEach(d=>{
-    h+='<div class="setrow deal"><div class="sn">'+esc(d.company_name)+'</div><span>'+esc(d.segment_name||'')+'</span><span>'+esc(d.country||'')+'</span><span>'+esc(d.product||'')+'</span><b>'+eur(+d.acv_eur||0)+'</b><span>'+esc(d.signed_on||'')+'</span></div>';
+  else DEALS.filter(x=>x.stage==='signed').forEach(x=>{
+    h+='<div class="setrow deal"><div class="sn">'+esc(x.company_name)+'</div><span>'+esc(x.segment_name||'')+'</span><span>'+esc(x.country||'')+'</span><span>'+esc(x.product||'')+'</span><b>'+eur(+x.acv_eur||0)+'</b><span>'+esc(x.signed_on||'')+'</span></div>';
   });
-  h+='<div class="mxsect">Ops status</div>';
-  h+='<div class="mxhint">Live on Supabase \u00b7 Wisechain Outbound DB \u00b7 Lead Factory: 2 passes running \u00b7 LinkedIn inbox: overlap guard on \u00b7 Refresh sits in the header.</div>';
-  h+='</div>';
+  h+='</section>';
+
+  h+='<section id="s-health"><div class="mxsect">Health</div>';
+  h+='<div class="kpis">'+kpi('build','v15')+kpi('database','LIVE')+kpi('fresh people',st.fresh)+kpi('staged',st.staged)+kpi('fresh signals',sig)+kpi('assignments',OPSTAT?OPSTAT.assignments:'\u2026')+kpi('verified empty',vfdN)+'</div>';
+  h+='<div style="margin-top:14px"><button class="rsrch" onclick="refreshData()">\u21BB Reload from the database</button></div>';
+  h+='<div class="mxhint">LIVE means this page is reading Supabase right now. Deploys flow from GitHub main to Cloudflare Pages in under a minute; the build number follows the cache stamp. Instantly sending stats live in Instantly, next to your Launch click.</div>';
+  h+='</section>';
+  h+='</div></div>';
   return h;
 }
 function matrixPage(){
@@ -759,27 +841,59 @@ function mxPlaysView(){
   h+='<div class="mxhint">A tap opens the full emails for reading and editing.</div></div>';
   return h;
 }
+function pplIndex(){ const m={}; fcos().forEach(c=>c.ppl.forEach(p=>{m[p.id]={n:p.n,t:p.t,co:c.co}})); return m }
+async function mxUnqueue(aid,pid){
+  const {error}=await sb.from('assignments').delete().eq('id',aid);
+  if(error){flash('delete failed: '+error.message);return}
+  CAMPROWS=CAMPROWS.filter(r=>r.id!==aid);
+  const left=CAMPROWS.some(r=>r.person_id===pid);
+  if(!left){ await sb.from('people').update({state:'fresh'}).eq('id',pid); fcos().forEach(c=>c.ppl.forEach(p=>{if(p.id===pid)p.st='fresh'})); }
+  render();
+}
+async function mxUnqueueAll(k){
+  const rows=CAMPROWS.filter(r=>((r.segment_name||'?')+'|'+(r.country||'HQ')+'|'+(r.use_case||'?'))===k);
+  if(!rows.length)return;
+  const ids=rows.map(r=>r.id), pids=[...new Set(rows.map(r=>r.person_id))];
+  const {error}=await sb.from('assignments').delete().in('id',ids);
+  if(error){flash('delete failed: '+error.message);return}
+  CAMPROWS=CAMPROWS.filter(r=>ids.indexOf(r.id)<0);
+  const stillQueued=new Set(CAMPROWS.map(r=>r.person_id));
+  const freed=pids.filter(p=>!stillQueued.has(p));
+  if(freed.length){ await sb.from('people').update({state:'fresh'}).in('id',freed); const fs=new Set(freed); fcos().forEach(c=>c.ppl.forEach(p=>{if(fs.has(p.id))p.st='fresh'})); }
+  MX.campSel=null; render();
+}
+function mxCampOpen(k){ MX.campSel=(MX.campSel===k)?null:k; render() }
 function mxCampsView(){
   let h='<div class="mx2"><div class="mxh1" style="margin-top:14px">Campaigns</div>';
   if(CAMPROWS===null){ h+='<div class="mxsub">Reading the queue\u2026</div></div>'; return h }
   const g={};
   CAMPROWS.forEach(r=>{
     const k=(r.segment_name||'?')+'|'+(r.country||'HQ')+'|'+(r.use_case||'?');
-    g[k]=g[k]||{seg:r.segment_name||'Unmapped',cn:r.country,uc:r.use_case||'',n:0,last:''};
-    g[k].n++; if((r.created_at||'')>g[k].last)g[k].last=r.created_at||'';
+    g[k]=g[k]||{k:k,seg:r.segment_name||'Unmapped',cn:r.country,uc:r.use_case||'',n:0,last:'',rows:[]};
+    g[k].n++; g[k].rows.push(r); if((r.created_at||'')>g[k].last)g[k].last=r.created_at||'';
   });
   const list=Object.values(g).sort((a,b)=>b.last.localeCompare(a.last));
   const tot=list.reduce((a,x)=>a+x.n,0);
-  h+='<div class="mxsub" style="margin-bottom:14px">'+tot+' people queued over '+list.length+' campaigns</div>';
-  const now=Date.now();
+  h+='<div class="mxsub" style="margin-bottom:14px">'+tot+' people queued over '+list.length+' campaigns. Open a campaign to edit it: everything here can be changed and undone until you push it to Instantly.</div>';
+  const now=Date.now(); const idx=pplIndex();
   list.forEach(x=>{
     const fresh=x.last&&(now-new Date(x.last).getTime())<7*86400000;
     const when=x.last?new Date(x.last).toLocaleDateString('en-GB',{day:'numeric',month:'short'}):'';
-    h+='<div class="cmprow"><span class="cc'+(fresh?' hot':'')+'">'+esc(x.cn?mxCC(x.cn):'HQ')+'</span>'+
+    const open=MX.campSel===x.k;
+    h+='<div class="cmprow'+(open?' open':'')+'" role="button" tabindex="0" onclick="mxCampOpen(\''+mxQ(x.k)+'\')"><span class="cc'+(fresh?' hot':'')+'">'+esc(x.cn?mxCC(x.cn):'HQ')+'</span>'+
       '<div class="ci"><div class="t">'+esc(x.seg)+(x.cn?' in '+esc(x.cn):'')+'</div><div class="s">'+esc(x.uc)+' \u00b7 queued '+when+'</div></div>'+
       '<div class="cn2"><b>'+x.n+'</b><span>queued</span></div></div>';
+    if(open){
+      h+='<div class="cmpppl">';
+      x.rows.forEach(r=>{
+        const p=idx[r.person_id]||{n:'Person',t:'',co:''};
+        h+='<div class="cmpp"><div class="pn">'+esc(p.n)+'</div><div class="pt">'+esc(p.t)+(p.co?' \u00b7 '+esc(p.co):'')+'</div><button class="pxx" title="Take out of this campaign" onclick="event.stopPropagation();mxUnqueue(\''+mxQ(r.id)+'\',\''+mxQ(r.person_id)+'\')">\u00d7</button></div>';
+      });
+      h+='<div class="cmpacts"><button class="rsrch" style="background:var(--wc-surface);border-color:var(--wc-border);color:var(--wc-text-2)" onclick="event.stopPropagation();mxUnqueueAll(\''+mxQ(x.k)+'\')">Unqueue all '+x.n+'</button></div>';
+      h+='</div>';
+    }
   });
-  h+='<div class="mxhint">Sent, opened and replies live in Instantly, next to your Launch click.</div></div>';
+  h+='<div class="mxhint">Push sends the queue to Instantly as a draft campaign. The Launch click stays in Instantly, and sent, opened and replies live there.</div></div>';
   return h;
 }
 function render(){
@@ -1374,7 +1488,7 @@ async function fetchAll(table,cols){
 }
 let SEQROWS=[],STEPROWS=[],APPROVED={};
 let PROFILES={},BUYERS={},ICTX={},IDIAG={},ISIG={};
-let LENSA={},DEALS=[],VERD={};
+let LENSA={},DEALS=[],VERD={},VLIST=[],SEGLIST=[];
 async function loadData(){
   const [cos,ppl,seqs,steps,appr,tgt,favs]=await Promise.all([
     fetchAll('companies','id,name,parent_group,segment_name,vertical,play,hq_lat,hq_lng,hq_country,fitout_certainty,fitout_evidence,notion_status'),
@@ -1395,6 +1509,8 @@ async function loadData(){
   (favs||[]).forEach(f=>{if(FAVS[f.kind])FAVS[f.kind].add(f.name)});
   const [lensa,deals]=await Promise.all([fetchAll('lens_assumptions','segment_name,unit_kind,units_per_office,price_eur_unit_year,attach_rate,qa_status'),fetchAll('deals','company_name,segment_name,country,product,stage,acv_eur,signed_on')]);
   LENSA={}; (lensa||[]).forEach(a=>{LENSA[a.segment_name]=a}); DEALS=deals||[];
+  const [vl,sl]=await Promise.all([fetchAll('verticals','name'),fetchAll('segments','name,vertical_name')]);
+  VLIST=(vl||[]).map(x=>x.name); SEGLIST=sl||[];
   const verd=await fetchAll('cell_verdicts','segment_name,country,verdict');
   VERD={}; (verd||[]).forEach(v=>{if(v.verdict==='verified_empty')VERD[v.segment_name+'|'+v.country]=true});
   const [profs,buyers,ctxs,diags,probs,sigs]=await Promise.all([

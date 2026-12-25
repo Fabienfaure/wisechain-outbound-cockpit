@@ -84,8 +84,7 @@ details.dw .dwb{padding:4px 14px 12px;font-size:.87rem}
 button:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--wc-blue);outline-offset:1px}
 </style>
 <header class="top">
-  <img class="brandmark" src="logo.png" alt=""><h1>Outbound Cockpit</h1><span class="mocktag" id="synctag">LIVE · Supabase</span>
-  <button class="hbtn refresh" onclick="refreshData()" title="Reload everything from the database">&#10227; Refresh</button>
+  <img class="brandmark" src="logo.png" alt=""><h1>Outbound Cockpit</h1>
   <div class="seg" id="playseg">
     <button class="on" data-p="">All</button><button data-p="ATLAS">ATLAS</button><button data-p="SENTINEL">SENTINEL</button>
   </div>
@@ -114,7 +113,7 @@ button:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px s
 .mxreg2 button{flex:1;font-family:var(--font-display);font-weight:600;font-size:.8rem;padding:8px 10px;border:none;border-radius:999px;background:none;color:var(--wc-text-2);cursor:pointer;white-space:nowrap}
 .mxreg2 button.on{background:var(--wc-surface);color:var(--wc-text);box-shadow:0 2px 8px rgba(0,0,0,.08)}
 .mxgridwrap{overflow-x:auto;margin-top:6px;scrollbar-width:thin}
-table.mxt2{border-collapse:separate;border-spacing:6px 8px;min-width:100%}
+table.mxt2{border-collapse:separate;border-spacing:6px 8px;width:max-content;margin:0}
 .mxt2 th{font-family:var(--font-mono);font-weight:600;font-size:.74rem;color:var(--wc-text-2);text-align:center;padding:0}
 .mxt2 td{padding:0;text-align:center}
 .mxt2 td.rowh2,.mxt2 th.rowh2{position:sticky;left:0;background:var(--wc-bg);text-align:left;font-family:var(--font-display);font-weight:600;font-size:.85rem;color:var(--wc-text);min-width:120px;max-width:170px;padding-right:8px;z-index:2}
@@ -128,6 +127,9 @@ table.mxt2{border-collapse:separate;border-spacing:6px 8px;min-width:100%}
 .mxcell2.h4{background:var(--wc-yellow)}
 .mxcell2.dim{opacity:.4}
 .mxcell2.vfd{color:var(--wc-text-3);border:1px dashed var(--wc-border)}
+.addrow{border:1px dashed var(--wc-border);background:none;border-radius:8px;font-family:var(--font-display);font-weight:600;font-size:.8rem;color:var(--wc-text-2);padding:9px 14px;cursor:pointer;width:100%;text-align:left}
+.addrow:hover{border-color:var(--wc-blue);color:var(--wc-blue-d50);background:var(--wc-blue-l80)}
+.addin{font-family:var(--font-display);font-size:.84rem;padding:9px 12px;border:1px solid var(--wc-blue);border-radius:8px;width:100%;outline:none}
 .mxcell2.wide{width:auto;min-width:58px;padding:0 8px;font-size:.78rem}
 .mxcell2.g1{background:var(--wc-green-l80)}
 .mxcell2.g2{background:var(--wc-green-l60)}
@@ -135,6 +137,24 @@ table.mxt2{border-collapse:separate;border-spacing:6px 8px;min-width:100%}
 .mxcell2.g4{background:var(--wc-green);color:var(--wc-dark)}
 .brandmark{height:26px;width:auto;margin-right:2px}
 .hbtn.gear{margin-left:auto;font-size:1rem;padding:5px 10px}
+.setwrap{max-width:1100px;margin:0 auto;padding:0 18px 120px;display:flex;gap:28px}
+.setnav{position:sticky;top:12px;align-self:flex-start;display:flex;flex-direction:column;gap:2px;padding-top:70px;min-width:190px}
+.setnav a{font-family:var(--font-display);font-weight:600;font-size:.84rem;color:var(--wc-text-2);text-decoration:none;padding:8px 12px;border-radius:6px;border-left:3px solid transparent}
+.setnav a:hover{background:var(--wc-blue-l80);color:var(--wc-blue-d50);border-left-color:var(--wc-blue)}
+.setmain{flex:1;min-width:0}
+.setmain section{margin-bottom:34px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:14px}
+.kpi2{background:var(--wc-surface);border:1px solid var(--wc-border);border-radius:6px;box-shadow:0 2px 12px rgba(0,0,0,.04);padding:12px 14px}
+.kpi2 b{display:block;font-family:var(--font-mono);font-size:1.3rem;font-weight:600;color:var(--wc-blue-d50)}
+.kpi2.good b{color:var(--wc-green-d50)}
+.kpi2 span{font-family:var(--font-body);font-size:.68rem;letter-spacing:.05em;text-transform:uppercase;color:var(--wc-text-2)}
+.opgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:12px}
+.opcard{background:var(--wc-surface);border:1px solid var(--wc-border);border-radius:8px;padding:14px 16px;box-shadow:0 2px 12px rgba(0,0,0,.04)}
+.opcard .opt{font-family:var(--font-display);font-weight:700;font-size:.92rem}
+.opcard .ops{font-family:var(--font-body);font-size:.75rem;color:var(--wc-text-2);margin-top:3px}
+.opcard .opb{font-family:var(--font-body);font-size:.8rem;margin-top:10px;line-height:1.5}
+.opcard .opb b{font-family:var(--font-mono);color:var(--wc-blue-d50)}
+@media (max-width:900px){.setwrap{flex-direction:column;gap:0}.setnav{position:static;flex-direction:row;overflow-x:auto;padding-top:12px;min-width:0}}
 .setrow{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--wc-border-soft);flex-wrap:wrap}
 .setrow .sn{flex:1 1 200px;min-width:160px;font-family:var(--font-display);font-weight:600;font-size:.84rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .setrow select,.setrow input{font-family:var(--font-mono);font-size:.76rem;padding:7px 8px;border:1px solid var(--wc-border);border-radius:4px;background:var(--wc-surface)}
@@ -190,6 +210,15 @@ body:has(.selbar) #gnav .mxnav{bottom:78px}
 .dch.c0{background:var(--wc-yellow);color:var(--wc-dark)}
 .dch.c1{background:var(--wc-yellow-l40);color:var(--wc-yellow-d50)}
 .dch.c2{background:var(--wc-yellow-l80);color:var(--wc-yellow-d50)}
+.cmprow.open{border-color:var(--wc-blue);background:var(--wc-blue-l80)}
+.cmpppl{background:var(--wc-surface);border:1px solid var(--wc-blue-l60);border-top:none;border-radius:0 0 8px 8px;margin:-10px 0 12px;padding:10px 16px}
+.cmpp{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--wc-border-soft)}
+.cmpp:last-of-type{border-bottom:none}
+.cmpp .pn{font-family:var(--font-display);font-weight:600;font-size:.86rem}
+.cmpp .pt{font-family:var(--font-body);font-size:.76rem;color:var(--wc-text-2);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmpp .pxx{border:1px solid var(--wc-border);background:none;border-radius:6px;width:28px;height:28px;cursor:pointer;color:var(--wc-text-2);font-size:1rem;line-height:1}
+.cmpp .pxx:hover{border-color:var(--wc-red);color:var(--wc-red)}
+.cmpacts{padding-top:10px}
 .cmprow{display:flex;align-items:center;gap:14px;padding:14px 2px;border-bottom:1px solid var(--wc-border-soft)}
 .cc{flex:none;width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-weight:700;font-size:.9rem;background:var(--wc-border-soft);color:var(--wc-text)}
 .cc.hot{background:var(--wc-yellow);color:var(--wc-dark)}
@@ -384,7 +413,7 @@ body:has(.selbar) #gnav .mxnav{bottom:78px}
     <div class="err" id="l-err"></div>
   </div>
 </div>
-<script src="app.js?v=13"></script>
+<script src="app.js?v=15"></script>
 <script>
 /* Navigation chrome: history integration, in-app Back, Top, Refresh. */
 function toTop(){
