@@ -594,7 +594,9 @@ function mxColsFor(cos){
   const t={}; cos.forEach(c=>Object.keys(c.byc).forEach(cn=>{ if(cn==='Unknown'||cn===HQK||SKIPC.has(cn))return; if(regionOf(cn)!==MX.reg)return; t[cn]=(t[cn]||0)+mxPpl(c,cn) }));
   const fixed=TARGET.filter(cn=>regionOf(cn)===MX.reg&&!SKIPC.has(cn));
   const extras=Object.keys(t).filter(cn=>fixed.indexOf(cn)<0).sort((a,b)=>t[b]-t[a]);
-  return fixed.concat(extras);
+  const base=fixed.concat(extras);
+  if(MX.srt==='az')return base.slice().sort((a,b)=>a.localeCompare(b));
+  return base.slice().sort((a,b)=>((t[b]||0)-(t[a]||0))||(base.indexOf(a)-base.indexOf(b)));
 }
 function mxRowSort(keys,val){ return MX.srt==='az'?keys.slice().sort((a,b)=>a.localeCompare(b)):keys.slice().sort((a,b)=>val(b)-val(a)) }
 function mxRegRow(regs){
