@@ -108,6 +108,8 @@ button:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px s
 .mxvt{display:flex;gap:18px;overflow-x:auto;padding:8px 2px 2px;scrollbar-width:none}
 .mxvtb{font-family:var(--font-display);font-weight:600;font-size:.92rem;padding:4px 0;border:none;background:none;color:var(--wc-text-2);cursor:pointer;white-space:nowrap}
 .mxvtb.on{color:var(--wc-text);font-weight:700}
+.mxvtb.ov{color:var(--wc-blue-d50)}
+.mxcode.seg{max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--font-display);font-size:.68rem}
 .mxh1{font-family:var(--font-display);font-weight:700;font-size:2rem;margin:10px 0 2px;letter-spacing:-.01em}
 .mxsub{font-family:var(--font-body);font-size:.88rem;color:var(--wc-text-2)}
 .mxchips{display:flex;gap:8px;overflow-x:auto;margin:14px 0 4px;padding-bottom:2px;scrollbar-width:none}
@@ -140,6 +142,7 @@ table.mxt2{border-collapse:separate;border-spacing:6px 8px;min-width:100%}
 .mxfa{display:flex;gap:6px;flex:none}
 .mxsec{font-family:var(--font-display);font-weight:600;font-size:.82rem;padding:11px 14px;border-radius:999px;border:1px solid var(--wc-border);background:var(--wc-surface);color:var(--wc-text);cursor:pointer}
 .mxcta{font-family:var(--font-display);font-weight:700;font-size:.86rem;padding:11px 20px;border-radius:999px;border:none;background:var(--wc-yellow);color:var(--wc-dark);cursor:pointer}
+body:has(.selbar) #gnav .mxnav{bottom:78px}
 .mxnav{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;background:var(--wc-surface);border-radius:999px;box-shadow:0 10px 36px rgba(0,0,0,.18);display:flex;gap:4px;padding:6px;z-index:45}
 .mxnb{display:flex;flex-direction:column;align-items:center;gap:2px;border:none;background:none;color:var(--wc-text-2);font-family:var(--font-display);font-weight:600;font-size:.64rem;padding:7px 18px;border-radius:999px;cursor:pointer}
 .mxnb svg{width:21px;height:21px}
@@ -247,6 +250,7 @@ table.mxt2{border-collapse:separate;border-spacing:6px 8px;min-width:100%}
 .topbtn{position:fixed;right:18px;bottom:18px;z-index:15;font-family:var(--font-display);font-weight:600;font-size:.78rem;padding:9px 16px;border-radius:999px;border:1px solid var(--wc-border);background:var(--wc-surface);box-shadow:0 4px 16px rgba(0,0,0,.12);cursor:pointer;color:var(--wc-blue-d50)}
 </style>
 <main class="stage" id="stage"></main>
+<div id="gnav"></div>
 <button class="topbtn" onclick="toTop()" title="Scroll both columns to the top">&#8593; Top</button>
 
 <style>
@@ -370,7 +374,7 @@ table.mxt2{border-collapse:separate;border-spacing:6px 8px;min-width:100%}
     <div class="err" id="l-err"></div>
   </div>
 </div>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=6"></script>
 <script>
 /* Navigation chrome: history integration, in-app Back, Top, Refresh. */
 function toTop(){

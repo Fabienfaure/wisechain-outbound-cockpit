@@ -378,7 +378,7 @@ async function saveStep(){
 }
 
 /* ===== Matrix: market x geography, Lovable navigation on live data ===== */
-let MXON=false, MX={vt:null,seg:null,reg:null,sel:null,tab:'matrix',seqIdx:0,done:null};
+let MXON=false, MX={vt:null,seg:null,reg:null,sel:null,tab:'matrix',seqIdx:0,done:null,level:'top',treg:'Global'};
 let CAMPROWS=null;
 const MXREGS=['Europe','Americas','Middle East & Africa','APAC'];
 const MXEU=new Set(['Netherlands','Germany','France','Spain','Italy','United Kingdom','Switzerland','Belgium','Austria','Sweden','Denmark','Finland','Norway','Poland','Czech Republic','Ireland','Portugal','Romania','Greece','Hungary','Slovakia','Slovenia','Croatia','Bulgaria','Lithuania','Latvia','Estonia','Luxembourg','Turkey','Ukraine','Serbia','Iceland']);
@@ -387,9 +387,10 @@ const MXMEA=new Set(['United Arab Emirates','Saudi Arabia','Qatar','Kuwait','Oma
 function regionOf(cn){ if(MXEU.has(cn))return 'Europe'; if(MXAM.has(cn))return 'Americas'; if(MXMEA.has(cn))return 'Middle East & Africa'; return 'APAC' }
 const MXCC={'United States':'US','United Kingdom':'UK','Netherlands':'NL','Germany':'DE','France':'FR','Spain':'ES','Italy':'IT','Switzerland':'CH','Belgium':'BE','Austria':'AT','Sweden':'SE','Denmark':'DK','Finland':'FI','Norway':'NO','Poland':'PL','Czech Republic':'CZ','Ireland':'IE','Portugal':'PT','Romania':'RO','Greece':'GR','Hungary':'HU','Luxembourg':'LU','Turkey':'TR','Canada':'CA','Mexico':'MX','Brazil':'BR','Argentina':'AR','Chile':'CL','Colombia':'CO','United Arab Emirates':'AE','Saudi Arabia':'SA','Qatar':'QA','Kuwait':'KW','Oman':'OM','Israel':'IL','Egypt':'EG','South Africa':'ZA','Japan':'JP','South Korea':'KR','Korea':'KR','India':'IN','Singapore':'SG','Australia':'AU','New Zealand':'NZ','Thailand':'TH','Malaysia':'MY','Indonesia':'ID','Vietnam':'VN','Philippines':'PH','Taiwan':'TW','Hong Kong':'HK'};
 function mxCC(cn){ return cn===HQK?'HQ':(MXCC[cn]||cn.slice(0,3)) }
-function mxToggle(){ MXON=!MXON; MX.sel=null; MX.tab='matrix'; render() }
+function mxToggle(){ MXON=!MXON; MX.sel=null; MX.tab='matrix'; MX.level='top'; render() }
 function mxBtnSync(){ const b=document.getElementById('mxbtn'); if(b)b.classList.toggle('on',MXON);
-  const cr=document.getElementById('crumbs'); if(cr)cr.style.display=MXON?'none':'' }
+  const cr=document.getElementById('crumbs'); if(cr)cr.style.display=MXON?'none':'';
+  const g=document.getElementById('gnav'); if(g)g.innerHTML=mxNav() }
 function mxQ(s){ return (s||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'") }
 function mxPpl(c,cn){ const m=c.byc[cn]; return m?Object.values(m).reduce((a,b)=>a+b,0):0 }
 function mxVt(g){ MX.vt=g; MX.seg=null; MX.reg=null; MX.sel=null; render() }
@@ -398,7 +399,7 @@ function mxReg(r){ MX.reg=r; MX.sel=null; render() }
 function mxSel(co,cn){ MX.sel={co:co,cn:cn}; render() }
 function mxSelCol(cn){ MX.sel={co:null,cn:cn}; render() }
 function mxClear(){ MX.sel=null; render() }
-function mxTab(t){ MX.tab=t; if(t==='campaigns'&&CAMPROWS===null)mxLoadCamps(); render() }
+function mxTab(t){ MXON=true; MX.tab=t; MX.sel=null; if(t==='campaigns'&&CAMPROWS===null)mxLoadCamps(); render() }
 function mxSeqs(){ return SEQS.filter(q=>q.ch==='email'&&q.steps.length) }
 function mxSelInfo(){
   const inSeg=fcos().filter(c=>c.v===MX.seg);
@@ -446,12 +447,59 @@ async function mxLoadCamps(){
   if(MXON&&MX.tab==='campaigns')render();
 }
 function mxNav(){
-  if(MX.tab==='camp'||MX.tab==='done')return '';
+  if(MXON&&(MX.tab==='camp'||MX.tab==='done'))return '';
+  const act=MXON?MX.tab:null;
   const icG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>';
   const icM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>';
   const icS='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>';
-  const it=(t,lb,ic)=>'<button class="mxnb'+(MX.tab===t?' on':'')+'" onclick="mxTab(\''+t+'\')">'+ic+'<span>'+lb+'</span></button>';
+  const it=(t,lb,ic)=>'<button class="mxnb'+(act===t?' on':'')+'" onclick="mxTab(\''+t+'\')">'+ic+'<span>'+lb+'</span></button>';
   return '<div class="mxnav">'+it('matrix','Matrix',icG)+it('plays','Plays',icM)+it('campaigns','Campaigns',icS)+'</div>';
+}
+function mxLevelTop(){ MX.level='top'; MX.sel=null; render() }
+function mxTReg(r){ MX.treg=r; render() }
+function mxOpenSeg(vt,seg){ MX.vt=vt; MX.seg=seg; MX.level='seg'; MX.sel=null; render() }
+function mxRegPpl(c,reg){
+  if(reg==='Global')return c.n;
+  let t=0;
+  Object.entries(c.byc).forEach(([cn,m])=>{ if(cn==='Unknown'||cn===HQK||SKIPC.has(cn))return; if(regionOf(cn)!==reg)return; t+=Object.values(m).reduce((a,b)=>a+b,0) });
+  return t;
+}
+function mxTopView(){
+  const cos=fcos();
+  if(!cos.length) return '<div class="mx2"><div class="mxh1">Market</div><div class="mxsub">The filtered set holds no companies.</div></div>';
+  const regSet=new Set();
+  cos.forEach(c=>{Object.keys(c.byc).forEach(cn=>{ if(cn==='Unknown'||cn===HQK||SKIPC.has(cn))return; regSet.add(regionOf(cn)) })});
+  const regs=['Global'].concat(MXREGS.filter(r=>regSet.has(r)));
+  if(regs.indexOf(MX.treg)<0)MX.treg='Global';
+  const rp={}; cos.forEach(c=>{rp[c.co]=mxRegPpl(c,MX.treg)});
+  const cell={}, vtT={}, sgT={};
+  cos.forEach(c=>{ const vt=c.vt||'Unmapped', sg=c.v, n=rp[c.co]; if(!n)return;
+    const k=vt+'|'+sg; cell[k]=(cell[k]||0)+n; vtT[vt]=(vtT[vt]||0)+n; sgT[sg]=(sgT[sg]||0)+n });
+  let vts=Object.keys(vtT).sort((a,b)=>vtT[b]-vtT[a]);
+  vts=vts.filter(g=>g!=='Unmapped').concat(vts.indexOf('Unmapped')>=0?['Unmapped']:[]);
+  const sgs=Object.keys(sgT).sort((a,b)=>sgT[b]-sgT[a]).slice(0,30);
+  const ppl=Object.values(vtT).reduce((a,b)=>a+b,0);
+  const sgVt={}; sgs.forEach(sg=>{ let best=null,bn=0; vts.forEach(vt=>{const n=cell[vt+'|'+sg]||0; if(n>bn){bn=n;best=vt}}); sgVt[sg]=best });
+  let h='<div class="mx2">';
+  h+='<div class="mxh1" style="margin-top:14px">Market</div>';
+  h+='<div class="mxsub">'+ppl+' people \u00b7 '+vts.length+' verticals \u00b7 '+Object.keys(sgT).length+' segments'+(MX.treg==='Global'?'':' \u00b7 '+esc(MX.treg))+'</div>';
+  h+='<div class="mxreg2" style="margin-top:14px">'+regs.map(r=>'<button class="'+(r===MX.treg?'on':'')+'" onclick="mxTReg(\''+mxQ(r)+'\')">'+esc(r==='Middle East & Africa'?'MEA':r)+'</button>').join('')+'</div>';
+  h+='<div class="mxgridwrap"><table class="mxt2"><thead><tr><th class="rowh2"></th>';
+  sgs.forEach(sg=>{h+='<th><button class="mxcode seg" title="'+esc(sg)+'" onclick="mxOpenSeg(\''+mxQ(sgVt[sg])+'\',\''+mxQ(sg)+'\')">'+esc(sg.length>13?sg.slice(0,12)+'\u2026':sg)+'</button></th>'});
+  h+='</tr></thead><tbody>';
+  vts.forEach(vt=>{
+    h+='<tr><td class="rowh2" title="'+esc(vt)+'">'+esc(vt)+'</td>';
+    sgs.forEach(sg=>{
+      const n=cell[vt+'|'+sg]||0;
+      const hc=n>25?'h4':n>10?'h3':n>3?'h2':n>0?'h1':'h0';
+      h+='<td>'+(n?'<button class="mxcell2 '+hc+'" onclick="mxOpenSeg(\''+mxQ(vt)+'\',\''+mxQ(sg)+'\')">'+n+'</button>':'<span class="mxcell2 h0" style="cursor:default;display:inline-flex;align-items:center;justify-content:center">\u00b7</span>')+'</td>';
+    });
+    h+='</tr>';
+  });
+  h+='</tbody></table></div>';
+  h+='<div class="mxhint">Each number is the people at one vertical \u00d7 segment intersection, inside the picked region. A tap opens that segment\u2019s country matrix. Global counts every office, HQ included.</div>';
+  h+='</div>';
+  return h;
 }
 function matrixPage(){
   let body;
@@ -459,8 +507,8 @@ function matrixPage(){
   else if(MX.tab==='done')body=mxDoneView();
   else if(MX.tab==='plays')body=mxPlaysView();
   else if(MX.tab==='campaigns')body=mxCampsView();
-  else body=mxMatrixView();
-  return body+mxNav();
+  else body=(MX.level==='top')?mxTopView():mxMatrixView();
+  return body;
 }
 function mxMatrixView(){
   const cos=fcos();
@@ -490,7 +538,7 @@ function mxMatrixView(){
   const rows=inSeg.filter(c=>allCols.some(cn=>mxPpl(c,cn)>0)||(c.hqc&&cols.indexOf(c.hqc)>=0))
     .sort((a,b)=>allCols.reduce((x,cn)=>x+mxPpl(b,cn),0)-allCols.reduce((x,cn)=>x+mxPpl(a,cn),0));
   let h='<div class="mx2">';
-  h+='<div class="mxvt">'+vts.map(g=>'<button class="mxvtb'+(g===MX.vt?' on':'')+'" onclick="mxVt(\''+mxQ(g)+'\')">'+esc(g)+'</button>').join('')+'</div>';
+  h+='<div class="mxvt"><button class="mxvtb ov" onclick="mxLevelTop()">\u25a6 Overview</button>'+vts.map(g=>'<button class="mxvtb'+(g===MX.vt?' on':'')+'" onclick="mxVt(\''+mxQ(g)+'\')">'+esc(g)+'</button>').join('')+'</div>';
   h+='<div class="mxh1">'+esc(MX.seg)+'</div>';
   h+='<div class="mxsub">'+ppl+' people in '+off.size+' country offices</div>';
   h+='<div class="mxchips">'+segs.map(sg=>'<button class="mxchip'+(sg===MX.seg?' on':'')+'" onclick="mxSeg(\''+mxQ(sg)+'\')">'+esc(sg)+'</button>').join('')+'</div>';
