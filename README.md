@@ -33,3 +33,4 @@ drag a database write, every send an intent the machine executes.
 `outbound_events` is the idempotent spine (`source`,`source_ref` unique);
 `learnings` is derived and rebuildable from it. The What-works view and every
 research brief read `learnings`.
+
