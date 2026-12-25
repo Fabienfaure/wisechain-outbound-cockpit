@@ -456,55 +456,87 @@ function mxNav(){
   return '<div class="mxnav">'+it('matrix','Matrix',icG)+it('plays','Plays',icM)+it('campaigns','Campaigns',icS)+'</div>';
 }
 function mxLevelTop(){ MX.level='top'; MX.sel=null; render() }
-function mxTReg(r){ MX.treg=r; render() }
-function mxOpenSeg(vt,seg){ MX.vt=vt; MX.seg=seg; MX.level='seg'; MX.sel=null; render() }
-function mxRegPpl(c,reg){
-  if(reg==='Global')return c.n;
-  let t=0;
-  Object.entries(c.byc).forEach(([cn,m])=>{ if(cn==='Unknown'||cn===HQK||SKIPC.has(cn))return; if(regionOf(cn)!==reg)return; t+=Object.values(m).reduce((a,b)=>a+b,0) });
-  return t;
-}
+function mxLevelVert(){ MX.level='vert'; MX.sel=null; render() }
+function mxOpenVert(vt){ MX.vt=vt; MX.level='vert'; MX.sel=null; render() }
+function mxOpenSeg(vt,seg,cn){ MX.vt=vt; MX.seg=seg; MX.level='seg'; MX.sel=cn?{co:null,cn:cn}:null; render() }
+function mxRegsOf(cos){ const rs=new Set(); cos.forEach(c=>Object.keys(c.byc).forEach(cn=>{ if(cn==='Unknown'||cn===HQK||SKIPC.has(cn))return; rs.add(regionOf(cn)) })); return MXREGS.filter(r=>rs.has(r)) }
+function mxColsFor(cos){ const t={}; cos.forEach(c=>Object.keys(c.byc).forEach(cn=>{ if(cn==='Unknown'||cn===HQK||SKIPC.has(cn))return; if(regionOf(cn)!==MX.reg)return; t[cn]=(t[cn]||0)+mxPpl(c,cn) })); return Object.keys(t).sort((a,b)=>t[b]-t[a]).slice(0,14) }
+function mxRegRow(regs){ return regs.length>1?'<div class="mxreg2">'+regs.map(r=>'<button class="'+(r===MX.reg?'on':'')+'" onclick="mxReg(\''+mxQ(r)+'\')">'+esc(r==='Middle East & Africa'?'MEA':r)+'</button>').join('')+'</div>':'' }
 function mxTopView(){
   const cos=fcos();
   if(!cos.length) return '<div class="mx2"><div class="mxh1">Market</div><div class="mxsub">The filtered set holds no companies.</div></div>';
-  const regSet=new Set();
-  cos.forEach(c=>{Object.keys(c.byc).forEach(cn=>{ if(cn==='Unknown'||cn===HQK||SKIPC.has(cn))return; regSet.add(regionOf(cn)) })});
-  const regs=['Global'].concat(MXREGS.filter(r=>regSet.has(r)));
-  if(regs.indexOf(MX.treg)<0)MX.treg='Global';
-  const rp={}; cos.forEach(c=>{rp[c.co]=mxRegPpl(c,MX.treg)});
-  const cset={}, vtT={}, sgT={};
-  cos.forEach(c=>{ const vt=c.vt||'Unmapped', sg=c.v;
-    Object.keys(c.byc).forEach(cn=>{ if(cn==='Unknown'||cn===HQK||SKIPC.has(cn))return;
-      if(MX.treg!=='Global'&&regionOf(cn)!==MX.treg)return;
-      if(!mxPpl(c,cn))return;
-      const k=vt+'|'+sg; (cset[k]=cset[k]||new Set()).add(cn);
-      vtT[vt]=(vtT[vt]||0)+0; sgT[sg]=(sgT[sg]||0)+0 });
-    const n=rp[c.co]; if(!n)return;
-    vtT[vt]=(vtT[vt]||0)+n; sgT[sg]=(sgT[sg]||0)+n });
-  const cell={}; Object.entries(cset).forEach(([k,st])=>{cell[k]=st.size});
+  const regs=mxRegsOf(cos);
+  if(regs.length&&regs.indexOf(MX.reg)<0) MX.reg=regs[0];
+  const cols=mxColsFor(cos);
+  const vtT={};
+  cos.forEach(c=>{ const vt=c.vt||'Unmapped'; vtT[vt]=(vtT[vt]||0)+c.n });
   let vts=Object.keys(vtT).sort((a,b)=>vtT[b]-vtT[a]);
   vts=vts.filter(g=>g!=='Unmapped').concat(vts.indexOf('Unmapped')>=0?['Unmapped']:[]);
-  const sgs=Object.keys(sgT).sort((a,b)=>sgT[b]-sgT[a]).slice(0,30);
-  const ppl=Object.values(vtT).reduce((a,b)=>a+b,0);
-  const sgVt={}; sgs.forEach(sg=>{ let best=null,bn=0; vts.forEach(vt=>{const n=cell[vt+'|'+sg]||0; if(n>bn){bn=n;best=vt}}); sgVt[sg]=best });
+  const cell={};
+  cos.forEach(c=>{ const vt=c.vt||'Unmapped';
+    cols.forEach(cn=>{ if(mxPpl(c,cn)>0)(cell[vt+'|'+cn]=cell[vt+'|'+cn]||new Set()).add(c.v) }) });
+  const ppl=cos.reduce((x,c)=>x+c.n,0);
+  const segsAll=new Set(cos.map(c=>c.v)).size;
   let h='<div class="mx2">';
   h+='<div class="mxh1" style="margin-top:14px">Market</div>';
-  h+='<div class="mxsub">'+ppl+' people \u00b7 '+vts.length+' verticals \u00b7 '+Object.keys(sgT).length+' segments'+(MX.treg==='Global'?'':' \u00b7 '+esc(MX.treg))+'</div>';
-  h+='<div class="mxreg2" style="margin-top:14px">'+regs.map(r=>'<button class="'+(r===MX.treg?'on':'')+'" onclick="mxTReg(\''+mxQ(r)+'\')">'+esc(r==='Middle East & Africa'?'MEA':r)+'</button>').join('')+'</div>';
+  h+='<div class="mxsub">'+ppl+' people \u00b7 '+vts.length+' verticals \u00b7 '+segsAll+' segments</div>';
+  h+='<div style="height:10px"></div>'+mxRegRow(regs);
   h+='<div class="mxgridwrap"><table class="mxt2"><thead><tr><th class="rowh2"></th>';
-  sgs.forEach(sg=>{h+='<th><button class="mxcode seg" title="'+esc(sg)+'" onclick="mxOpenSeg(\''+mxQ(sgVt[sg])+'\',\''+mxQ(sg)+'\')">'+esc(sg.length>13?sg.slice(0,12)+'\u2026':sg)+'</button></th>'});
+  cols.forEach(cn=>{h+='<th><span class="mxcode" title="'+esc(cn)+'">'+esc(mxCC(cn))+'</span></th>'});
   h+='</tr></thead><tbody>';
   vts.forEach(vt=>{
-    h+='<tr><td class="rowh2" title="'+esc(vt)+'">'+esc(vt)+'</td>';
-    sgs.forEach(sg=>{
-      const n=cell[vt+'|'+sg]||0;
-      const hc=n>6?'h4':n>3?'h3':n>1?'h2':n>0?'h1':'h0';
-      h+='<td>'+(n?'<button class="mxcell2 '+hc+'" onclick="mxOpenSeg(\''+mxQ(vt)+'\',\''+mxQ(sg)+'\')">'+n+'</button>':'<span class="mxcell2 h0" style="cursor:default;display:inline-flex;align-items:center;justify-content:center">\u00b7</span>')+'</td>';
+    h+='<tr><td class="rowh2" title="'+esc(vt)+'" role="button" tabindex="0" onclick="mxOpenVert(\''+mxQ(vt)+'\')">'+esc(vt)+'</td>';
+    cols.forEach(cn=>{
+      const n=cell[vt+'|'+cn]?cell[vt+'|'+cn].size:0;
+      const hc=n>3?'h4':n>2?'h3':n>1?'h2':n>0?'h1':'h0';
+      h+='<td><button class="mxcell2 '+hc+'" onclick="mxOpenVert(\''+mxQ(vt)+'\')">'+(n||'\u00b7')+'</button></td>';
     });
     h+='</tr>';
   });
   h+='</tbody></table></div>';
-  h+='<div class="mxhint">Each number counts the countries covered at one vertical \u00d7 segment intersection, inside the picked region. A tap opens that segment\u2019s matrix: companies \u00d7 countries with people as the number, and from there the people themselves.</div>';
+  h+='<div class="mxhint">Each number counts the segments active in that vertical and country. A tap opens the vertical: segments \u00d7 countries with companies as the number. A dot is a gap, and it opens the same drill.</div>';
+  h+='</div>';
+  return h;
+}
+function mxVertView(){
+  const cos=fcos();
+  let vts=[...new Set(cos.map(c=>c.vt||'Unmapped'))];
+  const vtPpl=g=>cos.filter(c=>(c.vt||'Unmapped')===g).reduce((a,c)=>a+c.n,0);
+  vts.sort((a,b)=>vtPpl(b)-vtPpl(a));
+  vts=vts.filter(g=>g!=='Unmapped').concat(vts.indexOf('Unmapped')>=0?['Unmapped']:[]);
+  if(!vts.length) return mxTopView();
+  if(!MX.vt||vts.indexOf(MX.vt)<0) MX.vt=vts[0];
+  const inVt=cos.filter(c=>(c.vt||'Unmapped')===MX.vt);
+  let segs=[...new Set(inVt.map(c=>c.v))];
+  const segPpl=sg=>inVt.filter(c=>c.v===sg).reduce((a,c)=>a+c.n,0);
+  segs.sort((a,b)=>segPpl(b)-segPpl(a));
+  const regs=mxRegsOf(inVt);
+  if(regs.length&&regs.indexOf(MX.reg)<0) MX.reg=regs[0];
+  const cols=mxColsFor(inVt);
+  const cell={};
+  inVt.forEach(c=>{ cols.forEach(cn=>{ if(mxPpl(c,cn)>0)cell[c.v+'|'+cn]=(cell[c.v+'|'+cn]||0)+1 }) });
+  const ppl=inVt.reduce((x,c)=>x+c.n,0);
+  let h='<div class="mx2">';
+  h+='<div class="mxtop" style="padding:10px 0 0"><button class="mxback" onclick="mxLevelTop()" aria-label="Back to the market">\u2190</button><span class="mxbt">Market</span></div>';
+  h+='<div class="mxvt">'+vts.map(g=>'<button class="mxvtb'+(g===MX.vt?' on':'')+'" onclick="mxOpenVert(\''+mxQ(g)+'\')">'+esc(g)+'</button>').join('')+'</div>';
+  h+='<div class="mxh1">'+esc(MX.vt)+'</div>';
+  h+='<div class="mxsub">'+ppl+' people \u00b7 '+segs.length+' segments \u00b7 '+inVt.length+' companies</div>';
+  h+='<div style="height:10px"></div>'+mxRegRow(regs);
+  if(!cols.length){ h+='<div class="mxhint">This vertical has placed people in another region, or none yet.</div></div>'; return h }
+  h+='<div class="mxgridwrap"><table class="mxt2"><thead><tr><th class="rowh2"></th>';
+  cols.forEach(cn=>{h+='<th><span class="mxcode" title="'+esc(cn)+'">'+esc(mxCC(cn))+'</span></th>'});
+  h+='</tr></thead><tbody>';
+  segs.forEach(sg=>{
+    h+='<tr><td class="rowh2" title="'+esc(sg)+'" role="button" tabindex="0" onclick="mxOpenSeg(\''+mxQ(MX.vt)+'\',\''+mxQ(sg)+'\')">'+esc(sg)+'</td>';
+    cols.forEach(cn=>{
+      const n=cell[sg+'|'+cn]||0;
+      const hc=n>6?'h4':n>3?'h3':n>1?'h2':n>0?'h1':'h0';
+      h+='<td><button class="mxcell2 '+hc+'" onclick="mxOpenSeg(\''+mxQ(MX.vt)+'\',\''+mxQ(sg)+'\''+(n?',\''+mxQ(cn)+'\'':'')+')">'+(n||'\u00b7')+'</button></td>';
+    });
+    h+='</tr>';
+  });
+  h+='</tbody></table></div>';
+  h+='<div class="mxhint">Each number counts the companies with people in that segment and country. A tap opens the segment with the country selected: companies \u00d7 countries with people as the number. A dot opens the segment to enrich it.</div>';
   h+='</div>';
   return h;
 }
@@ -514,7 +546,7 @@ function matrixPage(){
   else if(MX.tab==='done')body=mxDoneView();
   else if(MX.tab==='plays')body=mxPlaysView();
   else if(MX.tab==='campaigns')body=mxCampsView();
-  else body=(MX.level==='top')?mxTopView():mxMatrixView();
+  else body=(MX.level==='top')?mxTopView():(MX.level==='vert')?mxVertView():mxMatrixView();
   return body;
 }
 function mxMatrixView(){
@@ -545,7 +577,7 @@ function mxMatrixView(){
   const rows=inSeg.filter(c=>allCols.some(cn=>mxPpl(c,cn)>0)||(c.hqc&&cols.indexOf(c.hqc)>=0))
     .sort((a,b)=>allCols.reduce((x,cn)=>x+mxPpl(b,cn),0)-allCols.reduce((x,cn)=>x+mxPpl(a,cn),0));
   let h='<div class="mx2">';
-  h+='<div class="mxtop" style="padding:10px 0 0"><button class="mxback" onclick="mxLevelTop()" aria-label="Back to the market overview">\u2190</button><span class="mxbt">Market</span></div>';
+  h+='<div class="mxtop" style="padding:10px 0 0"><button class="mxback" onclick="mxLevelVert()" aria-label="Back to the vertical">\u2190</button><span class="mxbt">'+esc(MX.vt)+'</span></div>';
   h+='<div class="mxvt">'+vts.map(g=>'<button class="mxvtb'+(g===MX.vt?' on':'')+'" onclick="mxVt(\''+mxQ(g)+'\')">'+esc(g)+'</button>').join('')+'</div>';
   h+='<div class="mxh1">'+esc(MX.seg)+'</div>';
   h+='<div class="mxsub">'+ppl+' people in '+off.size+' country offices</div>';
