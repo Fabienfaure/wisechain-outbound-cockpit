@@ -131,7 +131,21 @@ function majorsMissing(v){
   return (MAJORS[v]||[]).filter(m=>{const k=m.toLowerCase().replace(/[^a-z0-9]/g,'');return ![...have].some(h=>h.includes(k)||k.includes(h))});
 }
 function brandsSilentIn(v,cn){
-  return fcos().filter(c=>c.v===v && !c.byc[cn] && Object.keys(c.byc).some(k=>k!=='Unknown'&&k!==HQK));
+  /* one card per operating group; a group counts as present in cn when any member has people there or sits there */
+  const present=new Set();
+  fcos().forEach(c=>{if(c.v===v&&(c.byc[cn]||c.hqc===cn))present.add(c.pg||c.co)});
+  const groups={};
+  fcos().forEach(c=>{
+    if(c.v!==v)return;
+    const g=c.pg||c.co;
+    if(present.has(g))return;
+    const ws=Object.keys(c.byc).filter(k=>k!=='Unknown'&&k!==HQK);
+    if(!ws.length)return;
+    const e=groups[g]=groups[g]||{co:g,where:new Set(),members:0};
+    e.members++;
+    ws.forEach(k=>e.where.add(k));
+  });
+  return Object.values(groups).map(e=>({co:e.co,where:Array.from(e.where).slice(0,3),members:e.members}));
 }
 
 const SEQS=[];
@@ -459,6 +473,56 @@ function bvPage(g){
   return '<div class="vsplit"><div class="vcol left">'+L+'</div><div class="vcol">'+R+'</div></div>';
 }
 /* vertical entry: LEFT the vertical's countries \u00b7 RIGHT brands on top, people below */
+/* cascade drawers: open on first sight, then stay closed until asked */
+function dwSeen(id){try{return localStorage.getItem('wc_dw_'+id)==='1'}catch(e){return false}}
+function dwMark(id){try{localStorage.setItem('wc_dw_'+id,'1')}catch(e){}}
+function drawer(id,label,title,peek,body){
+  const seen=dwSeen(id); if(!seen)dwMark(id);
+  return '<details class="dw"'+(seen?'':' open')+'><summary><span class="chev">\u25b6</span><span class="dwlayer">'+label+'</span><b>'+title+'</b><span class="dwpeek">'+peek+'</span></summary><div class="dwb">'+body+'</div></details>';
+}
+function icpPanel(v){
+  const p=PROFILES[v]; if(!p)return '';
+  let b='';
+  if(p.description)b+='<p style="margin:2px 0 6px">'+esc(p.description)+'</p>';
+  b+='<div class="fitrow"><span class="fitbox"><b>'+(p.atlas_fit==null?'\u2014':p.atlas_fit)+'</b>ATLAS</span><span class="fitbox"><b>'+(p.s1_fit==null?'\u2014':p.s1_fit)+'</b>S1</span><span class="fitbox"><b>'+(p.s2_fit==null?'\u2014':p.s2_fit)+'</b>S2</span>'+(p.fit_verdict?'<span class="fitbox verdict">'+esc(p.fit_verdict)+'</span>':'')+'</div>';
+  const rows=[['Who',p.who_intervenes],['Route',p.route_to_site],['Tools',p.tools],['Spares',p.spares],['PPE',p.ppe],['Vans',p.van_fitout]].filter(r=>r[1]);
+  if(rows.length)b+='<div class="kv2">'+rows.map(r=>'<span class="k2">'+r[0]+'</span><span>'+esc(r[1])+'</span>').join('')+'</div>';
+  const by=(BUYERS[v]||[]).slice().sort((a,b2)=>(a.position||0)-(b2.position||0));
+  if(by.length)b+='<div class="dwsub">Buyer profiles</div>'+by.map(x=>'<div class="buyrow"><b>'+esc(x.role)+'</b>'+(x.lang&&x.lang!=='EN'?'<span class="pill">'+esc(x.lang)+'</span>':'')+(x.search_string?'<span class="mono2">'+esc(x.search_string)+'</span>':'')+'</div>').join('');
+  if(p.proof_line)b+='<div class="proofline">'+esc(p.proof_line)+'</div>';
+  return drawer('icp_'+v,'SEGMENT \u00b7 ICP',esc(v),esc((p.fit_verdict||'')+' \u00b7 '+(p.qa_status||'draft')),b);
+}
+function diagBlock(name,full){
+  const d=IDIAG[name], ss=ISIG[name]||[];
+  const fresh=ss.filter(x=>x.status==='fresh').length, dm=ss.filter(x=>x.dm_ready).length;
+  let b='<div class="diagblk"><div class="diaghead" role="button" tabindex="0" onclick="go({co:\''+name.replace(/'/g,"\\'")+'\'})"><b>'+esc(name)+'</b><span class="n">'+fresh+' fresh signals'+(dm?' \u00b7 '+dm+' DM-ready':'')+(d?' \u00b7 diagnosis v'+d.version+(d.owner_function?' \u00b7 owner: '+esc(d.owner_function):''):'')+'</span></div>';
+  if(d){
+    b+=d.probs.map(p=>'<div class="probrow"><span class="rk">'+p.rank+'</span><span>'+esc(p.problem)+'</span><span class="pill '+(p.confidence==='sure'?'psure':'punsure')+'">'+p.confidence+'</span></div>').join('');
+    if(d.first_move)b+='<div class="fmove"><b>First move</b>'+esc(d.first_move)+'</div>';
+    if(d.declined_pitch)b+='<div class="dpitch"><b>Declined pitch</b>'+esc(d.declined_pitch)+'</div>';
+  }
+  if(full&&ss.length){
+    b+='<div class="dwsub">Signals</div>'+ss.map(g=>'<div class="sigrow"><span class="sigtype">'+esc(g.signal_type)+'</span><span>'+esc(g.observation)+(g.dm_ready?' <span class="pill pdm">DM-ready</span>':'')+(g.status==='stale'?' <span class="pill pstale">stale</span>':'')+'</span><span class="sigmeta">sweep '+esc(g.sweeper||'')+' \u00b7 round '+(g.round||1)+' \u00b7 '+esc(g.recency||'')+' \u00b7 '+esc(g.confidence||'')+(g.source_url?' \u00b7 <a href="'+esc(g.source_url)+'" target="_blank" rel="noopener">source</a>':'')+'</span></div>').join('');
+  }
+  return b+'</div>';
+}
+function signalsPanel(v){
+  const items=fcos().filter(c=>c.v===v&&(IDIAG[c.co]||(ISIG[c.co]||[]).length));
+  if(!items.length)return '';
+  const body=items.map(c=>diagBlock(c.co,false)).join('');
+  return drawer('sig_'+v,'SIGNALS \u00b7 DIAGNOSES',esc(v),items.length+(items.length===1?' account':' accounts')+' with evidence',body);
+}
+function acctPanel(name){
+  const x=ICTX[name], d=IDIAG[name], ss=ISIG[name]||[];
+  if(!x&&!d&&!ss.length)return '';
+  let b='';
+  if(x){
+    b+='<div class="kv2">'+[['Unit',x.unit_label],['Locus',x.decision_locus],['Model',x.service_model],['Toolscape',x.toolscape]].filter(r=>r[1]).map(r=>'<span class="k2">'+r[0]+'</span><span>'+esc(r[1])+'</span>').join('')+'</div>';
+    if(x.context_brief)b+='<div class="proofline">'+esc(x.context_brief)+'</div>';
+  }
+  b+=diagBlock(name,true);
+  return '<div style="padding:10px 14px 0">'+drawer('acct_'+name,'ACCOUNT \u00b7 CONTEXT, DIAGNOSIS, SIGNALS','',(x?esc(x.decision_locus+' \u00b7 '+x.service_model):(ss.length+' signals')),b)+'</div>';
+}
 function vertPage(v){
   const cos=fcos().filter(c=>c.v===v);
   const byC={};
@@ -470,7 +534,7 @@ function vertPage(v){
       const s=byC[k]=byC[k]||{ppl:0,cos:new Set(),seq:0,fo:0};
       s.ppl++; if(INSEQ.includes(p.st))s.seq++; });
   });
-  let L='<div class="secttl">'+esc(v)+' \u00b7 countries</div>';
+  let L=icpPanel(v)+signalsPanel(v)+'<div class="secttl">'+esc(v)+' \u00b7 countries</div>';
   groupRegions(sortEnt(Object.entries(byC),s=>s.ppl)).forEach(([r,ents])=>{
     L+=regSep(r,ents.length+(ents.length===1?' country':' countries'))+'<div class="grid">';
     ents.forEach(([cn,s])=>{
@@ -642,15 +706,14 @@ function companyList(v,cn){
       (c.pg?'<div class="meta">'+esc(c.pg)+' group</div>':'')+
       '<div class="meta">'+Object.entries(m).map(([r,n])=>r+' '+n).join(' \u00b7 ')+'</div></div>';
   };
-  let L='';
+  let L=icpPanel(v)+signalsPanel(v);
   L+='<div class="secttl">In sequences <span class="n">'+motion.length+' brands with people staged or live</span></div><div class="colist" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr))">'+ (motion.map(card).join('')||'<div class="cocard ghost" style="opacity:.7">none yet</div>') +'</div>';
   L+='<div class="secttl warn">Zero contact <span class="n">'+zero.length+' brands with names, untouched</span></div><div class="colist" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr))">'+ (zero.map(card).join('')||'<div class="cocard ghost">none</div>') +'</div>';
   const silent=brandsSilentIn(v,cn), maj=majorsMissing(v);
   if(silent.length||maj.length){
     L+='<div class="secttl warn">Missing in '+esc(cn)+' <span class="n">running this vertical elsewhere</span></div><div class="colist" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr))">';
     silent.forEach(c=>{
-      const where=Object.keys(c.byc).filter(k=>k!=='Unknown').slice(0,3);
-      L+='<div class="cocard zero"><div class="nm">'+esc(c.co)+'</div><div class="meta">names in '+where.join(', ')+'</div>'+
+      L+='<div class="cocard zero"><div class="nm">'+esc(c.co)+'</div><div class="meta">group \u00b7 names in '+c.where.join(', ')+(c.members>1?' \u00b7 '+c.members+' entities':'')+'</div>'+
         '<button class="rsrch" onclick="event.stopPropagation();openResearch(\''+v.replace(/'/g,"\\'")+'\',\''+cn.replace(/'/g,"\\'")+'\')">\u26a1 Research</button></div>';
     });
     maj.forEach(m=>{
@@ -729,6 +792,7 @@ function companyPage(coName){
   L+='<div class="fpchips" style="padding:0 14px;margin-top:8px">'+
     (vIn?'<button class="fpc" onclick="axis=\'v\';path={v:\''+c.v.replace(/'/g,"\\'")+'\',cn:\''+bk.replace(/'/g,"\\'")+'\',co:null,rf:null,bv:null};render()">'+esc(c.v)+' in '+esc(bk)+' \u00b7 '+vIn+' companies</button>':'')+
     '<button class="fpc" onclick="axis=\'v\';path={v:\''+c.v.replace(/'/g,"\\'")+'\',cn:null,co:null,rf:null,bv:null};render()">'+esc(c.v)+' worldwide \u00b7 '+vAll+' companies</button></div>';
+  L+=acctPanel(c.co);
   L+='<div class="secttl">Countries</div><div class="grid" style="max-width:none;margin:10px 0;padding:0 14px;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px">';
   const ordered=Object.entries(c.byc).sort((a,b)=>{
     if(a[0]===HQK)return -1; if(b[0]===HQK)return 1;
@@ -885,6 +949,7 @@ async function fetchAll(table,cols){
   return out;
 }
 let SEQROWS=[],STEPROWS=[],APPROVED={};
+let PROFILES={},BUYERS={},ICTX={},IDIAG={},ISIG={};
 async function loadData(){
   const [cos,ppl,seqs,steps,appr,tgt,favs]=await Promise.all([
     fetchAll('companies','id,name,parent_group,segment_name,vertical,play,hq_lat,hq_lng,hq_country,fitout_certainty,fitout_evidence,notion_status'),
@@ -903,6 +968,22 @@ async function loadData(){
   }
   FAVS={vertical:new Set(),country:new Set()};
   (favs||[]).forEach(f=>{if(FAVS[f.kind])FAVS[f.kind].add(f.name)});
+  const [profs,buyers,ctxs,diags,probs,sigs]=await Promise.all([
+    fetchAll('segment_profiles','segment_name,description,fit_verdict,atlas_fit,s1_fit,s2_fit,who_intervenes,route_to_site,tools,spares,ppe,van_fitout,proof_line,qa_status'),
+    fetchAll('segment_buyers','segment_name,role,lang,search_string,position'),
+    fetchAll('account_context','company_id,unit_label,decision_locus,service_model,context_brief,toolscape,qa_status'),
+    fetchAll('account_diagnoses','id,company_id,version,owner_function,declined_pitch,first_move,qa_status'),
+    fetchAll('diagnosis_problems','diagnosis_id,rank,problem,confidence'),
+    fetchAll('account_signals','company_id,signal_type,observation,source_url,recency,confidence,dm_ready,status,sweeper,round')
+  ]);
+  PROFILES={};(profs||[]).forEach(p=>{PROFILES[p.segment_name]=p});
+  BUYERS={};(buyers||[]).forEach(b=>{(BUYERS[b.segment_name]=BUYERS[b.segment_name]||[]).push(b)});
+  const idName={};cos.forEach(c=>{idName[c.id]=c.name});
+  ICTX={};(ctxs||[]).forEach(x=>{const n=idName[x.company_id];if(n)ICTX[n]=x});
+  IDIAG={};const byDid={};(diags||[]).forEach(d=>{const n=idName[d.company_id];if(!n)return;d.probs=[];byDid[d.id]=d;IDIAG[n]=d});
+  (probs||[]).forEach(p=>{const d=byDid[p.diagnosis_id];if(d)d.probs.push(p)});
+  Object.keys(IDIAG).forEach(n=>IDIAG[n].probs.sort((a,b)=>a.rank-b.rank));
+  ISIG={};(sigs||[]).forEach(g=>{const n=idName[g.company_id];if(!n)return;(ISIG[n]=ISIG[n]||[]).push(g)});
   const byName={};
   cos.forEach(c=>{byName[c.name]={co:c.name,v:c.segment_name||'Unmapped',play:c.play||'ATLAS',pg:c.parent_group||null,lat:c.hq_lat,lng:c.hq_lng,hqc:c.hq_country||null,fo:c.fitout_certainty||null,foe:c.fitout_evidence||null,ns:c.notion_status||null,vt:c.vertical||'Unmapped',n:0,byc:{},ppl:[]}});
   ppl.forEach(p=>{
