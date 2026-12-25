@@ -381,6 +381,41 @@ async function saveStep(){
 let MXON=false, MX={vt:null,seg:null,reg:null,sel:null,tab:'matrix',seqIdx:0,done:null,level:'top',treg:'Global',lens:'gtm'};
 let SETON=false;
 function mxLens(l){ MX.lens=l; render() }
+let GAPQ=new Set();
+function mxGap(seg,cn){ MX.gap={seg:seg,cn:cn}; MX.tab='gap'; render() }
+async function mxGapOrder(){
+  const g=MX.gap; const co=fcos().find(c=>c.v===g.seg)||{};
+  const ok=await writeIntent('research_gap',{segment:g.seg,country:g.cn,vertical:co.vt||null,method:'double double',target:'companies + people for this intersection'});
+  if(ok){GAPQ.add(g.seg+'|'+g.cn);render()}
+}
+async function mxGapVerdict(v){
+  const g=MX.gap;
+  const {error}=await sb.from('cell_verdicts').upsert({segment_name:g.seg,country:g.cn,verdict:v,verified_by:'cockpit',verified_at:new Date().toISOString()},{onConflict:'segment_name,country'});
+  if(error){flash('write failed: '+error.message);return}
+  if(v==='verified_empty')VERD[g.seg+'|'+g.cn]=true; else delete VERD[g.seg+'|'+g.cn];
+  render();
+}
+function gapPage(){
+  const g=MX.gap; const p=PROFILES[g.seg]; const vfd=VERD[g.seg+'|'+g.cn]; const q=GAPQ.has(g.seg+'|'+g.cn);
+  let h='<div class="mx2 mxpage"><div class="mxtop"><button class="mxback" onclick="MX.tab=\'matrix\';render()" aria-label="Back">\u2190</button><span class="mxbt">Gap</span></div>';
+  h+='<div class="mxh1">'+esc(g.seg)+'</div><div class="mxsub">'+esc(g.cn)+' \u00b7 0 companies with people here</div>';
+  if(p&&p.description)h+='<div class="mxhint" style="margin-top:12px">'+esc(p.description)+'</div>';
+  if(!p)h+='<div class="mxhint" style="margin-top:12px">This segment has an empty ICP card too; the double double fills both.</div>';
+  if(vfd){
+    h+='<div class="mxsect">Verified empty</div><div class="mxhint">This intersection is checked and holds no addressable business for the segment. The gap scan passes over it.</div>';
+    h+='<button class="mxghost" style="text-align:left;padding-left:0" onclick="mxGapVerdict(\'open\')">Reopen the intersection</button>';
+  } else if(q){
+    h+='<div class="mxsect">Research ordered</div><div class="mxhint">The double double is queued: companies first, then people with roles, sources from 2024 or later. Results land in this cell.</div>';
+  } else {
+    h+='<div class="mxsect">Two ways to close this gap</div>';
+    h+='<button class="mxbig" onclick="mxGapOrder()">\u26a1 Order the research</button>';
+    h+='<div class="mxhint" style="margin:6px 0 16px">Finds the businesses with direct operations here and the people who run service, aftermarket and EHS.</div>';
+    h+='<button class="mxbig" style="background:var(--wc-surface);border:1px solid var(--wc-border);color:var(--wc-text)" onclick="mxGapVerdict(\'verified_empty\')">Mark verified empty</button>';
+    h+='<div class="mxhint" style="margin-top:6px">States that this segment has no addressable business in '+esc(g.cn)+'. The scan skips it from then on; a tap here reopens it.</div>';
+  }
+  h+='</div>';
+  return h;
+}
 function setToggle(){ SETON=!SETON; render() }
 function eur(n){ if(!n)return '\u00b7'; return '\u20ac'+(n>=1e6?(n/1e6).toFixed(n>=1e7?0:1)+'M':n>=1e3?Math.round(n/1e3)+'k':Math.round(n)) }
 function tamOf(seg){ const a=LENSA[seg]; if(!a||!a.units_per_office||!a.price_eur_unit_year)return 0; return a.units_per_office*a.price_eur_unit_year*(a.attach_rate||1) }
@@ -549,11 +584,13 @@ function mxVertView(){
   segs.forEach(sg=>{
     h+='<tr><td class="rowh2" title="'+esc(sg)+'" role="button" tabindex="0" onclick="mxOpenSeg(\''+mxQ(MX.vt)+'\',\''+mxQ(sg)+'\')">'+esc(sg)+'</td>';
     cols.forEach(cn=>{
-      let n,hc,disp; const base=cell[sg+'|'+cn]||0;
+      let n,hc,disp; const base=cell[sg+'|'+cn]||0; const vfd=!base&&VERD[sg+'|'+cn];
       if(MX.lens==='tam'){ n=cT[sg+'|'+cn]||0; hc=eurHeat(n); disp=eur(n) }
       else if(MX.lens==='rev'){ n=cR[sg+'|'+cn]||0; hc=eurHeat(n,true); disp=eur(n) }
       else { n=base; hc=n>6?'h4':n>3?'h3':n>1?'h2':n>0?'h1':'h0'; disp=n||'\u00b7' }
-      h+='<td><button class="mxcell2 '+hc+(MX.lens==='gtm'?'':' wide')+'" onclick="mxOpenSeg(\''+mxQ(MX.vt)+'\',\''+mxQ(sg)+'\''+(base?',\''+mxQ(cn)+'\'':'')+')">'+disp+'</button></td>';
+      if(vfd){hc='h0 vfd';disp='\u2205'}
+      const act=base?'mxOpenSeg(\''+mxQ(MX.vt)+'\',\''+mxQ(sg)+'\',\''+mxQ(cn)+'\')':'mxGap(\''+mxQ(sg)+'\',\''+mxQ(cn)+'\')';
+      h+='<td><button class="mxcell2 '+hc+(MX.lens==='gtm'?'':' wide')+'" title="'+(vfd?'verified empty':'')+'" onclick="'+act+'">'+disp+'</button></td>';
     });
     h+='</tr>';
   });
@@ -601,7 +638,8 @@ function settingsPage(){
 }
 function matrixPage(){
   let body;
-  if(MX.tab==='camp')body=mxCampView();
+  if(MX.tab==='gap')body=gapPage();
+  else if(MX.tab==='camp')body=mxCampView();
   else if(MX.tab==='done')body=mxDoneView();
   else if(MX.tab==='plays')body=mxPlaysView();
   else if(MX.tab==='campaigns')body=mxCampsView();
@@ -1336,7 +1374,7 @@ async function fetchAll(table,cols){
 }
 let SEQROWS=[],STEPROWS=[],APPROVED={};
 let PROFILES={},BUYERS={},ICTX={},IDIAG={},ISIG={};
-let LENSA={},DEALS=[];
+let LENSA={},DEALS=[],VERD={};
 async function loadData(){
   const [cos,ppl,seqs,steps,appr,tgt,favs]=await Promise.all([
     fetchAll('companies','id,name,parent_group,segment_name,vertical,play,hq_lat,hq_lng,hq_country,fitout_certainty,fitout_evidence,notion_status'),
@@ -1357,6 +1395,8 @@ async function loadData(){
   (favs||[]).forEach(f=>{if(FAVS[f.kind])FAVS[f.kind].add(f.name)});
   const [lensa,deals]=await Promise.all([fetchAll('lens_assumptions','segment_name,unit_kind,units_per_office,price_eur_unit_year,attach_rate,qa_status'),fetchAll('deals','company_name,segment_name,country,product,stage,acv_eur,signed_on')]);
   LENSA={}; (lensa||[]).forEach(a=>{LENSA[a.segment_name]=a}); DEALS=deals||[];
+  const verd=await fetchAll('cell_verdicts','segment_name,country,verdict');
+  VERD={}; (verd||[]).forEach(v=>{if(v.verdict==='verified_empty')VERD[v.segment_name+'|'+v.country]=true});
   const [profs,buyers,ctxs,diags,probs,sigs]=await Promise.all([
     fetchAll('segment_profiles','segment_name,description,fit_verdict,atlas_fit,s1_fit,s2_fit,who_intervenes,route_to_site,tools,spares,ppe,van_fitout,proof_line,qa_status'),
     fetchAll('segment_buyers','segment_name,role,lang,search_string,position'),
