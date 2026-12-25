@@ -15,7 +15,7 @@
   /* Wisechain house system. Layout: dark top bar > tile keyboard drill (default); sequence editor overlays channel-true. Type: IBM Plex Sans for titles, Open Sans for content. */
   --wc-blue:#58BEEF; --wc-blue-l80:#dcf2fc; --wc-blue-l60:#b9e5f9; --wc-blue-d25:#129ede; --wc-blue-d50:#0C6994;
   --wc-dark:#2D323E; --wc-dark-grad:#3d4451; --wc-map:#232833; --wc-map-line:#39404f;
-  --wc-yellow:#FBB24C; --wc-yellow-l80:#fef0db;--wc-yellow-l60:#fde0b7;--wc-yellow-l40:#fdd194;--wc-yellow-d25:#f08e05; --wc-yellow-d50:#a05f04;
+  --wc-yellow:#FBB24C; --wc-yellow-l80:#fef0db;--wc-yellow-l60:#fde0b7;--wc-yellow-l40:#fdd194;--wc-yellow-d25:#f08e05;--wc-green-l80:#c2f5c2;--wc-green-l60:#9feb9f;--wc-green-l40:#6edd6e; --wc-yellow-d50:#a05f04;
   --wc-red:#D93235; --wc-red-l80:#f7d6d7; --wc-turq:#10A8A9; --wc-turq-l80:#c4f9f9; --wc-turq-d25:#0c7e7f;
   --wc-green:#00cc00; --wc-green-d25:#009900; --wc-green-d50:#006600;
   --wc-text:#1a1a1a; --wc-text-2:#6c757d; --wc-text-3:#9ca3af;
@@ -84,19 +84,14 @@ details.dw .dwb{padding:4px 14px 12px;font-size:.87rem}
 button:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--wc-blue);outline-offset:1px}
 </style>
 <header class="top">
-  <h1>Outbound Cockpit</h1><span class="mocktag" id="synctag">LIVE · Supabase</span>
+  <img class="brandmark" src="logo.png" alt=""><h1>Outbound Cockpit</h1><span class="mocktag" id="synctag">LIVE · Supabase</span>
   <button class="hbtn refresh" onclick="refreshData()" title="Reload everything from the database">&#10227; Refresh</button>
   <div class="seg" id="playseg">
     <button class="on" data-p="">All</button><button data-p="ATLAS">ATLAS</button><button data-p="SENTINEL">SENTINEL</button>
   </div>
   <button class="hbtn" onclick="openSeqList()">Sequences</button>
   <button class="hbtn" id="mxbtn" onclick="mxToggle()" title="Market by geography heat view">Matrix</button>
-  <div class="src">
-    <span class="lbl">Source</span>
-    <span class="pill-src on" id="src-pill">Wisechain Outbound DB</span>
-    <span class="pill-src">Lead Factory · 2 passes running</span>
-    <span class="pill-src">LinkedIn inbox · overlap guard</span>
-  </div>
+  <button class="hbtn gear" onclick="setToggle()" title="Settings" aria-label="Settings">⚙</button>
 </header>
 
 <style>
@@ -132,6 +127,19 @@ table.mxt2{border-collapse:separate;border-spacing:6px 8px;min-width:100%}
 .mxcell2.h3{background:var(--wc-yellow-l40)}
 .mxcell2.h4{background:var(--wc-yellow)}
 .mxcell2.dim{opacity:.4}
+.mxcell2.wide{width:auto;min-width:58px;padding:0 8px;font-size:.78rem}
+.mxcell2.g1{background:var(--wc-green-l80)}
+.mxcell2.g2{background:var(--wc-green-l60)}
+.mxcell2.g3{background:var(--wc-green-l40)}
+.mxcell2.g4{background:var(--wc-green);color:var(--wc-dark)}
+.brandmark{height:26px;width:auto;margin-right:2px}
+.hbtn.gear{margin-left:auto;font-size:1rem;padding:5px 10px}
+.setrow{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--wc-border-soft);flex-wrap:wrap}
+.setrow .sn{flex:1 1 200px;min-width:160px;font-family:var(--font-display);font-weight:600;font-size:.84rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.setrow select,.setrow input{font-family:var(--font-mono);font-size:.76rem;padding:7px 8px;border:1px solid var(--wc-border);border-radius:4px;background:var(--wc-surface)}
+.setrow input{width:90px}
+.setrow.deal span{font-family:var(--font-body);font-size:.78rem;color:var(--wc-text-2);min-width:70px}
+.setrow.deal b{font-family:var(--font-mono);color:var(--wc-green-d50)}
 .mxcell2.sel{background:var(--wc-dark);color:var(--wc-surface);opacity:1}
 .mxhint{font-family:var(--font-body);font-size:.78rem;color:var(--wc-text-3);margin:14px 2px 0;line-height:1.5}
 .mxfloat{position:fixed;left:50%;transform:translateX(-50%);bottom:88px;width:min(680px,calc(100% - 20px));background:var(--wc-surface);border-radius:999px;box-shadow:0 10px 36px rgba(0,0,0,.2);display:flex;align-items:center;gap:10px;padding:8px 8px 8px 6px;z-index:46}
@@ -375,7 +383,7 @@ body:has(.selbar) #gnav .mxnav{bottom:78px}
     <div class="err" id="l-err"></div>
   </div>
 </div>
-<script src="app.js?v=11"></script>
+<script src="app.js?v=12"></script>
 <script>
 /* Navigation chrome: history integration, in-app Back, Top, Refresh. */
 function toTop(){
