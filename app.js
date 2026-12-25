@@ -400,10 +400,49 @@ async function mxAddSave(kind){
   render();
 }
 function mxAddRow(kind,colsN){
-  if(MX.add===kind)
-    return '<tr><td class="rowh2"><input id="addname" class="addin" placeholder="'+(kind==='vertical'?'New vertical name':'New segment name')+'" onkeydown="if(event.key===\'Enter\')mxAddSave(\''+kind+'\')"></td>'+
-      '<td colspan="'+colsN+'" style="text-align:left"><button class="rsrch" onclick="mxAddSave(\''+kind+'\')">Save</button> <button class="rsrch" style="background:var(--wc-surface);border-color:var(--wc-border);color:var(--wc-text-2)" onclick="MX.add=null;render()">Cancel</button></td></tr>';
+  if(kind==='segment'&&MX.add===kind)
+    return '<tr><td class="rowh2"><input id="addname" class="addin" placeholder="New segment name" onkeydown="if(event.key===\'Enter\')mxAddSave(\'segment\')"></td>'+
+      '<td colspan="'+colsN+'" style="text-align:left"><button class="rsrch" onclick="mxAddSave(\'segment\')">Save</button> <button class="rsrch" style="background:var(--wc-surface);border-color:var(--wc-border);color:var(--wc-text-2)" onclick="MX.add=null;render()">Cancel</button></td></tr>';
   return '<tr><td class="rowh2"><button class="addrow" onclick="mxAdd(\''+kind+'\')">+ Add a '+kind+'</button></td><td colspan="'+colsN+'"></td></tr>';
+}
+function vertModal(){
+  if(MX.add!=='vertical')return '';
+  return '<div class="vmask" onclick="if(event.target===this){MX.add=null;render()}">'+
+    '<div class="vmodal" role="dialog" aria-label="New vertical">'+
+    '<div class="vmh"><span>New vertical</span><span class="vmreq">* = Required</span></div>'+
+    '<div class="vmsect">Information</div>'+
+    '<div class="vmgrid">'+
+    '<div class="vmf"><label><b class="req">*</b> Name</label><input id="nv-name" onkeydown="event.stopPropagation()"></div>'+
+    '<div class="vmf"><label>First segments, one per line</label><textarea id="nv-segs" rows="4" onkeydown="event.stopPropagation()"></textarea></div>'+
+    '<div class="vmf wide"><label>Description</label><textarea id="nv-desc" rows="3" onkeydown="event.stopPropagation()"></textarea></div>'+
+    '</div>'+
+    '<div class="vmfoot">'+
+    '<button class="vbtn ghost" onclick="MX.add=null;render()">Cancel</button>'+
+    '<button class="vbtn ghost" onclick="mxVertSave(false)">Save</button>'+
+    '<button class="vbtn main" onclick="mxVertSave(true)">\u26a1 Save and order the double double</button>'+
+    '</div></div></div>';
+}
+async function mxVertSave(research){
+  const gv=id=>{const e=document.getElementById(id);return e?e.value.trim():''};
+  const name=gv('nv-name'); if(!name){flash('Complete the name field.');return}
+  const desc=gv('nv-desc');
+  const segs=gv('nv-segs').split('\n').map(x=>x.trim()).filter(x=>x);
+  const {error}=await sb.from('verticals').insert({name:name,description:desc||null,qa_status:'draft',updated_by:'cockpit'});
+  if(error){flash('insert failed: '+error.message);return}
+  VLIST.push(name);
+  for(const sg of segs){
+    const r=await sb.from('segments').insert({name:sg,vertical_name:name,play:'ATLAS'});
+    if(r.error){flash('segment '+sg+': '+r.error.message)}else{
+      SEGLIST.push({name:sg,vertical_name:name});
+      await sb.from('lens_assumptions').upsert({segment_name:sg,unit_kind:'fleet_vans',updated_by:'cockpit'},{onConflict:'segment_name'});
+      LENSA[sg]=LENSA[sg]||{segment_name:sg,unit_kind:'fleet_vans',attach_rate:1};
+    }
+  }
+  if(research){
+    await writeIntent('research_vertical',{vertical:name,description:desc,segments:segs,method:'double double',target:'vertical brief, segment ICP cards, companies and people'});
+    flash('Research ordered. The night run and the GPT passes take it from here.');
+  }
+  MX.add=null; MX.vt=name; MX.level='vert'; render();
 }
 let GAPQ=new Set();
 function mxGap(seg,cn){ MX.gap={seg:seg,cn:cn}; MX.tab='gap'; render() }
@@ -458,17 +497,15 @@ function tamOf(seg){ const a=LENSA[seg]; if(!a||!a.units_per_office||!a.price_eu
 function lensReady(){ return Object.values(LENSA).some(a=>a.units_per_office&&a.price_eur_unit_year) }
 function eurHeat(n,g){ const p=g?'g':'h'; return n>=1e6?p+'4':n>=25e4?p+'3':n>=5e4?p+'2':n>0?p+'1':'h0' }
 function revAt(f){ return DEALS.filter(d=>d.stage==='signed'&&f(d)).reduce((a,d)=>a+(+d.acv_eur||0),0) }
-function lensRow(){ const L=[['gtm','GTM'],['tam','TAM \u20ac'],['rev','Revenue \u20ac']];
-  return '<div class="mxreg2" style="max-width:380px;margin-top:8px">'+L.map(x=>'<button class="'+(MX.lens===x[0]?'on':'')+'" onclick="mxLens(\''+x[0]+'\')">'+x[1]+'</button>').join('')+'</div>'+
-  (MX.lens==='tam'&&!lensReady()?'<div class="mxhint">TAM reads units and prices from Settings. Set them there and these cells fill live.</div>':'') }
+function lensHint(){ return (MX.lens==='tam'&&!lensReady())?'<div class="mxhint">TAM reads units and prices from Settings. Set them there and these cells fill live.</div>':'' }
 function segVtMap(cos){ const m={}; cos.forEach(c=>{ if(!m[c.v])m[c.v]=c.vt||'Unmapped' }); return m }
 let CAMPROWS=null;
-const MXREGS=['EU','NA','LATAM','MEA','APAC'];
-const MXEU=new Set(['Netherlands','Germany','France','Spain','Italy','United Kingdom','Switzerland','Belgium','Austria','Sweden','Denmark','Finland','Norway','Poland','Czech Republic','Ireland','Portugal','Romania','Greece','Hungary','Slovakia','Slovenia','Croatia','Bulgaria','Lithuania','Latvia','Estonia','Luxembourg','Turkey','Ukraine','Serbia','Iceland']);
+const MXREGS=['EU','NA','LATAM','MEA-T','APAC'];
+const MXEU=new Set(['Netherlands','Germany','France','Spain','Italy','United Kingdom','Switzerland','Belgium','Austria','Sweden','Denmark','Finland','Norway','Poland','Czech Republic','Ireland','Portugal','Romania','Greece','Hungary','Slovakia','Slovenia','Croatia','Bulgaria','Lithuania','Latvia','Estonia','Luxembourg','Ukraine','Serbia','Iceland']);
 const MXNA=new Set(['United States','Canada']);
 const MXLATAM=new Set(['Mexico','Brazil','Argentina','Chile','Colombia','Peru']);
-const MXMEA=new Set(['United Arab Emirates','Saudi Arabia','Qatar','Kuwait','Oman','Bahrain','Israel','Egypt','South Africa','Morocco','Nigeria','Kenya']);
-function regionOf(cn){ if(MXEU.has(cn))return 'EU'; if(MXNA.has(cn))return 'NA'; if(MXLATAM.has(cn))return 'LATAM'; if(MXMEA.has(cn))return 'MEA'; return 'APAC' }
+const MXMEA=new Set(['Turkey','T\u00fcrkiye','United Arab Emirates','Saudi Arabia','Qatar','Kuwait','Oman','Bahrain','Israel','Egypt','South Africa','Morocco','Nigeria','Kenya','Algeria','Tunisia']);
+function regionOf(cn){ if(MXEU.has(cn))return 'EU'; if(MXNA.has(cn))return 'NA'; if(MXLATAM.has(cn))return 'LATAM'; if(MXMEA.has(cn))return 'MEA-T'; return 'APAC' }
 const MXCC={'United States':'USA','United Kingdom':'GBR','Netherlands':'NLD','Germany':'DEU','France':'FRA','Spain':'ESP','Italy':'ITA','Switzerland':'CHE','Belgium':'BEL','Austria':'AUT','Sweden':'SWE','Denmark':'DNK','Finland':'FIN','Norway':'NOR','Poland':'POL','Czech Republic':'CZE','Czechia':'CZE','Ireland':'IRL','Portugal':'PRT','Romania':'ROU','Greece':'GRC','Hungary':'HUN','Slovakia':'SVK','Slovenia':'SVN','Croatia':'HRV','Bulgaria':'BGR','Lithuania':'LTU','Latvia':'LVA','Estonia':'EST','Luxembourg':'LUX','Turkey':'TUR','Ukraine':'UKR','Serbia':'SRB','Iceland':'ISL','Canada':'CAN','Mexico':'MEX','Brazil':'BRA','Argentina':'ARG','Chile':'CHL','Colombia':'COL','Peru':'PER','United Arab Emirates':'ARE','Saudi Arabia':'SAU','Qatar':'QAT','Kuwait':'KWT','Oman':'OMN','Bahrain':'BHR','Israel':'ISR','Egypt':'EGY','South Africa':'ZAF','Morocco':'MAR','Nigeria':'NGA','Kenya':'KEN','Algeria':'DZA','Japan':'JPN','South Korea':'KOR','Korea':'KOR','India':'IND','China':'CHN','Singapore':'SGP','Australia':'AUS','New Zealand':'NZL','Thailand':'THA','Malaysia':'MYS','Indonesia':'IDN','Vietnam':'VNM','Philippines':'PHL','Taiwan':'TWN','Hong Kong':'HKG'};
 function mxCC(cn){ return cn===HQK?'HQ':(MXCC[cn]||cn.slice(0,3)) }
 function mxToggle(){ MXON=!MXON; SETON=false; MX.sel=null; MX.tab='matrix'; MX.level='top'; render() }
@@ -530,14 +567,21 @@ async function mxLoadCamps(){
   CAMPROWS=data||[];
   if(MXON&&MX.tab==='campaigns')render();
 }
+function mxLensTab(l){ MX.lens=l; if(SETON||!MXON||MX.tab!=='matrix'){ SETON=false; MXON=true; MX.tab='matrix'; MX.sel=null; } render() }
 function mxNav(){
   if(MXON&&(MX.tab==='camp'||MX.tab==='done'))return '';
-  const act=MXON?MX.tab:null;
+  const act=(MXON&&!SETON)?MX.tab:null;
+  const mxAt=MXON&&!SETON&&MX.tab==='matrix';
   const icG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>';
+  const icTam='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><text x="17.5" y="21" font-size="10" stroke-width="0.6" text-anchor="middle" fill="currentColor">\u20ac</text></svg>';
+  const icArr='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><path d="M6.5 10v4a3 3 0 0 0 3 3h1.5"/><path d="M17.5 14v-4a3 3 0 0 0-3-3H13"/></svg>';
   const icM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>';
   const icS='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>';
+  const icGear='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>';
+  const lens=(l,lb,ic)=>'<button class="mxnb'+(mxAt&&MX.lens===l?' on':'')+'" onclick="mxLensTab(\''+l+'\')">'+ic+'<span>'+lb+'</span></button>';
   const it=(t,lb,ic)=>'<button class="mxnb'+(act===t?' on':'')+'" onclick="mxTab(\''+t+'\')">'+ic+'<span>'+lb+'</span></button>';
-  return '<div class="mxnav">'+it('matrix','Matrix',icG)+it('plays','Plays',icM)+it('campaigns','Campaigns',icS)+'</div>';
+  const st='<button class="mxnb'+(SETON?' on':'')+'" onclick="if(!SETON)setToggle()">'+icGear+'<span>Settings</span></button>';
+  return '<div class="mxnav">'+lens('gtm','GTM',icG)+lens('tam','TAM',icTam)+lens('rev','ARR',icArr)+'<span class="mxnd"></span>'+it('plays','Plays',icM)+it('campaigns','Campaigns',icS)+st+'</div>';
 }
 function mxLevelTop(){ MX.level='top'; MX.sel=null; render() }
 function mxLevelVert(){ MX.level='vert'; MX.sel=null; render() }
@@ -568,7 +612,7 @@ function mxTopView(){
   let h='<div class="mx2">';
   h+='<div class="mxh1" style="margin-top:14px">Market</div>';
   h+='<div class="mxsub">'+ppl+' people \u00b7 '+vts.length+' verticals \u00b7 '+segsAll+' segments</div>';
-  h+='<div style="height:10px"></div>'+mxRegRow(regs)+lensRow();
+  h+='<div style="height:10px"></div>'+mxRegRow(regs)+lensHint();
   h+='<div class="mxgridwrap"><table class="mxt2"><thead><tr><th class="rowh2"></th>';
   cols.forEach(cn=>{h+='<th><span class="mxcode" title="'+esc(cn)+'">'+esc(mxCC(cn))+'</span></th>'});
   h+='</tr></thead><tbody>';
@@ -617,7 +661,7 @@ function mxVertView(){
   h+='<div class="mxvt">'+vts.map(g=>'<button class="mxvtb'+(g===MX.vt?' on':'')+'" onclick="mxOpenVert(\''+mxQ(g)+'\')">'+esc(g)+'</button>').join('')+'</div>';
   h+='<div class="mxh1">'+esc(MX.vt)+'</div>';
   h+='<div class="mxsub">'+ppl+' people \u00b7 '+segs.length+' segments \u00b7 '+inVt.length+' companies</div>';
-  h+='<div style="height:10px"></div>'+mxRegRow(regs)+lensRow();
+  h+='<div style="height:10px"></div>'+mxRegRow(regs)+lensHint();
   if(!cols.length){
     h+='<div class="mxgridwrap"><table class="mxt2"><tbody>';
     segs.forEach(sg=>{h+='<tr><td class="rowh2" role="button" tabindex="0" onclick="mxOpenSeg(\''+mxQ(MX.vt)+'\',\''+mxQ(sg)+'\')">'+esc(sg)+'</td><td></td></tr>'});
@@ -726,7 +770,7 @@ function matrixPage(){
   else if(MX.tab==='plays')body=mxPlaysView();
   else if(MX.tab==='campaigns')body=mxCampsView();
   else body=(MX.level==='top')?mxTopView():(MX.level==='vert')?mxVertView():mxMatrixView();
-  return body;
+  return body+vertModal();
 }
 function mxMatrixView(){
   const cos=fcos();
@@ -762,7 +806,7 @@ function mxMatrixView(){
   h+='<div class="mxsub">'+ppl+' people in '+off.size+' country offices</div>';
   h+='<div class="mxchips">'+segs.map(sg=>'<button class="mxchip'+(sg===MX.seg?' on':'')+'" onclick="mxSeg(\''+mxQ(sg)+'\')">'+esc(sg)+'</button>').join('')+'</div>';
   if(regs.length>1) h+='<div class="mxreg2">'+regs.map(r=>'<button class="'+(r===MX.reg?'on':'')+'" onclick="mxReg(\''+mxQ(r)+'\')">'+esc(r)+'</button>').join('')+'</div>';
-  h+=lensRow();
+  h+=lensHint();
   if(!allCols.length){ h+='<div class="mxhint">This segment has placed people in another region, or none yet. The classic pages enrich it.</div></div>'; return h }
   const sel=MX.sel;
   h+='<div class="mxgridwrap"><table class="mxt2"><thead><tr><th class="rowh2"></th>';
