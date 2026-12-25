@@ -109,6 +109,12 @@ button:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px s
 .mxchips{display:flex;gap:8px;overflow-x:auto;margin:14px 0 4px;padding-bottom:2px;scrollbar-width:none}
 .mxchip{font-family:var(--font-display);font-weight:600;font-size:.85rem;padding:10px 18px;border-radius:999px;border:none;background:var(--wc-border-soft);color:var(--wc-text);cursor:pointer;white-space:nowrap}
 .mxchip.on{background:var(--wc-dark);color:var(--wc-surface)}
+.mxctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+.mxctl .mxreg2{margin-top:0}
+.mxreg2.srt{max-width:none;flex:0 0 auto}
+.mxreg2.srt button{padding:8px 14px;font-size:.76rem}
+.mxedit{margin-left:auto;font-family:var(--font-display);font-weight:600;font-size:.8rem;padding:9px 16px;border-radius:999px;border:1px solid var(--wc-border);background:var(--wc-surface);color:var(--wc-text);cursor:pointer}
+.mxedit:hover{border-color:var(--wc-blue);color:var(--wc-blue-d50)}
 .mxreg2{display:flex;background:var(--wc-border-soft);border-radius:999px;padding:3px;margin:10px 0 6px;max-width:560px}
 .mxreg2 button{flex:1;font-family:var(--font-display);font-weight:600;font-size:.8rem;padding:8px 10px;border:none;border-radius:999px;background:none;color:var(--wc-text-2);cursor:pointer;white-space:nowrap}
 .mxreg2 button.on{background:var(--wc-surface);color:var(--wc-text);box-shadow:0 2px 8px rgba(0,0,0,.08)}
@@ -432,7 +438,7 @@ body:has(.selbar) #gnav .mxnav{bottom:78px}
     <div class="err" id="l-err"></div>
   </div>
 </div>
-<script src="app.js?v=18"></script>
+<script src="app.js?v=19"></script>
 <script>
 /* Navigation chrome: history integration, in-app Back, Top, Refresh. */
 function toTop(){

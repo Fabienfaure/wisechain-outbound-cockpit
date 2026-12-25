@@ -378,7 +378,7 @@ async function saveStep(){
 }
 
 /* ===== Matrix: market x geography, Lovable navigation on live data ===== */
-let MXON=false, MX={vt:null,seg:null,reg:null,sel:null,tab:'matrix',seqIdx:0,done:null,level:'top',treg:'Global',lens:'gtm'};
+let MXON=false, MX={vt:null,seg:null,reg:null,sel:null,tab:'matrix',seqIdx:0,done:null,level:'top',treg:'Global',lens:'gtm',srt:'n'};
 let SETON=false;
 function mxLens(l){ MX.lens=l; render() }
 function mxAdd(kind){ MX.add=kind; render() }
@@ -502,11 +502,11 @@ function segVtMap(cos){ const m={}; cos.forEach(c=>{ if(!m[c.v])m[c.v]=c.vt||'Un
 let CAMPROWS=null;
 const MXREGS=['EU','NA','LATAM','MEA-T','APAC'];
 const MXEU=new Set(['Netherlands','Germany','France','Spain','Italy','United Kingdom','Switzerland','Belgium','Austria','Sweden','Denmark','Finland','Norway','Poland','Czech Republic','Ireland','Portugal','Romania','Greece','Hungary','Slovakia','Slovenia','Croatia','Bulgaria','Lithuania','Latvia','Estonia','Luxembourg','Ukraine','Serbia','Iceland']);
-const MXNA=new Set(['United States','Canada']);
-const MXLATAM=new Set(['Mexico','Brazil','Argentina','Chile','Colombia','Peru']);
-const MXMEA=new Set(['Turkey','T\u00fcrkiye','United Arab Emirates','Saudi Arabia','Qatar','Kuwait','Oman','Bahrain','Israel','Egypt','South Africa','Morocco','Nigeria','Kenya','Algeria','Tunisia']);
+const MXNA=new Set(['United States','Canada','Mexico']);
+const MXLATAM=new Set(['Brazil','Argentina','Chile','Colombia','Peru']);
+const MXMEA=new Set(['Turkey','T\u00fcrkiye','United Arab Emirates','Saudi Arabia','Qatar','Kuwait','Oman','Bahrain','Israel','Egypt','South Africa','Morocco','Nigeria','Kenya','Algeria','Tunisia','Ivory Coast','C\u00f4te d\u2019Ivoire','Senegal','Gabon','Cameroon','Ghana','DR Congo','Congo']);
 function regionOf(cn){ if(MXEU.has(cn))return 'EU'; if(MXNA.has(cn))return 'NA'; if(MXLATAM.has(cn))return 'LATAM'; if(MXMEA.has(cn))return 'MEA-T'; return 'APAC' }
-const MXCC={'United States':'USA','United Kingdom':'GBR','Netherlands':'NLD','Germany':'DEU','France':'FRA','Spain':'ESP','Italy':'ITA','Switzerland':'CHE','Belgium':'BEL','Austria':'AUT','Sweden':'SWE','Denmark':'DNK','Finland':'FIN','Norway':'NOR','Poland':'POL','Czech Republic':'CZE','Czechia':'CZE','Ireland':'IRL','Portugal':'PRT','Romania':'ROU','Greece':'GRC','Hungary':'HUN','Slovakia':'SVK','Slovenia':'SVN','Croatia':'HRV','Bulgaria':'BGR','Lithuania':'LTU','Latvia':'LVA','Estonia':'EST','Luxembourg':'LUX','Turkey':'TUR','Ukraine':'UKR','Serbia':'SRB','Iceland':'ISL','Canada':'CAN','Mexico':'MEX','Brazil':'BRA','Argentina':'ARG','Chile':'CHL','Colombia':'COL','Peru':'PER','United Arab Emirates':'ARE','Saudi Arabia':'SAU','Qatar':'QAT','Kuwait':'KWT','Oman':'OMN','Bahrain':'BHR','Israel':'ISR','Egypt':'EGY','South Africa':'ZAF','Morocco':'MAR','Nigeria':'NGA','Kenya':'KEN','Algeria':'DZA','Japan':'JPN','South Korea':'KOR','Korea':'KOR','India':'IND','China':'CHN','Singapore':'SGP','Australia':'AUS','New Zealand':'NZL','Thailand':'THA','Malaysia':'MYS','Indonesia':'IDN','Vietnam':'VNM','Philippines':'PHL','Taiwan':'TWN','Hong Kong':'HKG'};
+const MXCC={'United States':'USA','United Kingdom':'GBR','Netherlands':'NLD','Germany':'DEU','France':'FRA','Spain':'ESP','Italy':'ITA','Switzerland':'CHE','Belgium':'BEL','Austria':'AUT','Sweden':'SWE','Denmark':'DNK','Finland':'FIN','Norway':'NOR','Poland':'POL','Czech Republic':'CZE','Czechia':'CZE','Ireland':'IRL','Portugal':'PRT','Romania':'ROU','Greece':'GRC','Hungary':'HUN','Slovakia':'SVK','Slovenia':'SVN','Croatia':'HRV','Bulgaria':'BGR','Lithuania':'LTU','Latvia':'LVA','Estonia':'EST','Luxembourg':'LUX','Turkey':'TUR','Ukraine':'UKR','Serbia':'SRB','Iceland':'ISL','Canada':'CAN','Mexico':'MEX','Brazil':'BRA','Argentina':'ARG','Chile':'CHL','Colombia':'COL','Peru':'PER','United Arab Emirates':'ARE','Saudi Arabia':'SAU','Qatar':'QAT','Kuwait':'KWT','Oman':'OMN','Bahrain':'BHR','Israel':'ISR','Egypt':'EGY','South Africa':'ZAF','Morocco':'MAR','Nigeria':'NGA','Kenya':'KEN','Algeria':'DZA','Ivory Coast':'CIV','C\u00f4te d\u2019Ivoire':'CIV','Senegal':'SEN','Gabon':'GAB','Cameroon':'CMR','Ghana':'GHA','DR Congo':'COD','Congo':'COG','Tunisia':'TUN','Japan':'JPN','South Korea':'KOR','Korea':'KOR','India':'IND','China':'CHN','Singapore':'SGP','Australia':'AUS','New Zealand':'NZL','Thailand':'THA','Malaysia':'MYS','Indonesia':'IDN','Vietnam':'VNM','Philippines':'PHL','Taiwan':'TWN','Hong Kong':'HKG'};
 function mxCC(cn){ return cn===HQK?'HQ':(MXCC[cn]||cn.slice(0,3)) }
 function mxToggle(){ MXON=!MXON; SETON=false; MX.sel=null; MX.tab='matrix'; MX.level='top'; render() }
 function mxBtnSync(){ const b=document.getElementById('mxbtn'); if(b)b.classList.toggle('on',MXON);
@@ -588,9 +588,21 @@ function mxLevelTop(){ MX.level='top'; MX.sel=null; render() }
 function mxLevelVert(){ MX.level='vert'; MX.sel=null; render() }
 function mxOpenVert(vt){ MX.vt=vt; MX.level='vert'; MX.sel=null; render() }
 function mxOpenSeg(vt,seg,cn){ MX.vt=vt; MX.seg=seg; MX.level='seg'; MX.sel=cn?{co:null,cn:cn}:null; render() }
-function mxRegsOf(cos){ const rs=new Set(); cos.forEach(c=>Object.keys(c.byc).forEach(cn=>{ if(cn==='Unknown'||cn===HQK||SKIPC.has(cn))return; rs.add(regionOf(cn)) })); return MXREGS.filter(r=>rs.has(r)) }
-function mxColsFor(cos){ const t={}; cos.forEach(c=>Object.keys(c.byc).forEach(cn=>{ if(cn==='Unknown'||cn===HQK||SKIPC.has(cn))return; if(regionOf(cn)!==MX.reg)return; t[cn]=(t[cn]||0)+mxPpl(c,cn) })); return Object.keys(t).sort((a,b)=>t[b]-t[a]).slice(0,14) }
-function mxRegRow(regs){ return regs.length>1?'<div class="mxreg2">'+regs.map(r=>'<button class="'+(r===MX.reg?'on':'')+'" onclick="mxReg(\''+mxQ(r)+'\')">'+esc(r==='Middle East & Africa'?'MEA':r)+'</button>').join('')+'</div>':'' }
+function mxRegsOf(cos){ return MXREGS }
+function mxSrt(m){ MX.srt=m; render() }
+function mxColsFor(cos){
+  const t={}; cos.forEach(c=>Object.keys(c.byc).forEach(cn=>{ if(cn==='Unknown'||cn===HQK||SKIPC.has(cn))return; if(regionOf(cn)!==MX.reg)return; t[cn]=(t[cn]||0)+mxPpl(c,cn) }));
+  const fixed=TARGET.filter(cn=>regionOf(cn)===MX.reg&&!SKIPC.has(cn));
+  const extras=Object.keys(t).filter(cn=>fixed.indexOf(cn)<0).sort((a,b)=>t[b]-t[a]);
+  return fixed.concat(extras);
+}
+function mxRowSort(keys,val){ return MX.srt==='az'?keys.slice().sort((a,b)=>a.localeCompare(b)):keys.slice().sort((a,b)=>val(b)-val(a)) }
+function mxRegRow(regs){
+  const pills='<div class="mxreg2">'+regs.map(r=>'<button class="'+(r===MX.reg?'on':'')+'" onclick="mxReg(\''+mxQ(r)+'\')">'+esc(r)+'</button>').join('')+'</div>';
+  const srt='<div class="mxreg2 srt"><button class="'+(MX.srt!=='az'?'on':'')+'" onclick="mxSrt(\'n\')" title="Biggest first">123</button><button class="'+(MX.srt==='az'?'on':'')+'" onclick="mxSrt(\'az\')" title="Alphabetical">A\u2013Z</button></div>';
+  const ed=(MX.lens!=='gtm')?'<button class="mxedit" onclick="setToggle()">\u270e Edit the numbers</button>':'';
+  return '<div class="mxctl">'+pills+srt+ed+'</div>';
+}
 function mxTopView(){
   const cos=fcos();
   if(!cos.length) return '<div class="mx2"><div class="mxh1">Market</div><div class="mxsub">The filtered set holds no companies.</div></div>';
@@ -600,7 +612,7 @@ function mxTopView(){
   const vtT={};
   cos.forEach(c=>{ const vt=c.vt||'Unmapped'; vtT[vt]=(vtT[vt]||0)+c.n });
   VLIST.forEach(v=>{ if(!(v in vtT))vtT[v]=0 });
-  let vts=Object.keys(vtT).sort((a,b)=>vtT[b]-vtT[a]);
+  let vts=mxRowSort(Object.keys(vtT),k=>vtT[k]);
   vts=vts.filter(g=>g!=='Unmapped').concat(vts.indexOf('Unmapped')>=0?['Unmapped']:[]);
   const cell={}, cT={}, cR={};
   cos.forEach(c=>{ const vt=c.vt||'Unmapped';
@@ -646,7 +658,7 @@ function mxVertView(){
   let segs=[...new Set(inVt.map(c=>c.v))];
   const segPpl=sg=>inVt.filter(c=>c.v===sg).reduce((a,c)=>a+c.n,0);
   SEGLIST.forEach(x=>{ if(x.vertical_name===MX.vt&&segs.indexOf(x.name)<0)segs.push(x.name) });
-  segs.sort((a,b)=>segPpl(b)-segPpl(a));
+  segs=mxRowSort(segs,segPpl);
   const regs=mxRegsOf(inVt);
   if(regs.length&&regs.indexOf(MX.reg)<0) MX.reg=regs[0];
   const cols=mxColsFor(inVt);
@@ -789,13 +801,11 @@ function mxMatrixView(){
   inSeg.forEach(c=>{Object.keys(c.byc).forEach(cn=>{ if(cn==='Unknown'||cn===HQK||SKIPC.has(cn))return; regSet.add(regionOf(cn)) })});
   const regs=MXREGS.filter(r=>regSet.has(r));
   if(regs.length&&(!MX.reg||regs.indexOf(MX.reg)<0)) MX.reg=regs[0];
-  const cnTot={};
-  inSeg.forEach(c=>{Object.keys(c.byc).forEach(cn=>{ if(cn==='Unknown'||cn===HQK||SKIPC.has(cn))return; if(regionOf(cn)!==MX.reg)return; cnTot[cn]=(cnTot[cn]||0)+mxPpl(c,cn) })});
-  const cols=Object.keys(cnTot).sort((a,b)=>cnTot[b]-cnTot[a]).slice(0,14);
+  const cols=mxColsFor(inSeg);
   const hqAny=inSeg.some(c=>mxPpl(c,HQK)>0);
   const allCols=hqAny?cols.concat([HQK]):cols;
   const rows=inSeg.filter(c=>allCols.some(cn=>mxPpl(c,cn)>0)||(c.hqc&&cols.indexOf(c.hqc)>=0))
-    .sort((a,b)=>allCols.reduce((x,cn)=>x+mxPpl(b,cn),0)-allCols.reduce((x,cn)=>x+mxPpl(a,cn),0));
+    .sort((a,b)=>MX.srt==='az'?a.co.localeCompare(b.co):(allCols.reduce((x,cn)=>x+mxPpl(b,cn),0)-allCols.reduce((x,cn)=>x+mxPpl(a,cn),0)));
   let h='<div class="mx2">';
   h+='<div class="mxtop" style="padding:10px 0 0"><button class="mxback" onclick="mxLevelVert()" aria-label="Back to the vertical">\u2190</button><span class="mxbt">'+esc(MX.vt)+'</span></div>';
   h+='<div class="mxvt">'+vts.map(g=>'<button class="mxvtb'+(g===MX.vt?' on':'')+'" onclick="mxVt(\''+mxQ(g)+'\')">'+esc(g)+'</button>').join('')+'</div>';
@@ -1547,7 +1557,8 @@ async function loadData(){
   (favs||[]).forEach(f=>{if(FAVS[f.kind])FAVS[f.kind].add(f.name)});
   const [lensa,deals]=await Promise.all([fetchAll('lens_assumptions','segment_name,unit_kind,units_per_office,price_eur_unit_year,attach_rate,qa_status'),fetchAll('deals','company_name,segment_name,country,product,stage,acv_eur,signed_on')]);
   LENSA={}; (lensa||[]).forEach(a=>{LENSA[a.segment_name]=a}); DEALS=deals||[];
-  const [vl,sl]=await Promise.all([fetchAll('verticals','name'),fetchAll('segments','name,vertical_name')]);
+  const [vl,sl,tg]=await Promise.all([fetchAll('verticals','name'),fetchAll('segments','name,vertical_name'),fetchAll('target_countries','name,position')]);
+  if(tg&&tg.length)TARGET=tg.sort((a,b)=>(a.position||0)-(b.position||0)).map(x=>x.name);
   VLIST=(vl||[]).map(x=>x.name); SEGLIST=sl||[];
   const verd=await fetchAll('cell_verdicts','segment_name,country,verdict');
   VERD={}; (verd||[]).forEach(v=>{if(v.verdict==='verified_empty')VERD[v.segment_name+'|'+v.country]=true});
