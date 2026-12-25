@@ -218,8 +218,8 @@ function sortNames(names,getN){return names.sort((a,b)=>sortMode==='az'?a.locale
 function sortEnt(ent,getN){return ent.sort((a,b)=>sortMode==='az'?a[0].localeCompare(b[0]):getN(b[1])-getN(a[1]))}
 
 /* ================= navigation ================= */
-function go(p){ path={...path,...p}; render() }
-function home(){ path={v:null,cn:null,co:null,rf:null,bv:null}; render() }
+function go(p){ MXON=false; path={...path,...p}; render() }
+function home(){ MXON=false; path={v:null,cn:null,co:null,rf:null,bv:null}; render() }
 
 function renderCrumbs(){
   const c=document.getElementById('crumbs');
@@ -376,9 +376,96 @@ async function saveStep(){
   const {error}=await sb.from('sequence_steps').update({subject:subj?subj.innerText.trim():st.subject,body:body?body.innerText:st.row.body}).eq('id',st.row.id);
   flash(error?'save failed: '+error.message:'step saved');
 }
+
+/* ===== Matrix: market x geography heat view ===== */
+let MXON=false, MX={vt:null,seg:null,reg:null,sel:null};
+const MXREGS=['Europe','Americas','Middle East & Africa','APAC'];
+const MXEU=new Set(['Netherlands','Germany','France','Spain','Italy','United Kingdom','Switzerland','Belgium','Austria','Sweden','Denmark','Finland','Norway','Poland','Czech Republic','Ireland','Portugal','Romania','Greece','Hungary','Slovakia','Slovenia','Croatia','Bulgaria','Lithuania','Latvia','Estonia','Luxembourg','Turkey','Ukraine','Serbia','Iceland']);
+const MXAM=new Set(['United States','Canada','Mexico','Brazil','Argentina','Chile','Colombia','Peru']);
+const MXMEA=new Set(['United Arab Emirates','Saudi Arabia','Qatar','Kuwait','Oman','Bahrain','Israel','Egypt','South Africa','Morocco','Nigeria','Kenya']);
+function regionOf(cn){ if(MXEU.has(cn))return 'Europe'; if(MXAM.has(cn))return 'Americas'; if(MXMEA.has(cn))return 'Middle East & Africa'; return 'APAC' }
+const MXCC={'United States':'US','United Kingdom':'UK','Netherlands':'NL','Germany':'DE','France':'FR','Spain':'ES','Italy':'IT','Switzerland':'CH','Belgium':'BE','Austria':'AT','Sweden':'SE','Denmark':'DK','Finland':'FI','Norway':'NO','Poland':'PL','Czech Republic':'CZ','Ireland':'IE','Portugal':'PT','Romania':'RO','Greece':'GR','Hungary':'HU','Luxembourg':'LU','Turkey':'TR','Canada':'CA','Mexico':'MX','Brazil':'BR','Argentina':'AR','Chile':'CL','Colombia':'CO','United Arab Emirates':'AE','Saudi Arabia':'SA','Qatar':'QA','Kuwait':'KW','Oman':'OM','Israel':'IL','Egypt':'EG','South Africa':'ZA','Japan':'JP','South Korea':'KR','Korea':'KR','India':'IN','Singapore':'SG','Australia':'AU','New Zealand':'NZ','Thailand':'TH','Malaysia':'MY','Indonesia':'ID','Vietnam':'VN','Philippines':'PH','Taiwan':'TW','Hong Kong':'HK'};
+function mxCC(cn){ return MXCC[cn]||cn.slice(0,3) }
+function mxToggle(){ MXON=!MXON; MX.sel=null; render() }
+function mxBtnSync(){ const b=document.getElementById('mxbtn'); if(b)b.classList.toggle('on',MXON) }
+function mxQ(s){ return (s||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'") }
+function mxPpl(c,cn){ const m=c.byc[cn]; return m?Object.values(m).reduce((a,b)=>a+b,0):0 }
+function mxVt(g){ MX.vt=g; MX.seg=null; MX.reg=null; MX.sel=null; render() }
+function mxSeg(sg){ MX.seg=sg; MX.sel=null; render() }
+function mxReg(r){ MX.reg=r; MX.sel=null; render() }
+function mxSel(co,cn){ MX.sel={co:co,cn:cn}; render() }
+function mxOpenCo(){ if(!MX.sel)return; MXON=false; axis='v'; path={v:MX.seg,cn:MX.sel.cn===HQK?null:MX.sel.cn,co:MX.sel.co,rf:null,bv:null}; render() }
+function mxOpenCn(){ if(!MX.sel)return; MXON=false; axis='v'; path={v:MX.seg,cn:MX.sel.cn,co:null,rf:null,bv:null}; render() }
+function matrixPage(){
+  const cos=fcos();
+  let vts=[...new Set(cos.map(c=>c.vt||'Unmapped'))];
+  const vtPpl=g=>cos.filter(c=>(c.vt||'Unmapped')===g).reduce((a,c)=>a+c.n,0);
+  vts.sort((a,b)=>vtPpl(b)-vtPpl(a));
+  vts=vts.filter(g=>g!=='Unmapped').concat(vts.indexOf('Unmapped')>=0?['Unmapped']:[]);
+  if(!vts.length) return '<div class="mx"><div class="mxh1">Matrix</div><div class="mxsub">The filtered set holds no companies.</div></div>';
+  if(!MX.vt||vts.indexOf(MX.vt)<0) MX.vt=vts[0];
+  const inVt=cos.filter(c=>(c.vt||'Unmapped')===MX.vt);
+  let segs=[...new Set(inVt.map(c=>c.v))];
+  const segPpl=sg=>inVt.filter(c=>c.v===sg).reduce((a,c)=>a+c.n,0);
+  segs.sort((a,b)=>segPpl(b)-segPpl(a));
+  if(!MX.seg||segs.indexOf(MX.seg)<0) MX.seg=segs[0];
+  const inSeg=inVt.filter(c=>c.v===MX.seg);
+  let ppl=0; const off=new Set();
+  inSeg.forEach(c=>{Object.entries(c.byc).forEach(([cn,m])=>{ if(cn==='Unknown')return; ppl+=Object.values(m).reduce((a,b)=>a+b,0); if(cn!==HQK)off.add(c.co+'|'+cn) })});
+  const regSet=new Set();
+  inSeg.forEach(c=>{Object.keys(c.byc).forEach(cn=>{ if(cn==='Unknown'||cn===HQK||SKIPC.has(cn))return; regSet.add(regionOf(cn)) })});
+  const regs=MXREGS.filter(r=>regSet.has(r));
+  if(regs.length&&(!MX.reg||regs.indexOf(MX.reg)<0)) MX.reg=regs[0];
+  const cnTot={};
+  inSeg.forEach(c=>{Object.keys(c.byc).forEach(cn=>{ if(cn==='Unknown'||cn===HQK||SKIPC.has(cn))return; if(regionOf(cn)!==MX.reg)return; cnTot[cn]=(cnTot[cn]||0)+mxPpl(c,cn) })});
+  const cols=Object.keys(cnTot).sort((a,b)=>cnTot[b]-cnTot[a]).slice(0,14);
+  const hqAny=inSeg.some(c=>mxPpl(c,HQK)>0);
+  const rows=inSeg.filter(c=>cols.some(cn=>mxPpl(c,cn)>0)||(hqAny&&mxPpl(c,HQK)>0)||(c.hqc&&cols.indexOf(c.hqc)>=0))
+    .sort((a,b)=>cols.reduce((x,cn)=>x+mxPpl(b,cn),0)-cols.reduce((x,cn)=>x+mxPpl(a,cn),0));
+  let h='<div class="mx">';
+  h+='<div class="mxtabs">'+vts.map(g=>'<button class="mxtab'+(g===MX.vt?' on':'')+'" onclick="mxVt(\''+mxQ(g)+'\')">'+esc(g)+'</button>').join('')+'</div>';
+  h+='<div class="mxh1">'+esc(MX.seg)+'</div>';
+  h+='<div class="mxsub"><b>'+ppl+'</b> people in <b>'+off.size+'</b> country offices</div>';
+  h+='<div class="mxchips">'+segs.map(sg=>'<button class="mxchip'+(sg===MX.seg?' on':'')+'" onclick="mxSeg(\''+mxQ(sg)+'\')">'+esc(sg)+'</button>').join('')+'</div>';
+  if(regs.length>1) h+='<div class="mxreg">'+regs.map(r=>'<button class="'+(r===MX.reg?'on':'')+'" onclick="mxReg(\''+mxQ(r)+'\')">'+esc(r)+'</button>').join('')+'</div>';
+  if(!cols.length&&!hqAny){ h+='<div class="mxsub">No placed people in this segment yet.</div></div>'; return h }
+  h+='<div class="mxwrap"><table class="mxt"><thead><tr><th class="rowh">Company</th>';
+  cols.forEach(cn=>{h+='<th title="'+esc(cn)+'">'+esc(mxCC(cn))+'</th>'});
+  if(hqAny)h+='<th title="'+esc(HQK)+'">HQ</th>';
+  h+='</tr></thead><tbody>';
+  rows.forEach(c=>{
+    h+='<tr><td class="rowh" title="'+esc(c.co)+'">'+esc(c.co)+'</td>';
+    const cell=(cn)=>{
+      const n=mxPpl(c,cn);
+      const selOn=MX.sel&&MX.sel.co===c.co&&MX.sel.cn===cn;
+      if(!n)return '<td><span class="mxcell h0">\u00b7</span></td>';
+      const hc=n>7?'h4':n>3?'h3':n>1?'h2':'h1';
+      return '<td><span class="mxcell '+hc+(selOn?' sel':'')+'" role="button" tabindex="0" onclick="mxSel(\''+mxQ(c.co)+'\',\''+mxQ(cn)+'\')">'+n+'</span></td>';
+    };
+    cols.forEach(cn=>{h+=cell(cn)});
+    if(hqAny)h+=cell(HQK);
+    h+='</tr>';
+  });
+  h+='</tbody></table></div>';
+  if(MX.sel){
+    const c=inSeg.find(x=>x.co===MX.sel.co);
+    const n=c?mxPpl(c,MX.sel.cn):0;
+    const m=(c&&c.byc[MX.sel.cn])||{};
+    const brk=Object.entries(m).sort((a,b)=>b[1]-a[1]).map(([rf,k])=>k+' '+esc(rf)).join(' \u00b7 ');
+    h+='<div class="mxbar"><div><div class="t">'+esc(MX.sel.co)+' \u00b7 '+esc(MX.sel.cn===HQK?'HQ / International':MX.sel.cn)+'</div>'+
+      '<div class="s"><b>'+n+'</b> people'+(brk?' \u00b7 '+brk:'')+'</div></div>'+
+      '<div class="act"><button class="mxgo sec" onclick="mxOpenCn()">All companies here</button>'+
+      '<button class="mxgo" onclick="mxOpenCo()">Open the '+n+' people</button></div></div>';
+  }
+  h+='</div>';
+  return h;
+}
+
 function render(){
   renderCrumbs();
   const st=document.getElementById('stage');
+  mxBtnSync();
+  if(MXON){ st.style.overflow=''; st.innerHTML=matrixPage(); return }
   const atHome=(path.v===null&&path.cn===null&&path.co===null&&!path.rf&&!path.bv);
   st.style.overflow=(view==='tiles'&&!atHome)?'hidden':'';
   if(path.co!==null){ st.innerHTML=companyPage(path.co); return }
@@ -749,6 +836,7 @@ function groupPage(c,members){
   L+='<div class="fpchips" style="padding:0 14px;margin-top:8px">'+
     (vIn?'<button class="fpc" onclick="axis=\'v\';path={v:\''+sel.v.replace(/'/g,"\\'")+'\',cn:\''+bk2.replace(/'/g,"\\'")+'\',co:null,rf:null,bv:null};render()">'+esc(sel.v)+' in '+esc(bk2)+' \u00b7 '+vIn+' companies</button>':'')+
     '<button class="fpc" onclick="axis=\'v\';path={v:\''+sel.v.replace(/'/g,"\\'")+'\',cn:null,co:null,rf:null,bv:null};render()">'+esc(sel.v)+' worldwide \u00b7 '+vAll+' companies</button></div>';
+  L+=acctPanel(sel.co);
   const GSTY='<div class="grid" style="max-width:none;margin:10px 0;padding:0 14px;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px">';
   const card=(m,title,hq)=>{
     const here=m.co===sel.co;

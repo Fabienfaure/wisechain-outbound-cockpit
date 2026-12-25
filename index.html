@@ -90,6 +90,7 @@ button:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px s
     <button class="on" data-p="">All</button><button data-p="ATLAS">ATLAS</button><button data-p="SENTINEL">SENTINEL</button>
   </div>
   <button class="hbtn" onclick="openSeqList()">Sequences</button>
+  <button class="hbtn" id="mxbtn" onclick="mxToggle()" title="Market by geography heat view">Matrix</button>
   <div class="src">
     <span class="lbl">Source</span>
     <span class="pill-src on" id="src-pill">Wisechain Outbound DB</span>
@@ -99,6 +100,46 @@ button:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px s
 </header>
 
 <style>
+
+/* matrix view */
+.hbtn.on{background:var(--wc-blue-l80);border-color:var(--wc-blue);color:var(--wc-blue-d50)}
+.mx{max-width:1240px;margin:0 auto;padding:12px 18px 80px}
+.mxtabs{display:flex;gap:4px;overflow-x:auto;padding:4px 0;scrollbar-width:thin}
+.mxtab{font-family:var(--font-display);font-weight:600;font-size:.78rem;padding:6px 12px;border:none;background:none;color:var(--wc-text-2);cursor:pointer;white-space:nowrap;border-bottom:2px solid transparent}
+.mxtab.on{color:var(--wc-text);border-bottom-color:var(--wc-blue)}
+.mxh1{font-family:var(--font-display);font-weight:700;font-size:1.5rem;margin:10px 0 2px}
+.mxsub{font-family:var(--font-mono);font-size:.72rem;color:var(--wc-text-2)}
+.mxsub b{color:var(--wc-blue-d50)}
+.mxchips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 4px}
+.mxchip{font-family:var(--font-display);font-weight:600;font-size:.74rem;padding:6px 13px;border-radius:999px;border:1px solid var(--wc-border);background:var(--wc-surface);color:var(--wc-text-2);cursor:pointer;white-space:nowrap}
+.mxchip.on{background:var(--wc-dark);border-color:var(--wc-dark);color:var(--wc-surface)}
+.mxreg{display:inline-flex;border:1px solid var(--wc-border);border-radius:999px;overflow:hidden;margin:6px 0 12px}
+.mxreg button{font-family:var(--font-display);font-weight:600;font-size:.72rem;padding:6px 13px;border:none;background:var(--wc-surface);color:var(--wc-text-2);cursor:pointer}
+.mxreg button.on{background:var(--wc-blue-l80);color:var(--wc-blue-d50)}
+.mxwrap{overflow-x:auto;border:1px solid var(--wc-border);border-radius:6px;background:var(--wc-surface);margin-top:8px}
+table.mxt{border-collapse:separate;border-spacing:0;min-width:100%}
+.mxt th,.mxt td{padding:5px 7px;text-align:center;border-bottom:1px solid var(--wc-border-soft);font-size:.72rem}
+.mxt th{font-family:var(--font-display);font-weight:600;color:var(--wc-text-2);background:var(--wc-bg);position:sticky;top:0;z-index:2}
+.mxt td.rowh,.mxt th.rowh{position:sticky;left:0;background:var(--wc-surface);text-align:left;font-family:var(--font-display);font-weight:600;color:var(--wc-text);min-width:140px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;z-index:1;border-right:1px solid var(--wc-border-soft)}
+.mxt th.rowh{background:var(--wc-bg);z-index:3}
+.mxt tbody tr:hover td{background:var(--wc-surface-blue)}
+.mxt tbody tr:hover td.rowh{background:var(--wc-surface-blue)}
+.mxcell{display:inline-flex;min-width:30px;height:28px;align-items:center;justify-content:center;border-radius:6px;font-family:var(--font-mono);font-weight:600;font-size:.74rem;cursor:pointer;border:1px solid transparent;padding:0 6px}
+.mxcell.h0{color:var(--wc-text-3);cursor:default}
+.mxcell.h1{background:var(--wc-yellow-l80);color:var(--wc-yellow-d50)}
+.mxcell.h2{background:var(--wc-yellow-l60);color:var(--wc-yellow-d50)}
+.mxcell.h3{background:var(--wc-yellow-l40);color:var(--wc-yellow-d50)}
+.mxcell.h4{background:var(--wc-yellow);color:var(--wc-dark)}
+.mxcell.sel{border-color:var(--wc-dark);outline:2px solid var(--wc-dark)}
+.mxbar{position:sticky;bottom:10px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--wc-surface);border:1px solid var(--wc-border);border-radius:8px;padding:10px 14px;margin-top:12px;box-shadow:0 4px 16px rgba(0,0,0,.12)}
+.mxbar .t{font-family:var(--font-display);font-weight:700;font-size:.88rem}
+.mxbar .s{font-family:var(--font-mono);font-size:.72rem;color:var(--wc-text-2)}
+.mxbar .s b{color:var(--wc-blue-d50)}
+.mxbar .act{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.mxgo{font-family:var(--font-display);font-weight:600;font-size:.76rem;padding:8px 14px;border-radius:6px;border:none;background:var(--wc-dark);color:var(--wc-surface);cursor:pointer}
+.mxgo.sec{background:var(--wc-surface);color:var(--wc-blue-d50);border:1px solid var(--wc-border)}
+@media (max-width:720px){.mx{padding:10px 10px 70px}.mxt td.rowh,.mxt th.rowh{min-width:106px;max-width:132px;font-size:.68rem}.mxcell{min-width:26px;height:26px;font-size:.7rem}.mxbar .act{margin-left:0}}
+
 .crumbs{background:var(--wc-surface);border-bottom:1px solid var(--wc-border);padding:9px 18px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.8rem}
 .crumb{font-family:var(--font-display);font-weight:600;color:var(--wc-blue-d50);background:none;border:none;cursor:pointer;font-size:.8rem;padding:2px 4px}
 .crumb.backb{border:1px solid var(--wc-border);border-radius:4px;padding:3px 10px;margin-right:4px}
@@ -282,7 +323,7 @@ button:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px s
     <div class="err" id="l-err"></div>
   </div>
 </div>
-<script src="app.js"></script>
+<script src="app.js?v=3"></script>
 <script>
 /* Navigation chrome: history integration, in-app Back, Top, Refresh. */
 function toTop(){
