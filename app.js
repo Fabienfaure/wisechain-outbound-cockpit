@@ -496,7 +496,7 @@ async function loadOps(){
   OPSTAT={intents:sum,assignments:(ar.data||[]).length,camps:Object.values(g).sort((a,b)=>b.last.localeCompare(a.last))};
   if(SETON)render();
 }
-const APPV='26';
+const APPV='27';
 let SSRT={fin:['name',1],drv:['name',1],deal:['signed_on',-1]};
 function setSrt(t,k){ const c=SSRT[t]; SSRT[t]=(c[0]===k)?[k,-c[1]]:[k,(k==='name'||k==='company_name')?1:-1]; render() }
 function thSort(t,k,lb,num){ const c=SSRT[t]; const on=c[0]===k; return '<th'+(num?' class="tnum"':'')+'><button class="thb'+(on?' on':'')+'" onclick="setSrt(\''+t+'\',\''+k+'\')">'+lb+(on?(c[1]>0?' \u25b4':' \u25be'):'')+'</button></th>' }
@@ -649,6 +649,49 @@ async function mxLoadCamps(){
   if(MXON&&MX.tab==='campaigns')render();
 }
 function mxLensTab(l){ const here=MXON&&!SETON&&MX.tab==='matrix'; if(here&&MX.lens===l){ MX.level='top'; MX.sel=null; } MX.lens=l; if(!here){ SETON=false; MXON=true; MX.tab='matrix'; MX.sel=null; } render() }
+let AIM=null;
+function aiOpen(){ AIM={busy:false,q:'',reply:'',acts:[],err:''}; render(); setTimeout(()=>{const e=document.getElementById('ai-q'); if(e)e.focus()},60) }
+async function aiRun(){
+  const el=document.getElementById('ai-q'); const q=(el?el.value:'').trim(); if(!q||AIM.busy)return;
+  AIM.q=q; AIM.busy=true; AIM.err=''; AIM.reply=''; AIM.acts=[]; render();
+  try{
+    const {data,error}=await sb.functions.invoke('steward',{body:{command:q}});
+    if(error)AIM.err=error.message||'The steward is unreachable.';
+    else if(data&&data.error)AIM.err=data.error;
+    else{ AIM.reply=(data&&data.reply)||'Done.'; AIM.acts=((data&&data.actions)||[]).map(a=>Object.assign({undone:false},a));
+      if(AIM.acts.length)await loadData(); }
+  }catch(e){AIM.err=String(e)}
+  AIM.busy=false; render();
+}
+async function aiUndo(i){
+  const a=AIM.acts[i]; if(!a||a.undone||!a.prev)return;
+  let r;
+  if(a.verb==='move_company')r=await sb.from('companies').update({segment_name:a.prev.segment_name}).eq('name',a.target);
+  else if(a.verb==='set_assumption')r=await sb.from('lens_assumptions').update(a.prev).eq('segment_name',a.target);
+  else if(a.verb==='set_segment_vertical')r=await sb.from('segments').update({vertical_name:a.prev.vertical_name}).eq('name',a.target);
+  else return;
+  if(r.error){flash('undo failed: '+r.error.message);return}
+  if(a.id)await sb.from('steward_proposals').update({status:'undone',decided_at:new Date().toISOString()}).eq('id',a.id);
+  a.undone=true; flash('undone'); await loadData(); render();
+}
+function aiActLine(a){
+  if(a.verb==='move_company')return a.target+': '+(a.from_value||'?')+' \u2192 '+(a.to_value||'');
+  if(a.verb==='set_assumption')return a.target+': '+[(a.units!=null?'units '+a.units:''),(a.price!=null?'\u20ac'+a.price+' / unit / yr':'')].filter(x=>x).join(' \u00b7 ');
+  if(a.verb==='set_segment_vertical')return a.target+' \u2192 '+(a.to_value||'');
+  return a.verb+' '+a.target;
+}
+function aiModal(){
+  if(!AIM)return '';
+  let h='<div class="vmask" onclick="if(event.target===this){AIM=null;render()}"><div class="vmodal" role="dialog" aria-label="Ask AI">';
+  h+='<div class="vmh"><span>Ask AI</span><span class="vmreq">moves apply live \u00b7 each one has Undo</span></div>';
+  h+='<div class="vmf wide"><label>Command</label><input id="ai-q" value="'+esc(AIM.q)+'" onkeydown="event.stopPropagation(); if(event.key===\'Enter\')aiRun()"></div>';
+  if(AIM.err)h+='<div class="mxhint" style="color:#a91f22">'+esc(AIM.err)+'</div>';
+  if(AIM.reply)h+='<div class="mxhint">'+esc(AIM.reply)+'</div>';
+  if(AIM.acts.length){ h+='<div class="vmsect">Moves</div>'; AIM.acts.forEach((a,i)=>{
+    h+='<div style="display:flex;align-items:center;gap:8px;padding:6px 2px;border-bottom:1px solid #f1f3f5"><span style="flex:1;font-size:13px">'+esc(aiActLine(a))+'</span>'+(a.undone?'<span class="vmreq">undone</span>':'<button class="rsrch" onclick="aiUndo('+i+')">\u21a9 Undo</button>')+'</div>'; }) }
+  h+='<div class="vmfoot"><button class="vbtn ghost" onclick="AIM=null;render()">Close</button><button class="vbtn main" onclick="aiRun()"'+(AIM.busy?' disabled':'')+'>'+(AIM.busy?'Working\u2026':'Run')+'</button></div>';
+  h+='</div></div>'; return h;
+}
 function mxNav(){
   if(MXON&&(MX.tab==='camp'||MX.tab==='done'))return '';
   const act=(MXON&&!SETON)?MX.tab:null;
@@ -662,7 +705,9 @@ function mxNav(){
   const lens=(l,lb,ic)=>'<button class="mxnb'+(mxAt&&MX.lens===l?' on':'')+'" onclick="mxLensTab(\''+l+'\')">'+ic+'<span>'+lb+'</span></button>';
   const it=(t,lb,ic)=>'<button class="mxnb'+(act===t?' on':'')+'" onclick="mxTab(\''+t+'\')">'+ic+'<span>'+lb+'</span></button>';
   const st='<button class="mxnb'+(SETON?' on':'')+'" onclick="if(!SETON)setToggle()">'+icGear+'<span>Settings</span></button>';
-  return '<div class="mxnav">'+lens('gtm','GTM',icG)+lens('tam','TAM',icTam)+lens('rev','ARR',icArr)+'<span class="mxnd"></span>'+it('plays','Plays',icM)+it('campaigns','Campaigns',icS)+st+'</div>';
+  const icAI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg>';
+  const ai='<button class="mxnb'+(AIM?' on':'')+'" onclick="aiOpen()">'+icAI+'<span>Ask AI</span></button>';
+  return '<div class="mxnav">'+lens('gtm','GTM',icG)+lens('tam','TAM',icTam)+lens('rev','ARR',icArr)+'<span class="mxnd"></span>'+it('plays','Plays',icM)+it('campaigns','Campaigns',icS)+st+ai+'</div>';
 }
 function mxLevelTop(){ MX.level='top'; MX.sel=null; render() }
 function mxLevelVert(){ MX.level='vert'; MX.sel=null; render() }
@@ -949,7 +994,7 @@ function settingsPage(){
   h+='<div style="margin-top:14px"><button class="rsrch" onclick="refreshData()">\u21BB Reload from the database</button></div>';
   h+='</section>';
   h+='</div></div>';
-  return h+dealModal();
+  return h+dealModal()+aiModal();
 }
 function matrixPage(){
   let body;
@@ -959,7 +1004,7 @@ function matrixPage(){
   else if(MX.tab==='plays')body=mxPlaysView();
   else if(MX.tab==='campaigns')body=mxCampsView();
   else body=(MX.level==='top')?mxTopView():(MX.level==='vert')?mxVertView():mxMatrixView();
-  return body+vertModal();
+  return body+vertModal()+aiModal();
 }
 function mxMatrixView(){
   const cos=fcos();
