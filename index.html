@@ -182,6 +182,11 @@ table.mxt2{border-collapse:separate;border-spacing:6px 8px;width:max-content;mar
 .opcard .opb{font-family:var(--font-body);font-size:.8rem;margin-top:10px;line-height:1.5}
 .opcard .opb b{font-family:var(--font-mono);color:var(--wc-blue-d50)}
 @media (max-width:900px){.setwrap{flex-direction:column;gap:0}.setnav{position:static;flex-direction:row;overflow-x:auto;padding-top:12px;min-width:0}}
+.macgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:2px 18px}
+.macrow{display:flex;align-items:baseline;gap:8px;padding:4px 0;border-bottom:1px solid var(--wc-border-soft);font-size:.78rem}
+.macrow .mc{font-family:var(--font-mono);color:var(--wc-text-3);min-width:34px}
+.macrow .mn{font-family:var(--font-body);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.macrow b{font-family:var(--font-mono);font-weight:500;color:var(--wc-blue-d50);min-width:52px;text-align:right}
 .setrow{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--wc-border-soft);flex-wrap:wrap}
 .setrow .sn{flex:1 1 200px;min-width:160px;font-family:var(--font-display);font-weight:600;font-size:.84rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .setrow select,.setrow input{font-family:var(--font-mono);font-size:.76rem;padding:7px 8px;border:1px solid var(--wc-border);border-radius:4px;background:var(--wc-surface)}
@@ -440,7 +445,7 @@ body:has(.selbar) #gnav .mxnav{bottom:78px}
     <div class="err" id="l-err"></div>
   </div>
 </div>
-<script src="app.js?v=20"></script>
+<script src="app.js?v=21"></script>
 <script>
 /* Navigation chrome: history integration, in-app Back, Top, Refresh. */
 function toTop(){
