@@ -496,7 +496,7 @@ async function loadOps(){
   OPSTAT={intents:sum,assignments:(ar.data||[]).length,camps:Object.values(g).sort((a,b)=>b.last.localeCompare(a.last))};
   if(SETON)render();
 }
-const APPV='23';
+const APPV='24';
 let SSRT={fin:['name',1],drv:['name',1],deal:['signed_on',-1]};
 function setSrt(t,k){ const c=SSRT[t]; SSRT[t]=(c[0]===k)?[k,-c[1]]:[k,(k==='name'||k==='company_name')?1:-1]; render() }
 function thSort(t,k,lb,num){ const c=SSRT[t]; const on=c[0]===k; return '<th'+(num?' class="tnum"':'')+'><button class="thb'+(on?' on':'')+'" onclick="setSrt(\''+t+'\',\''+k+'\')">'+lb+(on?(c[1]>0?' \u25b4':' \u25be'):'')+'</button></th>' }
@@ -662,8 +662,7 @@ function mxNav(){
   const lens=(l,lb,ic)=>'<button class="mxnb'+(mxAt&&MX.lens===l?' on':'')+'" onclick="mxLensTab(\''+l+'\')">'+ic+'<span>'+lb+'</span></button>';
   const it=(t,lb,ic)=>'<button class="mxnb'+(act===t?' on':'')+'" onclick="mxTab(\''+t+'\')">'+ic+'<span>'+lb+'</span></button>';
   const st='<button class="mxnb'+(SETON?' on':'')+'" onclick="if(!SETON)setToggle()">'+icGear+'<span>Settings</span></button>';
-  const icExp='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18M3 12h18"/></svg>';
-  return '<div class="mxnav">'+lens('gtm','GTM',icG)+lens('tam','TAM',icTam)+lens('rev','ARR',icArr)+lens('exp','Exp',icExp)+'<span class="mxnd"></span>'+it('plays','Plays',icM)+it('campaigns','Campaigns',icS)+st+'</div>';
+  return '<div class="mxnav">'+lens('gtm','GTM',icG)+lens('tam','TAM',icTam)+lens('rev','ARR',icArr)+'<span class="mxnd"></span>'+it('plays','Plays',icM)+it('campaigns','Campaigns',icS)+st+'</div>';
 }
 function mxLevelTop(){ MX.level='top'; MX.sel=null; render() }
 function mxLevelVert(){ MX.level='vert'; MX.sel=null; render() }
