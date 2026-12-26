@@ -496,7 +496,7 @@ async function loadOps(){
   OPSTAT={intents:sum,assignments:(ar.data||[]).length,camps:Object.values(g).sort((a,b)=>b.last.localeCompare(a.last))};
   if(SETON)render();
 }
-const APPV='22';
+const APPV='23';
 let SSRT={fin:['name',1],drv:['name',1],deal:['signed_on',-1]};
 function setSrt(t,k){ const c=SSRT[t]; SSRT[t]=(c[0]===k)?[k,-c[1]]:[k,(k==='name'||k==='company_name')?1:-1]; render() }
 function thSort(t,k,lb,num){ const c=SSRT[t]; const on=c[0]===k; return '<th'+(num?' class="tnum"':'')+'><button class="thb'+(on?' on':'')+'" onclick="setSrt(\''+t+'\',\''+k+'\')">'+lb+(on?(c[1]>0?' \u25b4':' \u25be'):'')+'</button></th>' }
@@ -558,21 +558,24 @@ function eur(n){ if(!n)return '\u00b7'; return '\u20ac'+(n>=1e6?(n/1e6).toFixed(
 function tamOf(seg){ const a=LENSA[seg]; if(!a||!a.units_per_office||!a.price_eur_unit_year)return 0; return a.units_per_office*a.price_eur_unit_year*(a.attach_rate||1) }
 function lensReady(){ return Object.values(LENSA).some(a=>a.units_per_office&&a.price_eur_unit_year) }
 const DRVF={manufacturing_va:'manufacturing_va_usd',population:'population',gdp_pc_ppp:'gdp_pc_ppp',robot_density:'robot_density'};
-function expectedOf(seg,cn){
-  const d=SDRV[seg], a=LENSA[seg];
-  if(!d||!d.benchmark_units||!a||!a.price_eur_unit_year)return 0;
-  const bm=d.benchmark_country||GSET.benchmark_country||'Germany';
-  const mB=CMAC[bm], mC=CMAC[cn]; if(!mB||!mC)return 0;
-  const f=DRVF[d.driver_kind||'manufacturing_va'];
-  if(!mB[f]||!mC[f])return 0;
-  return d.benchmark_units*(mC[f]/mB[f])*a.price_eur_unit_year*(a.attach_rate||1);
+function expectedOf(seg,cn,nco){
+  const a=LENSA[seg]; if(!a||!a.price_eur_unit_year)return 0;
+  const d=SDRV[seg];
+  if(d&&d.benchmark_units){
+    const bm=d.benchmark_country||GSET.benchmark_country||'Germany';
+    const mB=CMAC[bm], mC=CMAC[cn];
+    const f=DRVF[d.driver_kind||'manufacturing_va'];
+    if(mB&&mC&&mB[f]&&mC[f]) return d.benchmark_units*(mC[f]/mB[f])*a.price_eur_unit_year*(a.attach_rate||1);
+  }
+  if(nco&&a.units_per_office) return nco*a.units_per_office*a.price_eur_unit_year*(a.attach_rate||1);
+  return 0;
 }
-function expReady(){ return Object.keys(SDRV).some(k=>SDRV[k].benchmark_units&&LENSA[k]&&LENSA[k].price_eur_unit_year) }
+function expReady(){ return lensReady()||Object.keys(SDRV).some(k=>SDRV[k].benchmark_units&&LENSA[k]&&LENSA[k].price_eur_unit_year) }
 function eurHeat(n,g){ const p=g?'g':'h'; return n>=1e6?p+'4':n>=25e4?p+'3':n>=5e4?p+'2':n>0?p+'1':'h0' }
 function revAt(f){ return DEALS.filter(d=>d.stage==='signed'&&f(d)).reduce((a,d)=>a+(+d.acv_eur||0),0) }
 function lensHint(){
   if(MX.lens==='tam'&&!lensReady())return '<div class="mxhint">TAM reads units and prices from Settings. Set them there and these cells fill live.</div>';
-  if(MX.lens==='exp'&&!expReady())return '<div class="mxhint">Expected reads a benchmark fleet per segment and the country macros. Set the driver and benchmark units in Settings and these cells fill live.</div>';
+  if(MX.lens==='exp'&&!expReady())return '<div class="mxhint">Expected reads per-company units and prices from Settings, scaled by the country macros where a benchmark is set.</div>';
   return '';
 }
 function segVtMap(cos){ const m={}; cos.forEach(c=>{ if(!m[c.v])m[c.v]=c.vt||'Unmapped' }); return m }
@@ -583,7 +586,7 @@ const MXNA=new Set(['United States','Canada','Mexico']);
 const MXLATAM=new Set(['Brazil','Argentina','Chile','Colombia','Peru']);
 const MXMEA=new Set(['Turkey','T\u00fcrkiye','United Arab Emirates','Saudi Arabia','Qatar','Kuwait','Oman','Bahrain','Israel','Egypt','South Africa','Morocco','Nigeria','Kenya','Algeria','Tunisia','Ivory Coast','C\u00f4te d\u2019Ivoire','Senegal','Gabon','Cameroon','Ghana','DR Congo','Congo']);
 function regionOf(cn){ if(MXEU.has(cn))return 'EU'; if(MXNA.has(cn))return 'NA'; if(MXLATAM.has(cn))return 'LATAM'; if(MXMEA.has(cn))return 'MEA-T'; return 'APAC' }
-const MXCC={'United States':'USA','United Kingdom':'GBR','Netherlands':'NLD','Germany':'DEU','France':'FRA','Spain':'ESP','Italy':'ITA','Switzerland':'CHE','Belgium':'BEL','Austria':'AUT','Sweden':'SWE','Denmark':'DNK','Finland':'FIN','Norway':'NOR','Poland':'POL','Czech Republic':'CZE','Czechia':'CZE','Ireland':'IRL','Portugal':'PRT','Romania':'ROU','Greece':'GRC','Hungary':'HUN','Slovakia':'SVK','Slovenia':'SVN','Croatia':'HRV','Bulgaria':'BGR','Lithuania':'LTU','Latvia':'LVA','Estonia':'EST','Luxembourg':'LUX','Turkey':'TUR','Ukraine':'UKR','Serbia':'SRB','Iceland':'ISL','Canada':'CAN','Mexico':'MEX','Brazil':'BRA','Argentina':'ARG','Chile':'CHL','Colombia':'COL','Peru':'PER','United Arab Emirates':'ARE','Saudi Arabia':'SAU','Qatar':'QAT','Kuwait':'KWT','Oman':'OMN','Bahrain':'BHR','Israel':'ISR','Egypt':'EGY','South Africa':'ZAF','Morocco':'MAR','Nigeria':'NGA','Kenya':'KEN','Algeria':'DZA','Ivory Coast':'CIV','C\u00f4te d\u2019Ivoire':'CIV','Senegal':'SEN','Gabon':'GAB','Cameroon':'CMR','Ghana':'GHA','DR Congo':'COD','Congo':'COG','Tunisia':'TUN','Japan':'JPN','South Korea':'KOR','Korea':'KOR','India':'IND','China':'CHN','Singapore':'SGP','Australia':'AUS','New Zealand':'NZL','Thailand':'THA','Malaysia':'MYS','Indonesia':'IDN','Vietnam':'VNM','Philippines':'PHL','Taiwan':'TWN','Hong Kong':'HKG'};
+const MXCC={'United States':'USA','United Kingdom':'GBR','Netherlands':'NED','Germany':'GER','France':'FRA','Spain':'ESP','Italy':'ITA','Switzerland':'SUI','Belgium':'BEL','Austria':'AUT','Sweden':'SWE','Denmark':'DEN','Finland':'FIN','Norway':'NOR','Poland':'POL','Czech Republic':'CZE','Czechia':'CZE','Ireland':'IRL','Portugal':'POR','Romania':'ROU','Greece':'GRE','Hungary':'HUN','Slovakia':'SVK','Slovenia':'SLO','Croatia':'CRO','Bulgaria':'BUL','Lithuania':'LTU','Latvia':'LAT','Estonia':'EST','Luxembourg':'LUX','Turkey':'TUR','Ukraine':'UKR','Serbia':'SRB','Iceland':'ISL','Canada':'CAN','Mexico':'MEX','Brazil':'BRA','Argentina':'ARG','Chile':'CHI','Colombia':'COL','Peru':'PER','United Arab Emirates':'UAE','Saudi Arabia':'KSA','Qatar':'QAT','Kuwait':'KUW','Oman':'OMA','Bahrain':'BRN','Israel':'ISR','Egypt':'EGY','South Africa':'RSA','Morocco':'MAR','Nigeria':'NGR','Kenya':'KEN','Algeria':'ALG','Ivory Coast':'CIV','C\u00f4te d\u2019Ivoire':'CIV','Senegal':'SEN','Gabon':'GAB','Cameroon':'CMR','Ghana':'GHA','DR Congo':'COD','Congo':'CGO','Tunisia':'TUN','Japan':'JPN','South Korea':'KOR','Korea':'KOR','India':'IND','China':'CHN','Singapore':'SGP','Australia':'AUS','New Zealand':'NZL','Thailand':'THA','Malaysia':'MAS','Indonesia':'INA','Vietnam':'VIE','Philippines':'PHI','Taiwan':'TWN','Hong Kong':'HKG'};
 function mxCC(cn){ return cn===HQK?'HQ':(MXCC[cn]||cn.slice(0,3)) }
 function mxToggle(){ MXON=!MXON; SETON=false; MX.sel=null; MX.tab='matrix'; MX.level='top'; render() }
 function mxBtnSync(){ const b=document.getElementById('mxbtn'); if(b)b.classList.toggle('on',MXON);
@@ -694,9 +697,9 @@ function mxTopView(){
   VLIST.forEach(v=>{ if(!(v in vtT))vtT[v]=0 });
   let vts=mxRowSort(Object.keys(vtT),k=>vtT[k]);
   vts=vts.filter(g=>g!=='Unmapped').concat(vts.indexOf('Unmapped')>=0?['Unmapped']:[]);
-  const cell={}, cT={}, cR={};
+  const cell={}, cT={}, cR={}, cN={};
   cos.forEach(c=>{ const vt=c.vt||'Unmapped';
-    cols.forEach(cn=>{ if(mxPpl(c,cn)>0){ (cell[vt+'|'+cn]=cell[vt+'|'+cn]||new Set()).add(c.v); cT[vt+'|'+cn]=(cT[vt+'|'+cn]||0)+tamOf(c.v) } }) });
+    cols.forEach(cn=>{ if(mxPpl(c,cn)>0){ (cell[vt+'|'+cn]=cell[vt+'|'+cn]||new Set()).add(c.v); cT[vt+'|'+cn]=(cT[vt+'|'+cn]||0)+tamOf(c.v); cN[c.v+'|'+cn]=(cN[c.v+'|'+cn]||0)+1 } }) });
   if(MX.lens==='rev'){ const svt=segVtMap(cos);
     DEALS.forEach(d=>{ if(d.stage!=='signed')return; const vt=svt[d.segment_name]; if(!vt||!d.country)return;
       if(cols.indexOf(d.country)>=0)cR[vt+'|'+d.country]=(cR[vt+'|'+d.country]||0)+(+d.acv_eur||0) }); }
@@ -717,7 +720,7 @@ function mxTopView(){
       let n,hc,disp;
       if(MX.lens==='tam'){ n=cT[vt+'|'+cn]||0; hc=eurHeat(n); disp=eur(n) }
       else if(MX.lens==='rev'){ n=cR[vt+'|'+cn]||0; hc=eurHeat(n,true); disp=eur(n) }
-      else if(MX.lens==='exp'){ n=(vtSegs[vt]||[]).reduce((x,sg)=>x+expectedOf(sg,cn),0); hc=eurHeat(n); disp=eur(n) }
+      else if(MX.lens==='exp'){ n=(vtSegs[vt]||[]).reduce((x,sg)=>x+expectedOf(sg,cn,cN[sg+'|'+cn]||0),0); hc=eurHeat(n); disp=eur(n) }
       else { n=cell[vt+'|'+cn]?cell[vt+'|'+cn].size:0; hc=n>3?'h4':n>2?'h3':n>1?'h2':n>0?'h1':'h0'; disp=n||'\u00b7' }
       h+='<td><button class="mxcell2 '+hc+(MX.lens==='gtm'?'':' wide')+'" onclick="mxOpenVert(\''+mxQ(vt)+'\')">'+disp+'</button></td>';
     });
@@ -774,7 +777,7 @@ function mxVertView(){
       let n,hc,disp; const base=cell[sg+'|'+cn]||0; const vfd=!base&&VERD[sg+'|'+cn];
       if(MX.lens==='tam'){ n=cT[sg+'|'+cn]||0; hc=eurHeat(n); disp=eur(n) }
       else if(MX.lens==='rev'){ n=cR[sg+'|'+cn]||0; hc=eurHeat(n,true); disp=eur(n) }
-      else if(MX.lens==='exp'){ n=expectedOf(sg,cn); hc=eurHeat(n); disp=eur(n) }
+      else if(MX.lens==='exp'){ n=expectedOf(sg,cn,cell[sg+'|'+cn]||0); hc=eurHeat(n); disp=eur(n) }
       else { n=base; hc=n>6?'h4':n>3?'h3':n>1?'h2':n>0?'h1':'h0'; disp=n||'\u00b7' }
       if(vfd){hc='h0 vfd';disp='\u2205'}
       const act=base?'mxOpenSeg(\''+mxQ(MX.vt)+'\',\''+mxQ(sg)+'\',\''+mxQ(cn)+'\')':'mxGap(\''+mxQ(sg)+'\',\''+mxQ(cn)+'\')';
@@ -837,7 +840,7 @@ function settingsPage(){
   let segs=Object.keys(LENSA);
   const fs=SSRT.fin; segs.sort((a,b)=>fs[0]==='name'?fs[1]*a.localeCompare(b):fs[1]*(((LENSA[a][fs[0]]||0)-(LENSA[b][fs[0]]||0))||a.localeCompare(b)));
   h+='<section id="s-fin"><div class="mxsect">TAM \u00b7 segment macros</div>';
-  h+='<table class="stab"><thead><tr>'+thSort('fin','name','Segment')+'<th>Unit kind</th>'+thSort('fin','units_per_office','Units / office',1)+thSort('fin','price_eur_unit_year','\u20ac / unit / yr',1)+'<th class="tnum">Attach</th><th></th></tr></thead><tbody>';
+  h+='<table class="stab"><thead><tr>'+thSort('fin','name','Segment')+'<th>Unit kind</th>'+thSort('fin','units_per_office','Units / company',1)+thSort('fin','price_eur_unit_year','\u20ac / unit / yr',1)+'<th class="tnum">\u20ac / company</th><th class="tnum">Attach</th><th></th></tr></thead><tbody>';
   segs.forEach(sg=>{
     const a=LENSA[sg]; const k=sg.replace(/[^a-zA-Z0-9]/g,'');
     const uk=a.unit_kind==='fleet_vans'?'units_under_standard':a.unit_kind;
@@ -845,6 +848,7 @@ function settingsPage(){
       '<td><select id="lk-'+k+'"><option value="units_under_standard"'+(uk==='units_under_standard'?' selected':'')+'>units under a standard</option><option value="yearly_shipments"'+(uk==='yearly_shipments'?' selected':'')+'>shipments / yr</option><option value="installed_base"'+(uk==='installed_base'?' selected':'')+'>installed base</option></select></td>'+
       '<td class="tnum"><input id="lu-'+k+'" type="number" value="'+(a.units_per_office||'')+'"></td>'+
       '<td class="tnum"><input id="lp-'+k+'" type="number" value="'+(a.price_eur_unit_year||'')+'"></td>'+
+      '<td class="tnum">'+(a.units_per_office&&a.price_eur_unit_year?eur(a.units_per_office*a.price_eur_unit_year*(a.attach_rate||1)):'\u00b7')+'</td>'+
       '<td class="tnum"><input id="la-'+k+'" type="number" step="0.05" min="0.05" max="1" value="'+(a.attach_rate||1)+'"></td>'+
       '<td><button class="rsrch" onclick="saveAssumption(\''+mxQ(sg)+'\')">Save</button></td></tr>';
   });
