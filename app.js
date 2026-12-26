@@ -496,7 +496,7 @@ async function loadOps(){
   OPSTAT={intents:sum,assignments:(ar.data||[]).length,camps:Object.values(g).sort((a,b)=>b.last.localeCompare(a.last))};
   if(SETON)render();
 }
-const APPV='25';
+const APPV='26';
 let SSRT={fin:['name',1],drv:['name',1],deal:['signed_on',-1]};
 function setSrt(t,k){ const c=SSRT[t]; SSRT[t]=(c[0]===k)?[k,-c[1]]:[k,(k==='name'||k==='company_name')?1:-1]; render() }
 function thSort(t,k,lb,num){ const c=SSRT[t]; const on=c[0]===k; return '<th'+(num?' class="tnum"':'')+'><button class="thb'+(on?' on':'')+'" onclick="setSrt(\''+t+'\',\''+k+'\')">'+lb+(on?(c[1]>0?' \u25b4':' \u25be'):'')+'</button></th>' }
@@ -837,19 +837,25 @@ function settingsPage(){
 
   // TAM - segment macros
   let segs=Object.keys(LENSA);
-  const segCo={}, segEn={};
+  const segCo={}, segEn={}, segWon={}, segWU={};
   cos.forEach(c=>{ segCo[c.v]=(segCo[c.v]||0)+1; if(c.n>0)segEn[c.v]=(segEn[c.v]||0)+1 });
+  DEALS.forEach(d=>{ if(d.stage!=='signed'||!d.segment_name)return; (segWon[d.segment_name]=segWon[d.segment_name]||new Set()).add(d.company_name); if(+d.units)segWU[d.segment_name]=(segWU[d.segment_name]||0)+(+d.units) });
+  const wonN=sg=>segWon[sg]?segWon[sg].size:0;
+  const penOf=sg=>{ const w=wonN(sg), t=segCo[sg]||0; return w&&t?w/t:0 };
+  const walOf=sg=>{ const w=wonN(sg), a=LENSA[sg]; if(!w||!segWU[sg]||!a||!a.units_per_office)return 0; return (segWU[sg]/w)/a.units_per_office };
   const fs=SSRT.fin;
-  const fv=sg=>fs[0]==='ncos'?(segCo[sg]||0):fs[0]==='nenr'?(segEn[sg]||0):(LENSA[sg][fs[0]]||0);
+  const fv=sg=>fs[0]==='ncos'?(segCo[sg]||0):fs[0]==='nenr'?(segEn[sg]||0):fs[0]==='pen'?penOf(sg):fs[0]==='wal'?walOf(sg):(LENSA[sg][fs[0]]||0);
   segs.sort((a,b)=>fs[0]==='name'?fs[1]*a.localeCompare(b):fs[1]*((fv(a)-fv(b))||a.localeCompare(b)));
   h+='<section id="s-fin"><div class="mxsect">TAM \u00b7 segment macros</div>';
-  h+='<table class="stab"><thead><tr>'+thSort('fin','name','Segment')+thSort('fin','ncos','Companies',1)+thSort('fin','nenr','Enriched',1)+'<th>Unit kind</th>'+thSort('fin','units_per_office','Units / company',1)+thSort('fin','price_eur_unit_year','\u20ac / unit / yr',1)+'<th class="tnum">\u20ac / company</th><th class="tnum">Attach</th><th></th></tr></thead><tbody>';
+  h+='<table class="stab"><thead><tr>'+thSort('fin','name','Segment')+thSort('fin','ncos','Companies',1)+thSort('fin','nenr','Enriched',1)+thSort('fin','pen','Won',1)+thSort('fin','wal','Wallet',1)+'<th>Unit kind</th>'+thSort('fin','units_per_office','Units / company',1)+thSort('fin','price_eur_unit_year','\u20ac / unit / yr',1)+'<th class="tnum">\u20ac / company</th><th class="tnum">Attach</th><th></th></tr></thead><tbody>';
   segs.forEach(sg=>{
     const a=LENSA[sg]; const k=sg.replace(/[^a-zA-Z0-9]/g,'');
     const uk=a.unit_kind==='fleet_vans'?'units_under_standard':a.unit_kind;
     h+='<tr><td class="sn" title="'+esc(sg)+'">'+esc(sg)+'</td>'+
       '<td class="tnum">'+(segCo[sg]||'\u00b7')+'</td>'+
       '<td class="tnum">'+(segEn[sg]||'\u00b7')+'</td>'+
+      '<td class="tnum">'+(wonN(sg)?wonN(sg)+' \u00b7 '+Math.round(penOf(sg)*100)+'%':'\u00b7')+'</td>'+
+      '<td class="tnum">'+(walOf(sg)?Math.round(walOf(sg)*100)+'%':'\u00b7')+'</td>'+
       '<td><select id="lk-'+k+'"><option value="units_under_standard"'+(uk==='units_under_standard'?' selected':'')+'>units under a standard</option><option value="yearly_shipments"'+(uk==='yearly_shipments'?' selected':'')+'>shipments / yr</option>'+(uk==='installed_base'?'<option value="installed_base" selected>installed base</option>':'')+'</select></td>'+
       '<td class="tnum"><input id="lu-'+k+'" type="number" value="'+(a.units_per_office||'')+'"></td>'+
       '<td class="tnum"><input id="lp-'+k+'" type="number" value="'+(a.price_eur_unit_year||'')+'"></td>'+
