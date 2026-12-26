@@ -182,6 +182,23 @@ table.mxt2{border-collapse:separate;border-spacing:6px 8px;width:max-content;mar
 .opcard .opb{font-family:var(--font-body);font-size:.8rem;margin-top:10px;line-height:1.5}
 .opcard .opb b{font-family:var(--font-mono);color:var(--wc-blue-d50)}
 @media (max-width:900px){.setwrap{flex-direction:column;gap:0}.setnav{position:static;flex-direction:row;overflow-x:auto;padding-top:12px;min-width:0}}
+.stab{width:100%;border-collapse:collapse;margin-top:8px}
+.stab th{font-family:var(--font-body);font-size:.72rem;letter-spacing:.05em;text-transform:uppercase;color:var(--wc-text-2);text-align:left;padding:8px 10px;background:var(--wc-bg);border-bottom:1px solid var(--wc-border)}
+.stab th.tnum,.stab td.tnum{text-align:right}
+.stab .thb{font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit;background:none;border:none;cursor:pointer;padding:0}
+.stab .thb.on{color:var(--wc-blue-d50)}
+.stab td{font-family:var(--font-mono);font-size:.82rem;padding:7px 10px;border-bottom:1px solid var(--wc-border-soft);vertical-align:middle}
+.stab td.sn{font-family:var(--font-display);font-weight:600;font-size:.84rem;max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stab td input{width:100px;font-family:var(--font-mono);font-size:.82rem;padding:6px 8px;border:1px solid var(--wc-border);border-radius:4px;text-align:right}
+.stab td select{font-family:var(--font-body);font-size:.8rem;padding:6px 8px;border:1px solid var(--wc-border);border-radius:4px}
+.stab tr:hover td{background:var(--wc-surface-blue)}
+.stab .tact{white-space:nowrap;text-align:right}
+.ract{border:1px solid var(--wc-border);background:var(--wc-surface);border-radius:4px;min-width:28px;height:28px;cursor:pointer;color:var(--wc-text-2);margin-left:4px;font-size:.82rem;padding:0 6px}
+.ract:hover{border-color:var(--wc-blue);color:var(--wc-blue-d50)}
+.ract.del:hover{border-color:var(--wc-red);color:var(--wc-red)}
+.msecthead{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.newbtn{font-family:var(--font-display);font-weight:600;font-size:.82rem;padding:9px 16px;border-radius:4px;border:none;background:var(--wc-dark);color:#fff;cursor:pointer}
+.newbtn:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(0,0,0,.15)}
 .macgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:2px 18px}
 .macrow{display:flex;align-items:baseline;gap:8px;padding:4px 0;border-bottom:1px solid var(--wc-border-soft);font-size:.78rem}
 .macrow .mc{font-family:var(--font-mono);color:var(--wc-text-3);min-width:34px}
@@ -445,7 +462,7 @@ body:has(.selbar) #gnav .mxnav{bottom:78px}
     <div class="err" id="l-err"></div>
   </div>
 </div>
-<script src="app.js?v=21"></script>
+<script src="app.js?v=22"></script>
 <script>
 /* Navigation chrome: history integration, in-app Back, Top, Refresh. */
 function toTop(){

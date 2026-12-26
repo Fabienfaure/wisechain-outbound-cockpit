@@ -393,8 +393,8 @@ async function mxAddSave(kind){
     const {error}=await sb.from('segments').insert({name:name,vertical_name:MX.vt,play:'ATLAS'});
     if(error){flash('insert failed: '+error.message);return}
     SEGLIST.push({name:name,vertical_name:MX.vt});
-    await sb.from('lens_assumptions').upsert({segment_name:name,unit_kind:'fleet_vans',updated_by:'cockpit'},{onConflict:'segment_name'});
-    LENSA[name]=LENSA[name]||{segment_name:name,unit_kind:'fleet_vans',attach_rate:1};
+    await sb.from('lens_assumptions').upsert({segment_name:name,unit_kind:'units_under_standard',updated_by:'cockpit'},{onConflict:'segment_name'});
+    LENSA[name]=LENSA[name]||{segment_name:name,unit_kind:'units_under_standard',attach_rate:1};
     MX.add=null;
   }
   render();
@@ -434,8 +434,8 @@ async function mxVertSave(research){
     const r=await sb.from('segments').insert({name:sg,vertical_name:name,play:'ATLAS'});
     if(r.error){flash('segment '+sg+': '+r.error.message)}else{
       SEGLIST.push({name:sg,vertical_name:name});
-      await sb.from('lens_assumptions').upsert({segment_name:sg,unit_kind:'fleet_vans',updated_by:'cockpit'},{onConflict:'segment_name'});
-      LENSA[sg]=LENSA[sg]||{segment_name:sg,unit_kind:'fleet_vans',attach_rate:1};
+      await sb.from('lens_assumptions').upsert({segment_name:sg,unit_kind:'units_under_standard',updated_by:'cockpit'},{onConflict:'segment_name'});
+      LENSA[sg]=LENSA[sg]||{segment_name:sg,unit_kind:'units_under_standard',attach_rate:1};
     }
   }
   if(research){
@@ -484,15 +484,75 @@ function gapPage(){
 let OPSTAT=null;
 function setToggle(){ SETON=!SETON; if(SETON&&!OPSTAT)loadOps(); render() }
 async function loadOps(){
-  const [iq,ac]=await Promise.all([
+  const [iq,ar]=await Promise.all([
     sb.from('intents').select('kind,status,created_at').order('created_at',{ascending:false}).limit(200),
-    sb.from('assignments').select('id',{count:'exact',head:true})
+    sb.from('assignments').select('use_case,segment_name,country,created_at')
   ]);
   const rows=iq.data||[];
   const sum={queued:{},done:{},last:rows[0]?rows[0].created_at:null};
   rows.forEach(r=>{ const b=(r.status==='queued')?sum.queued:(r.status==='done'?sum.done:null); if(b)b[r.kind]=(b[r.kind]||0)+1 });
-  OPSTAT={intents:sum,assignments:ac.count||0};
+  const g={}; (ar.data||[]).forEach(r=>{ const k=(r.segment_name||'?')+'|'+(r.country||'HQ')+'|'+(r.use_case||'?');
+    g[k]=g[k]||{seg:r.segment_name||'Unmapped',cn:r.country,uc:r.use_case||'',n:0,last:''}; g[k].n++; if((r.created_at||'')>g[k].last)g[k].last=r.created_at||'' });
+  OPSTAT={intents:sum,assignments:(ar.data||[]).length,camps:Object.values(g).sort((a,b)=>b.last.localeCompare(a.last))};
   if(SETON)render();
+}
+const APPV='22';
+let SSRT={fin:['name',1],drv:['name',1],deal:['signed_on',-1]};
+function setSrt(t,k){ const c=SSRT[t]; SSRT[t]=(c[0]===k)?[k,-c[1]]:[k,(k==='name'||k==='company_name')?1:-1]; render() }
+function thSort(t,k,lb,num){ const c=SSRT[t]; const on=c[0]===k; return '<th'+(num?' class="tnum"':'')+'><button class="thb'+(on?' on':'')+'" onclick="setSrt(\''+t+'\',\''+k+'\')">'+lb+(on?(c[1]>0?' \u25b4':' \u25be'):'')+'</button></th>' }
+let DM=null, DELC=null;
+function openDeal(id,clone){
+  if(id==null){ DM={id:null,row:{product:'ATLAS',stage:'signed',order_kind:'subscription'}}; }
+  else{ const r=DEALS.find(x=>String(x.id)===String(id)); if(!r)return; DM={id:clone?null:r.id,row:Object.assign({},r)}; }
+  render();
+}
+function dealModal(){
+  if(!DM)return '';
+  const r=DM.row; const v=f=>r[f]!=null?esc(String(r[f])):'';
+  const sel=(id,opts,cur)=>'<select id="'+id+'">'+opts.map(o=>'<option value="'+o[0]+'"'+(o[0]===cur?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>';
+  const segs=Object.keys(LENSA).sort();
+  return '<div class="vmask" onclick="if(event.target===this){DM=null;render()}"><div class="vmodal" role="dialog" aria-label="Deal">'+
+    '<div class="vmh"><span>'+(DM.id?'Edit deal':'New deal')+'</span><span class="vmreq">* = Required</span></div>'+
+    '<div class="vmsect">Information</div><div class="vmgrid">'+
+    '<div class="vmf"><label><b class="req">*</b> Company</label><input id="dl-co" list="dl-cos" value="'+v('company_name')+'" onkeydown="event.stopPropagation()"><datalist id="dl-cos">'+fcos().map(c=>'<option value="'+esc(c.co)+'">').join('')+'</datalist></div>'+
+    '<div class="vmf"><label>Opportunity</label><input id="dl-opp" value="'+v('opportunity')+'" onkeydown="event.stopPropagation()"></div>'+
+    '<div class="vmf"><label>Segment</label><input id="dl-seg" list="dl-segs" value="'+v('segment_name')+'" onkeydown="event.stopPropagation()"><datalist id="dl-segs">'+segs.map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist></div>'+
+    '<div class="vmf"><label>Country</label><input id="dl-cn" list="dl-cns" value="'+v('country')+'" onkeydown="event.stopPropagation()"><datalist id="dl-cns">'+TARGET.map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist></div>'+
+    '<div class="vmf"><label>Product</label>'+sel('dl-pr',[['ATLAS','ATLAS'],['SENTINEL','SENTINEL']],r.product||'ATLAS')+'</div>'+
+    '<div class="vmf"><label>Stage</label>'+sel('dl-st',[['signed','Signed'],['pilot','Pilot'],['proposal','Proposal']],r.stage||'signed')+'</div>'+
+    '</div><div class="vmsect">Order shape</div><div class="vmgrid">'+
+    '<div class="vmf"><label>Order kind</label>'+sel('dl-ok',[['subscription','Subscription'],['credits','Credits'],['licences','User licences'],['one_off','One-off'],['replenishment','Replenishment'],['pilot','Pilot']],r.order_kind||'subscription')+'</div>'+
+    '<div class="vmf"><label>Unit basis</label>'+sel('dl-ub',[['tracked_units_yr','Tracked units / yr'],['handovers_yr','Handovers / yr'],['acceptances_yr','Acceptances / yr'],['commissionings_yr','Commissionings / yr'],['user_licences','User licences'],['credits','Credits'],['hardware_units','Hardware units']],r.unit_basis||'tracked_units_yr')+'</div>'+
+    '<div class="vmf"><label>Units</label><input id="dl-un" type="number" value="'+v('units')+'" onkeydown="event.stopPropagation()"></div>'+
+    '<div class="vmf"><label>Unit price \u20ac</label><input id="dl-up" type="number" step="0.01" value="'+v('unit_price_eur')+'" onkeydown="event.stopPropagation()"></div>'+
+    '<div class="vmf"><label>ACV \u20ac / yr</label><input id="dl-acv" type="number" value="'+v('acv_eur')+'" onkeydown="event.stopPropagation()"></div>'+
+    '<div class="vmf"><label>One-off \u20ac</label><input id="dl-off" type="number" value="'+v('one_off_eur')+'" onkeydown="event.stopPropagation()"></div>'+
+    '<div class="vmf"><label>Signed on</label><input id="dl-on" type="date" value="'+v('signed_on')+'"></div>'+
+    '<div class="vmf wide"><label>Notes</label><textarea id="dl-nt" rows="2" onkeydown="event.stopPropagation()">'+v('notes')+'</textarea></div>'+
+    '</div><div class="vmfoot"><button class="vbtn ghost" onclick="DM=null;render()">Cancel</button><button class="vbtn main" onclick="saveDeal()">Save</button></div>'+
+    '</div></div>';
+}
+async function saveDeal(){
+  const gv=id=>{const e=document.getElementById(id);return e?e.value.trim():''};
+  const co=gv('dl-co'); if(!co){flash('Complete the company field.');return}
+  const num=x=>x===''?null:parseFloat(x);
+  const row={company_name:co,opportunity:gv('dl-opp')||null,segment_name:gv('dl-seg')||null,country:gv('dl-cn')||null,
+    product:gv('dl-pr'),stage:gv('dl-st'),order_kind:gv('dl-ok'),unit_basis:gv('dl-ub'),
+    units:num(gv('dl-un')),unit_price_eur:num(gv('dl-up')),acv_eur:num(gv('dl-acv'))||0,one_off_eur:num(gv('dl-off')),
+    signed_on:gv('dl-on')||null,notes:gv('dl-nt')||null,source:'cockpit'};
+  let res;
+  if(DM.id!=null){ res=await sb.from('deals').update(row).eq('id',DM.id).select() }
+  else{ res=await sb.from('deals').insert(row).select() }
+  if(res.error){flash('save failed: '+res.error.message);return}
+  if(DM.id!=null){ const i=DEALS.findIndex(x=>String(x.id)===String(DM.id)); if(i>=0)DEALS[i]=res.data[0] }
+  else DEALS.push(res.data[0]);
+  DM=null; flash('saved'); render();
+}
+async function delDeal(id){
+  if(String(DELC)!==String(id)){ DELC=id; render(); return }
+  const {error}=await sb.from('deals').delete().eq('id',id);
+  if(error){flash('delete failed: '+error.message);return}
+  DEALS=DEALS.filter(x=>String(x.id)!==String(id)); DELC=null; render();
 }
 function eur(n){ if(!n)return '\u00b7'; return '\u20ac'+(n>=1e6?(n/1e6).toFixed(n>=1e7?0:1)+'M':n>=1e3?Math.round(n/1e3)+'k':Math.round(n)) }
 function tamOf(seg){ const a=LENSA[seg]; if(!a||!a.units_per_office||!a.price_eur_unit_year)return 0; return a.units_per_office*a.price_eur_unit_year*(a.attach_rate||1) }
@@ -754,7 +814,6 @@ async function saveAssumption(seg){
   LENSA[seg]=row; flash('saved'); render();
 }
 function settingsPage(){
-  const segs=Object.keys(LENSA).sort();
   const cos=fcos();
   const tam=cos.reduce((t,c)=>{let x=0;Object.keys(c.byc).forEach(cn=>{if(cn!=='Unknown'&&cn!==HQK&&mxPpl(c,cn)>0)x+=tamOf(c.v)});return t+x},0);
   const rev=revAt(()=>true);
@@ -767,50 +826,48 @@ function settingsPage(){
   const vfdN=Object.keys(VERD).length;
   const iq=OPSTAT?OPSTAT.intents:null;
   const kpi=(lb,v,cls)=>'<div class="kpi2'+(cls?' '+cls:'')+'"><b>'+v+'</b><span>'+lb+'</span></div>';
-  const navItems=[['s-over','Overview'],['s-fin','Financial parameters'],['s-mac','Market macros'],['s-con','Enrichment machines'],['s-deals','Deals'],['s-health','Health']];
+  const navItems=[['s-over','Overview'],['s-fin','TAM \u00b7 segment macros'],['s-mac','Market macros'],['s-deals','Deals & ARR'],['s-camp','Campaigns'],['s-con','Enrichment machines'],['s-health','Health']];
   let h='<div class="setwrap"><nav class="setnav">'+navItems.map(x=>'<a href="#'+x[0]+'">'+x[1]+'</a>').join('')+'</nav><div class="setmain">';
   h+='<div class="mxtop" style="padding:14px 0 0"><button class="mxback" onclick="setToggle()" aria-label="Close settings">\u2190</button><span class="mxbt">Settings</span></div>';
 
   h+='<section id="s-over"><div class="mxh1">Overview</div>';
-  h+='<div class="kpis">'+kpi('people',ppl)+kpi('companies',cos.length)+kpi('segments',segsC)+kpi('ICP cards',carded)+kpi('TAM in view',eur(tam))+kpi('signed',eur(rev),'good')+'</div></section>';
+  h+='<div class="kpis">'+kpi('people',ppl)+kpi('companies',cos.length)+kpi('segments',segsC)+kpi('ICP cards',carded)+kpi('TAM in view',eur(tam))+kpi('ARR signed',eur(rev),'good')+'</div></section>';
 
-  h+='<section id="s-fin"><div class="mxsect">Financial parameters</div>';
+  // TAM - segment macros
+  let segs=Object.keys(LENSA);
+  const fs=SSRT.fin; segs.sort((a,b)=>fs[0]==='name'?fs[1]*a.localeCompare(b):fs[1]*(((LENSA[a][fs[0]]||0)-(LENSA[b][fs[0]]||0))||a.localeCompare(b)));
+  h+='<section id="s-fin"><div class="mxsect">TAM \u00b7 segment macros</div>';
+  h+='<table class="stab"><thead><tr>'+thSort('fin','name','Segment')+'<th>Unit kind</th>'+thSort('fin','units_per_office','Units / office',1)+thSort('fin','price_eur_unit_year','\u20ac / unit / yr',1)+'<th class="tnum">Attach</th><th></th></tr></thead><tbody>';
   segs.forEach(sg=>{
     const a=LENSA[sg]; const k=sg.replace(/[^a-zA-Z0-9]/g,'');
-    h+='<div class="setrow"><div class="sn" title="'+esc(sg)+'">'+esc(sg)+'</div>'+
-      '<select id="lk-'+k+'"><option value="fleet_vans"'+(a.unit_kind==='fleet_vans'?' selected':'')+'>vans</option><option value="yearly_shipments"'+(a.unit_kind==='yearly_shipments'?' selected':'')+'>shipments/yr</option><option value="installed_base"'+(a.unit_kind==='installed_base'?' selected':'')+'>installed base</option></select>'+
-      '<input id="lu-'+k+'" type="number" placeholder="units" value="'+(a.units_per_office||'')+'">'+
-      '<input id="lp-'+k+'" type="number" placeholder="\u20ac/unit/yr" value="'+(a.price_eur_unit_year||'')+'">'+
-      '<input id="la-'+k+'" type="number" step="0.05" min="0.05" max="1" placeholder="attach" value="'+(a.attach_rate||1)+'">'+
-      '<button class="rsrch" onclick="saveAssumption(\''+mxQ(sg)+'\')">Save</button></div>';
+    const uk=a.unit_kind==='fleet_vans'?'units_under_standard':a.unit_kind;
+    h+='<tr><td class="sn" title="'+esc(sg)+'">'+esc(sg)+'</td>'+
+      '<td><select id="lk-'+k+'"><option value="units_under_standard"'+(uk==='units_under_standard'?' selected':'')+'>units under a standard</option><option value="yearly_shipments"'+(uk==='yearly_shipments'?' selected':'')+'>shipments / yr</option><option value="installed_base"'+(uk==='installed_base'?' selected':'')+'>installed base</option></select></td>'+
+      '<td class="tnum"><input id="lu-'+k+'" type="number" value="'+(a.units_per_office||'')+'"></td>'+
+      '<td class="tnum"><input id="lp-'+k+'" type="number" value="'+(a.price_eur_unit_year||'')+'"></td>'+
+      '<td class="tnum"><input id="la-'+k+'" type="number" step="0.05" min="0.05" max="1" value="'+(a.attach_rate||1)+'"></td>'+
+      '<td><button class="rsrch" onclick="saveAssumption(\''+mxQ(sg)+'\')">Save</button></td></tr>';
   });
-  h+='</section>';
+  h+='</tbody></table></section>';
 
-  h+='<section id="s-con"><div class="mxsect">Enrichment machines</div>';
-  const card=(t,sub,body)=>'<div class="opcard"><div class="opt">'+t+'</div><div class="ops">'+sub+'</div>'+(body?'<div class="opb">'+body+'</div>':'')+'</div>';
-  const q=iq?iq.queued:{}, d=iq?iq.done:{};
-  h+='<div class="opgrid">';
-  h+=card('Live queue','Orders from the matrix and the gap pages',
-    iq?('<b>'+((q['research_segment']||0)+(q['research_gap']||0))+'</b> queued \u00b7 <b>'+((d['research_segment']||0)+(d['research_gap']||0))+'</b> done \u00b7 <b>'+(q['push']||0)+'</b> pushes waiting'):'Reading the queue\u2026');
-  h+=card('BDR \u00b7 ATLAS 5S','Nightly 07:20, one unit per run: live order, queue item, or a below-5 gap from 3 Jan','Claude side of the double double. Results land in segment cards, companies and people.');
-  h+=card('Lead Factory \u00b7 GPT','Runs in your Chrome, live sessions','The two GPT passes and the referee merge. Say \u201crun the GPT passes\u201d in a session and the pending marks clear.');
-  h+=card('Night call miner','Weeknights 04:17','Fireflies into the Notion Q&A corpus, Buyer Voice and post drafts.');
-  h+='</div></section>';
-
+  // Market macros
   h+='<section id="s-mac"><div class="mxsect">Market macros</div>';
   const bm=GSET.benchmark_country||'Germany';
   const conv=GSET.conversion_target!=null?GSET.conversion_target:0.05;
   h+='<div class="setrow"><div class="sn">Benchmark country</div><select id="gs-bm">'+['Germany','Sweden','France','United Kingdom','United States'].map(c=>'<option'+(c===bm?' selected':'')+'>'+c+'</option>').join('')+'</select>'+
     '<div class="sn" style="min-width:140px">Conversion target</div><input id="gs-conv" type="number" step="0.01" min="0.01" max="1" value="'+conv+'" style="max-width:90px">'+
     '<button class="rsrch" onclick="saveGset()">Save</button></div>';
-  h+='<div class="mxsub" style="margin:10px 0 4px">Drivers: expected fleet in a country = benchmark fleet \u00d7 the country\u2019s share of the driver. Fill the benchmark fleet from a named source.</div>';
-  segs.forEach(sg=>{
+  let dsegs=Object.keys(LENSA);
+  const ds=SSRT.drv; dsegs.sort((a,b)=>ds[0]==='name'?ds[1]*a.localeCompare(b):ds[1]*((((SDRV[a]||{}).benchmark_units||0)-((SDRV[b]||{}).benchmark_units||0))||a.localeCompare(b)));
+  h+='<table class="stab"><thead><tr>'+thSort('drv','name','Segment')+'<th>Driver</th>'+thSort('drv','benchmark_units','Benchmark fleet',1)+'<th></th></tr></thead><tbody>';
+  dsegs.forEach(sg=>{
     const d=SDRV[sg]||{}; const k=sg.replace(/[^a-zA-Z0-9]/g,'');
-    h+='<div class="setrow"><div class="sn" title="'+esc(sg)+'">'+esc(sg)+'</div>'+
-      '<select id="dk-'+k+'">'+[['manufacturing_va','mfg VA'],['population','population'],['gdp_pc_ppp','GDP/head'],['robot_density','robot density']].map(x=>'<option value="'+x[0]+'"'+((d.driver_kind||'manufacturing_va')===x[0]?' selected':'')+'>'+x[1]+'</option>').join('')+'</select>'+
-      '<input id="du-'+k+'" type="number" placeholder="benchmark fleet" value="'+(d.benchmark_units||'')+'">'+
-      '<button class="rsrch" onclick="saveDriver(\''+mxQ(sg)+'\')">Save</button></div>';
+    h+='<tr><td class="sn" title="'+esc(sg)+'">'+esc(sg)+'</td>'+
+      '<td><select id="dk-'+k+'">'+[['manufacturing_va','mfg VA'],['population','population'],['gdp_pc_ppp','GDP/head'],['robot_density','robot density']].map(x=>'<option value="'+x[0]+'"'+((d.driver_kind||'manufacturing_va')===x[0]?' selected':'')+'>'+x[1]+'</option>').join('')+'</select></td>'+
+      '<td class="tnum"><input id="du-'+k+'" type="number" value="'+(d.benchmark_units||'')+'"></td>'+
+      '<td><button class="rsrch" onclick="saveDriver(\''+mxQ(sg)+'\')">Save</button></td></tr>';
   });
+  h+='</tbody></table>';
   const macs=Object.values(CMAC).sort((a,b)=>b.manufacturing_va_usd-a.manufacturing_va_usd);
   if(macs.length){
     h+='<div class="mxsub" style="margin:14px 0 4px">Country snapshot \u00b7 World Bank 2025</div><div class="macgrid">';
@@ -818,19 +875,66 @@ function settingsPage(){
     h+='</div>';
   }
   h+='</section>';
-  h+='<section id="s-deals"><div class="mxsect">Deals, signed</div>';
-  if(!DEALS.length)h+='<div class="mxhint">The deals table is empty. The sync reads won opportunities from Notion; say the word in a session and it runs.</div>';
-  else DEALS.filter(x=>x.stage==='signed').forEach(x=>{
-    h+='<div class="setrow deal"><div class="sn">'+esc(x.company_name)+'</div><span>'+esc(x.segment_name||'')+'</span><span>'+esc(x.country||'')+'</span><span>'+esc(x.product||'')+'</span><b>'+eur(+x.acv_eur||0)+'</b><span>'+esc(x.signed_on||'')+'</span></div>';
-  });
+
+  // Deals & ARR
+  const arr=DEALS.filter(x=>x.stage==='signed').reduce((a,x)=>a+(+x.acv_eur||0),0);
+  const off=DEALS.reduce((a,x)=>a+(+x.one_off_eur||0),0);
+  h+='<section id="s-deals"><div class="msecthead"><div class="mxsect" style="margin:0">Deals & ARR</div><button class="newbtn" onclick="openDeal(null)">+ New deal</button></div>';
+  h+='<div class="mxsub" style="margin:6px 0 10px">ARR signed '+eur(arr)+' \u00b7 one-off and replenishment '+eur(off)+'</div>';
+  if(!DEALS.length){ h+='<div class="mxhint">The table is empty. New deal records the first order; the Notion sync can backfill won opportunities on your word.</div>'; }
+  else{
+    let dl=DEALS.slice();
+    const es=SSRT.deal;
+    dl.sort((a,b)=>{ const k=es[0];
+      if(k==='company_name')return es[1]*String(a.company_name||'').localeCompare(String(b.company_name||''));
+      if(k==='signed_on')return es[1]*String(a.signed_on||'').localeCompare(String(b.signed_on||''));
+      return es[1]*(((+a[k]||0)-(+b[k]||0)) || String(a.company_name||'').localeCompare(String(b.company_name||''))) });
+    h+='<table class="stab"><thead><tr>'+thSort('deal','company_name','Company')+'<th>Opportunity</th><th>Product</th><th>Kind</th>'+thSort('deal','units','Units',1)+thSort('deal','acv_eur','ACV \u20ac/yr',1)+thSort('deal','one_off_eur','One-off \u20ac',1)+thSort('deal','signed_on','Signed')+'<th></th></tr></thead><tbody>';
+    dl.forEach(x=>{
+      h+='<tr><td class="sn">'+esc(x.company_name)+'</td><td>'+esc(x.opportunity||x.segment_name||'')+'</td><td>'+esc(x.product||'')+'</td><td>'+esc((x.order_kind||'subscription').replace('_',' '))+'</td>'+
+        '<td class="tnum">'+(x.units!=null?x.units:'')+'</td><td class="tnum">'+eur(+x.acv_eur||0)+'</td><td class="tnum">'+(x.one_off_eur?eur(+x.one_off_eur):'')+'</td><td>'+esc(x.signed_on||'')+'</td>'+
+        '<td class="tact"><button class="ract" title="Edit" onclick="openDeal(\''+x.id+'\')">\u270e</button><button class="ract" title="Clone" onclick="openDeal(\''+x.id+'\',1)">\u29c9</button><button class="ract del" onclick="delDeal(\''+x.id+'\')">'+(String(DELC)===String(x.id)?'Delete?':'\u00d7')+'</button></td></tr>';
+    });
+    h+='</tbody></table>';
+  }
   h+='</section>';
 
+  // Campaigns
+  h+='<section id="s-camp"><div class="mxsect">Campaigns</div>';
+  const camps=OPSTAT&&OPSTAT.camps?OPSTAT.camps:null;
+  const pushes=iq?(iq.queued['push']||0):0;
+  if(!camps)h+='<div class="mxsub">Reading the queue\u2026</div>';
+  else if(!camps.length)h+='<div class="mxhint">The campaign queue is empty. Build one from any matrix selection.</div>';
+  else{
+    h+='<table class="stab"><thead><tr><th>Campaign</th><th>Play</th><th class="tnum">People</th><th>Queued</th><th>State</th></tr></thead><tbody>';
+    camps.forEach(x=>{
+      const when=x.last?new Date(x.last).toLocaleDateString('en-GB',{day:'numeric',month:'short'}):'';
+      h+='<tr><td class="sn">'+esc(x.seg)+(x.cn?' in '+esc(x.cn):'')+'</td><td>'+esc(x.uc)+'</td><td class="tnum">'+x.n+'</td><td>'+when+'</td><td>'+(pushes?'push waiting':'queued')+'</td></tr>';
+    });
+    h+='</tbody></table>';
+    h+='<div class="mxsub" style="margin-top:8px">Sending, opens and replies live in Instantly, next to your Launch click.</div>';
+  }
+  h+='</section>';
+
+  // Enrichment machines
+  h+='<section id="s-con"><div class="mxsect">Enrichment machines</div>';
+  const card=(t,sub,body)=>'<div class="opcard"><div class="opt">'+t+'</div><div class="ops">'+sub+'</div>'+(body?'<div class="opb">'+body+'</div>':'')+'</div>';
+  const q=iq?iq.queued:{}, d=iq?iq.done:{};
+  h+='<div class="opgrid">';
+  h+=card('Live queue','Orders from the matrix and the gap pages',
+    iq?('<b>'+((q['research_segment']||0)+(q['research_gap']||0)+(q['research_vertical']||0))+'</b> queued \u00b7 <b>'+((d['research_segment']||0)+(d['research_gap']||0)+(d['research_vertical']||0))+'</b> done \u00b7 <b>'+(q['push']||0)+'</b> pushes waiting'):'Reading the queue\u2026');
+  h+=card('BDR \u00b7 ATLAS 5S','Nightly 07:20, one unit per run: live order, queue item, or a below-5 gap from 3 Jan','Claude side of the double double. Results land in segment cards, companies and people.');
+  h+=card('Lead Factory \u00b7 GPT','Runs in your Chrome, live sessions','The two GPT passes and the referee merge. Say \u201crun the GPT passes\u201d in a session and the pending marks clear.');
+  h+=card('Night call miner','Weeknights 04:17','Fireflies into the Notion Q&A corpus, Buyer Voice and post drafts.');
+  h+='</div></section>';
+
+  // Health
   h+='<section id="s-health"><div class="mxsect">Health</div>';
-  h+='<div class="kpis">'+kpi('build','v15')+kpi('database','LIVE')+kpi('fresh people',st.fresh)+kpi('staged',st.staged)+kpi('fresh signals',sig)+kpi('assignments',OPSTAT?OPSTAT.assignments:'\u2026')+kpi('verified empty',vfdN)+'</div>';
+  h+='<div class="kpis">'+kpi('build','v'+APPV)+kpi('database','LIVE')+kpi('fresh people',st.fresh)+kpi('queued for Instantly',st.staged)+kpi('fresh signals',sig)+kpi('assignments',OPSTAT?OPSTAT.assignments:'\u2026')+kpi('verified empty',vfdN)+'</div>';
   h+='<div style="margin-top:14px"><button class="rsrch" onclick="refreshData()">\u21BB Reload from the database</button></div>';
   h+='</section>';
   h+='</div></div>';
-  return h;
+  return h+dealModal();
 }
 function matrixPage(){
   let body;
@@ -1617,7 +1721,7 @@ async function loadData(){
   }
   FAVS={vertical:new Set(),country:new Set()};
   (favs||[]).forEach(f=>{if(FAVS[f.kind])FAVS[f.kind].add(f.name)});
-  const [lensa,deals]=await Promise.all([fetchAll('lens_assumptions','segment_name,unit_kind,units_per_office,price_eur_unit_year,attach_rate,qa_status'),fetchAll('deals','company_name,segment_name,country,product,stage,acv_eur,signed_on')]);
+  const [lensa,deals]=await Promise.all([fetchAll('lens_assumptions','segment_name,unit_kind,units_per_office,price_eur_unit_year,attach_rate,qa_status'),fetchAll('deals','id,company_name,opportunity,segment_name,country,product,stage,order_kind,units,unit_basis,unit_price_eur,acv_eur,one_off_eur,signed_on,notes')]);
   LENSA={}; (lensa||[]).forEach(a=>{LENSA[a.segment_name]=a}); DEALS=deals||[];
   const [vl,sl,tg,cm,sd,gs]=await Promise.all([fetchAll('verticals','name'),fetchAll('segments','name,vertical_name'),fetchAll('target_countries','name,position'),fetchAll('country_macros','country,iso3,population,gdp_pc_ppp,manufacturing_va_usd,robot_density,ref_year'),fetchAll('segment_drivers','segment_name,driver_kind,benchmark_country,benchmark_units'),fetchAll('gtm_settings','key,value_num,value_text')]);
   CMAC={}; (cm||[]).forEach(x=>CMAC[x.country]=x);
