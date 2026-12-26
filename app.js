@@ -496,7 +496,7 @@ async function loadOps(){
   OPSTAT={intents:sum,assignments:(ar.data||[]).length,camps:Object.values(g).sort((a,b)=>b.last.localeCompare(a.last))};
   if(SETON)render();
 }
-const APPV='27';
+const APPV='28';
 let SSRT={fin:['name',1],drv:['name',1],deal:['signed_on',-1]};
 function setSrt(t,k){ const c=SSRT[t]; SSRT[t]=(c[0]===k)?[k,-c[1]]:[k,(k==='name'||k==='company_name')?1:-1]; render() }
 function thSort(t,k,lb,num){ const c=SSRT[t]; const on=c[0]===k; return '<th'+(num?' class="tnum"':'')+'><button class="thb'+(on?' on':'')+'" onclick="setSrt(\''+t+'\',\''+k+'\')">'+lb+(on?(c[1]>0?' \u25b4':' \u25be'):'')+'</button></th>' }
@@ -680,17 +680,16 @@ function aiActLine(a){
   if(a.verb==='set_segment_vertical')return a.target+' \u2192 '+(a.to_value||'');
   return a.verb+' '+a.target;
 }
-function aiModal(){
+function aiPanel(){
   if(!AIM)return '';
-  let h='<div class="vmask" onclick="if(event.target===this){AIM=null;render()}"><div class="vmodal" role="dialog" aria-label="Ask AI">';
-  h+='<div class="vmh"><span>Ask AI</span><span class="vmreq">moves apply live \u00b7 each one has Undo</span></div>';
-  h+='<div class="vmf wide"><label>Command</label><input id="ai-q" value="'+esc(AIM.q)+'" onkeydown="event.stopPropagation(); if(event.key===\'Enter\')aiRun()"></div>';
-  if(AIM.err)h+='<div class="mxhint" style="color:#a91f22">'+esc(AIM.err)+'</div>';
-  if(AIM.reply)h+='<div class="mxhint">'+esc(AIM.reply)+'</div>';
-  if(AIM.acts.length){ h+='<div class="vmsect">Moves</div>'; AIM.acts.forEach((a,i)=>{
-    h+='<div style="display:flex;align-items:center;gap:8px;padding:6px 2px;border-bottom:1px solid #f1f3f5"><span style="flex:1;font-size:13px">'+esc(aiActLine(a))+'</span>'+(a.undone?'<span class="vmreq">undone</span>':'<button class="rsrch" onclick="aiUndo('+i+')">\u21a9 Undo</button>')+'</div>'; }) }
-  h+='<div class="vmfoot"><button class="vbtn ghost" onclick="AIM=null;render()">Close</button><button class="vbtn main" onclick="aiRun()"'+(AIM.busy?' disabled':'')+'>'+(AIM.busy?'Working\u2026':'Run')+'</button></div>';
-  h+='</div></div>'; return h;
+  if(!(AIM.busy||AIM.err||AIM.reply||AIM.acts.length))return '';
+  let h='<div class="aipanel">';
+  if(AIM.busy)h+='<div class="aireply">Working\u2026</div>';
+  if(AIM.err)h+='<div class="aireply" style="color:#a91f22">'+esc(AIM.err)+'</div>';
+  if(AIM.reply)h+='<div class="aireply">'+esc(AIM.reply)+'</div>';
+  AIM.acts.forEach((a,i)=>{
+    h+='<div class="airow"><span style="flex:1">'+esc(aiActLine(a))+'</span>'+(a.undone?'<span class="vmreq">undone</span>':'<button class="rsrch" onclick="aiUndo('+i+')">\u21a9 Undo</button>')+'</div>'; });
+  h+='</div>'; return h;
 }
 function mxNav(){
   if(MXON&&(MX.tab==='camp'||MX.tab==='done'))return '';
@@ -706,7 +705,8 @@ function mxNav(){
   const it=(t,lb,ic)=>'<button class="mxnb'+(act===t?' on':'')+'" onclick="mxTab(\''+t+'\')">'+ic+'<span>'+lb+'</span></button>';
   const st='<button class="mxnb'+(SETON?' on':'')+'" onclick="if(!SETON)setToggle()">'+icGear+'<span>Settings</span></button>';
   const icAI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg>';
-  const ai='<button class="mxnb'+(AIM?' on':'')+'" onclick="aiOpen()">'+icAI+'<span>Ask AI</span></button>';
+  if(AIM) return '<div class="mxnav aiask"><span class="aisp">'+icAI+'</span><input class="aiin" id="ai-q" value="'+esc(AIM.q)+'" aria-label="Ask AI" onkeydown="event.stopPropagation(); if(event.key===\'Enter\')aiRun(); if(event.key===\'Escape\'){AIM=null;render()}"><button class="aigo" onclick="aiRun()"'+(AIM.busy?' disabled':'')+'>'+(AIM.busy?'Working\u2026':'Run')+'</button><button class="aix" onclick="AIM=null;render()" aria-label="Close Ask AI">\u00d7</button></div>';
+  const ai='<button class="mxnb ai" onclick="aiOpen()">'+icAI+'<span>Ask AI</span></button>';
   return '<div class="mxnav">'+lens('gtm','GTM',icG)+lens('tam','TAM',icTam)+lens('rev','ARR',icArr)+'<span class="mxnd"></span>'+it('plays','Plays',icM)+it('campaigns','Campaigns',icS)+st+ai+'</div>';
 }
 function mxLevelTop(){ MX.level='top'; MX.sel=null; render() }
@@ -994,7 +994,7 @@ function settingsPage(){
   h+='<div style="margin-top:14px"><button class="rsrch" onclick="refreshData()">\u21BB Reload from the database</button></div>';
   h+='</section>';
   h+='</div></div>';
-  return h+dealModal()+aiModal();
+  return h+dealModal()+aiPanel();
 }
 function matrixPage(){
   let body;
@@ -1004,7 +1004,7 @@ function matrixPage(){
   else if(MX.tab==='plays')body=mxPlaysView();
   else if(MX.tab==='campaigns')body=mxCampsView();
   else body=(MX.level==='top')?mxTopView():(MX.level==='vert')?mxVertView():mxMatrixView();
-  return body+vertModal()+aiModal();
+  return body+vertModal()+aiPanel();
 }
 function mxMatrixView(){
   const cos=fcos();
