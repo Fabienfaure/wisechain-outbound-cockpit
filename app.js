@@ -533,7 +533,7 @@ async function loadOps(){
   OPSTAT={intents:sum,assignments:(ar.data||[]).length,camps:Object.values(g).sort((a,b)=>b.last.localeCompare(a.last))};
   if(NAV.set)render();
 }
-const APPV='50';
+const APPV='51';
 let SSRT={fin:['name',1],drv:['name',1],deal:['signed_on',-1]};
 function setSrt(t,k){ const c=SSRT[t]; SSRT[t]=(c[0]===k)?[k,-c[1]]:[k,(k==='name'||k==='company_name')?1:-1]; render() }
 function thSort(t,k,lb,num){ const c=SSRT[t]; const on=c[0]===k; return '<th'+(num?' class="tnum"':'')+'><button class="thb'+(on?' on':'')+'" onclick="setSrt(\''+t+'\',\''+k+'\')">'+lb+(on?(c[1]>0?' \u25b4':' \u25be'):'')+'</button></th>' }
@@ -647,16 +647,16 @@ function nodeStats(scope){
        exp:expSegs.reduce((a,sg)=>a+expectedOf(sg,cn,perSeg[sg]||0),0),
        rev:revAt(inRev)};
   }else{
-    const ctr=new Set(); let ppl=0,tam=0,seq=0;
+    const ctr=new Set(); let ppl=0,pplX=0,offN=0,tam=0,seq=0;
     cos.forEach(c=>{
       Object.entries(c.byc).forEach(([cn,m])=>{
         const n=Object.values(m).reduce((a,b)=>a+b,0);
         ppl+=n;
-        if(cn!=='Unknown'&&cn!==HQK){ ctr.add(cn); if(n>0)tam+=tamOf(c.v) }
+        if(cn!=='Unknown'){ pplX+=n; if(cn!==HQK){ ctr.add(cn); offN++; if(n>0)tam+=tamOf(c.v) } }
       });
       c.ppl.forEach(p=>{if(INSEQ.includes(p.st))seq++});
     });
-    r={cos:cos.length,live:cos.filter(c=>c.n>0).length,ppl:ppl,
+    r={cos:cos.length,live:cos.filter(c=>c.n>0).length,ppl:ppl,pplX:pplX,offN:offN,
        segs:new Set(cos.map(c=>c.v)).size,segsLive:0,
        fo:cos.filter(c=>c.fo).length,
        covered:TARGET.filter(t=>ctr.has(t)).length,seq:seq,
@@ -1131,16 +1131,6 @@ function settingsPage(){
   h+='</div></div>';
   return h+dealModal()+aiPanel();
 }
-function matrixPage(){
-  let body;
-  if(NAV.tab==='gap')body=gapPage();
-  else if(NAV.tab==='camp')body=mxCampView();
-  else if(NAV.tab==='done')body=mxDoneView();
-  else if(NAV.tab==='plays')body=mxPlaysView();
-  else if(NAV.tab==='campaigns')body=mxCampsView();
-  else body=(NAV.level==='top')?mxTopView():(NAV.level==='vert')?mxVertView():mxMatrixView();
-  return body+vertModal();
-}
 function mxMatrixView(){
   const cos=fcos();
   let vts=[...new Set(cos.map(c=>c.vt||'Unmapped'))];
@@ -1155,8 +1145,7 @@ function mxMatrixView(){
   segs.sort((a,b)=>segPpl(b)-segPpl(a));
   if(!NAV.node.v||segs.indexOf(NAV.node.v)<0) NAV.node.v=segs[0];
   const inSeg=inVt.filter(c=>c.v===NAV.node.v);
-  let ppl=0; const off=new Set();
-  inSeg.forEach(c=>{Object.entries(c.byc).forEach(([cn,m])=>{ if(cn==='Unknown')return; ppl+=Object.values(m).reduce((a,b)=>a+b,0); if(cn!==HQK)off.add(c.co+'|'+cn) })});
+  const hs=nodeStats({vt:NAV.node.bv,seg:NAV.node.v});
   const regSet=new Set();
   inSeg.forEach(c=>{Object.keys(c.byc).forEach(cn=>{ if(cn==='Unknown'||cn===HQK||SKIPC.has(cn))return; regSet.add(regionOf(cn)) })});
   const regs=MXREGS.filter(r=>regSet.has(r));
@@ -1170,7 +1159,7 @@ function mxMatrixView(){
   h+='<div class="mxtop" style="padding:10px 0 0"><button class="mxback" onclick="mxLevelVert()" aria-label="Back to the vertical">\u2190</button><span class="mxbt">'+esc(NAV.node.bv)+'</span></div>';
   h+='<div class="mxvt">'+vts.map(g=>'<button class="mxvtb'+(g===NAV.node.bv?' on':'')+'" onclick="mxVt(\''+mxQ(g)+'\')">'+esc(g)+'</button>').join('')+'</div>';
   h+='<div class="mxh1">'+esc(NAV.node.v)+'</div>';
-  h+='<div class="mxsub">'+ppl+' '+(ppl===1?'person':'people')+' in '+off.size+' country office'+(off.size===1?'':'s')+'</div>';
+  h+='<div class="mxsub">'+hs.pplX+' '+(hs.pplX===1?'person':'people')+' in '+hs.offN+' country office'+(hs.offN===1?'':'s')+'</div>';
   h+='<div class="mxchips">'+segs.map(sg=>'<button class="mxchip'+(sg===NAV.node.v?' on':'')+'" onclick="mxSeg(\''+mxQ(sg)+'\')">'+esc(sg)+'</button>').join('')+'</div>';
   if(regs.length>1) h+='<div class="mxreg2">'+regs.map(r=>'<button class="'+(r===NAV.reg?'on':'')+'" onclick="mxReg(\''+mxQ(r)+'\')">'+esc(r)+'</button>').join('')+'</div>';
   h+=lensHint();
@@ -1449,7 +1438,9 @@ function render(){
   mxBtnSync();
   const mh=document.getElementById('modalhost'); if(mh)mh.innerHTML=edmModal()+aiPanel();
   if(NAV.set){ st.style.overflow=''; st.innerHTML=settingsPage(); return }
-  if(NAV.mx){ st.style.overflow=''; st.innerHTML=matrixPage(); return }
+  if(NAV.mx){ st.style.overflow='';
+    const wk={gap:gapPage,camp:mxCampView,done:mxDoneView,plays:mxPlaysView,campaigns:mxCampsView}[NAV.tab];
+    st.innerHTML=(wk?wk():(NAV.level==='top'?mxTopView():NAV.level==='vert'?mxVertView():mxMatrixView()))+vertModal(); return }
   const atHome=(NAV.node.v===null&&NAV.node.cn===null&&NAV.node.co===null&&!NAV.node.rf&&!NAV.node.bv);
   const mxNarrow=window.matchMedia('(max-width:900px)').matches;
   st.style.overflow=(view==='tiles'&&!atHome&&!mxNarrow)?'hidden':'';
@@ -1506,21 +1497,14 @@ function bvPage(g){
       '</div>';
   });
   L+='</div>';
-  const byC={};
-  cos.forEach(c=>{
-    Object.keys(c.byc).forEach(k=>{ if(k==='Unknown'||k===HQK||SKIPC.has(k))return;
-      const s=byC[k]=byC[k]||{ppl:0,cos:new Set(),seq:0,fo:0};
-      s.cos.add(c.co); if(c.fo)s.fo++; });
-    c.ppl.forEach(p=>{ const k=bucketKey(p); if(k==='Unknown'||k===HQK||SKIPC.has(k))return;
-      const s=byC[k]=byC[k]||{ppl:0,cos:new Set(),seq:0,fo:0};
-      s.ppl++; if(INSEQ.includes(p.st))s.seq++; });
-  });
+  const cset=new Set();
+  cos.forEach(c=>{Object.keys(c.byc).forEach(k=>{ if(k==='Unknown'||k===HQK||SKIPC.has(k))return; cset.add(k) })});
   L+='<div class="secttl" style="margin-top:20px">Countries</div>';
-  groupRegions(sortEnt(Object.entries(byC),s=>s.ppl)).forEach(([r,ents])=>{
+  groupRegions(sortEnt([...cset].map(cn=>[cn,nodeStats({vt:g,cn:cn})]),s=>s.ppl)).forEach(([r,ents])=>{
     L+=regSep(r,ents.length+(ents.length===1?' country':' countries'))+'<div class="grid">';
     ents.forEach(([cn,s])=>{
       L+='<div class="tile" role="button" tabindex="0" onclick="axis=\'cn\';NAV.node={v:null,cn:\''+cn.replace(/'/g,"\\'")+'\',co:null,rf:null,bv:null};render()"><div class="tt">'+esc(cn)+'</div>'+
-         '<div class="nums"><b>'+s.cos.size+'</b> companies</div>'+
+         '<div class="nums"><b>'+s.cos+'</b> companies</div>'+
          '<div class="nums"><b>'+s.ppl+'</b> people</div>'+
          (s.fo?'<div class="nums" style="color:var(--wc-green-d50)"><b>'+s.fo+'</b> fitted fleets</div>':'')+
          (s.seq?'<div class="mot">'+s.seq+' in a sequence</div>':'')+'</div>';
@@ -1729,10 +1713,9 @@ function tilesCountryAll(){
 /* country entry: LEFT the country's verticals \u00b7 RIGHT its companies on top, people below */
 function cnPage(cn){
   const inC=fcos().filter(c=>c.byc[cn]);
-  const verts={};
-  inC.forEach(c=>{const m=c.byc[cn];verts[c.v]=verts[c.v]||{ppl:0,cos:0};verts[c.v].ppl+=Object.values(m).reduce((a,b)=>a+b,0);verts[c.v].cos++});
+  const segset=[...new Set(inC.map(c=>c.v))];
   let L='<div class="secttl">'+esc(cn)+' \u00b7 verticals</div><div class="grid">';
-  sortEnt(Object.entries(verts),s=>s.ppl).forEach(([v,s])=>{
+  sortEnt(segset.map(v=>[v,nodeStats({seg:v,cn:cn})]),s=>s.ppl).forEach(([v,s])=>{
     const silent=brandsSilentIn(v,cn).length+majorsMissing(v).length;
     L+='<div class="tile" role="button" tabindex="0" onclick="go({v:\''+v.replace(/'/g,"\\'")+'\'})"><div class="tt">'+icon(v)+esc(v)+'</div>'+
        '<div class="nums"><b>'+s.cos+'</b> companies</div>'+
