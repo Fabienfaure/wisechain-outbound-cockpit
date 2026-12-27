@@ -542,7 +542,7 @@ async function loadOps(){
   OPSTAT={intents:sum,assignments:(ar.data||[]).length,camps:Object.values(g).sort((a,b)=>b.last.localeCompare(a.last))};
   if(NAV.set)render();
 }
-const APPV='54';
+const APPV='55';
 let SSRT={fin:['name',1],drv:['name',1],deal:['signed_on',-1]};
 function setSrt(t,k){ const c=SSRT[t]; SSRT[t]=(c[0]===k)?[k,-c[1]]:[k,(k==='name'||k==='company_name')?1:-1]; render() }
 function thSort(t,k,lb,num){ const c=SSRT[t]; const on=c[0]===k; return '<th'+(num?' class="tnum"':'')+'><button class="thb'+(on?' on':'')+'" onclick="setSrt(\''+t+'\',\''+k+'\')">'+lb+(on?(c[1]>0?' \u25b4':' \u25be'):'')+'</button></th>' }
@@ -1687,8 +1687,7 @@ function vertPage(v){
   });
   }
   if(!BRSEL)majorsMissing(v).forEach(m=>{
-    R+='<div class="cocard zero"><div class="nm">'+esc(m)+'</div><div class="meta">major \u00b7 <b>0</b> names anywhere</div>'+
-      '<button class="rsrch" onclick="event.stopPropagation();openResearch(\''+v.replace(/'/g,"\\'")+'\')">\u26a1 Research</button></div>';
+    R+='<div class="cocard zero"><div class="nm">'+esc(m)+'<button class="rlink" onclick="event.stopPropagation();openResearch(\''+v.replace(/'/g,"\\'")+'\')">\u26a1 Research</button></div><div class="meta">major \u00b7 <b>0</b> names anywhere</div></div>';
   });
   if(!BRSEL)R+='<div class="cocard ghostadd" role="button" tabindex="0" onclick="newCo(\''+mxQ(v)+'\')"><div class="nm">+ New brand</div><div class="meta">Add a manufacturer to this segment</div></div>';
   R+='</div>';
