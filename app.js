@@ -361,8 +361,11 @@ async function leadOutcome(i,success){
 function updSel(){const e=document.getElementById('selbar');if(e)e.innerHTML=selbarHTML()}
 async function saveStep(){
   const st=curSeq.steps[curStep]; if(!st||!st.row){flash('this step has no database row');return}
-  const subj=document.querySelector('#ovbox .msub'); const body=document.querySelector('#ovbox .mbody, #ovbox .btxt');
-  const {error}=await sb.from('sequence_steps').update({subject:subj?subj.innerText.trim():st.subject,body:body?body.innerText:st.row.body}).eq('id',st.row.id);
+  const subj=document.querySelector('#ovbox .msub'); const body=document.querySelector('#ovbox .mbody, #ovbox .btxt'); const tim=document.querySelector('#ovbox .mtime');
+  const upd={subject:subj?subj.innerText.trim():st.subject,body:body?body.innerText:st.row.body};
+  if(tim)upd.timing=tim.innerText.trim();
+  const {error}=await sb.from('sequence_steps').update(upd).eq('id',st.row.id);
+  if(!error)logEdit('sequence step',curSeq.title+' \u00b7 step '+st.row.step_no,'update',{subject:st.row.subject,timing:st.row.timing},upd);
   flash(error?'save failed: '+error.message:'step saved');
 }
 
@@ -485,7 +488,7 @@ async function loadOps(){
   OPSTAT={intents:sum,assignments:(ar.data||[]).length,camps:Object.values(g).sort((a,b)=>b.last.localeCompare(a.last))};
   if(SETON)render();
 }
-const APPV='32';
+const APPV='33';
 let SSRT={fin:['name',1],drv:['name',1],deal:['signed_on',-1]};
 function setSrt(t,k){ const c=SSRT[t]; SSRT[t]=(c[0]===k)?[k,-c[1]]:[k,(k==='name'||k==='company_name')?1:-1]; render() }
 function thSort(t,k,lb,num){ const c=SSRT[t]; const on=c[0]===k; return '<th'+(num?' class="tnum"':'')+'><button class="thb'+(on?' on':'')+'" onclick="setSrt(\''+t+'\',\''+k+'\')">'+lb+(on?(c[1]>0?' \u25b4':' \u25be'):'')+'</button></th>' }
@@ -1159,6 +1162,8 @@ function mxCampsView(){
   h+='</div>';
   return h;
 }
+let UEMAIL=null;
+function logEdit(object,name,verb,prev,next){ try{ sb.from('record_edits').insert({object:object,name:name,verb:verb||'update',prev:prev||null,next:next||null,actor:UEMAIL}).then(function(){}) }catch(e){} }
 let EDM=null;
 function editSeg(sg){ const row=SEGLIST.find(x=>x.name===sg)||{}; EDM={kind:'segment',orig:sg,vt:row.vertical_name||'Unmapped',desc:''}; render(); }
 function editVert(vt){ EDM={kind:'vertical',orig:vt,desc:''}; render();
@@ -1167,6 +1172,7 @@ function editVert(vt){ EDM={kind:'vertical',orig:vt,desc:''}; render();
 }
 function editCo(name){ const c=(typeof AC==='function'?AC():[]).find(x=>x.co===name)||{}; EDM={kind:'company',orig:name,seg:c.v||'',cn:c.hqc||'',pg:c.pg||'',play:c.play||'ATLAS'}; render(); }
 function editPerson(i){ const p=FLAT[i]; if(!p)return; EDM={kind:'person',pid:p.id,orig:p.n,t:p.t||'',rf:p.rf||'',cn:(p.cn==='Unknown'?'':p.cn)||'',em:p.em||'',st:p.st||'',li:p.li||''}; render(); }
+function editSeqRec(i){ const s=SEQS[i]; if(!s)return; EDM={kind:'sequence',sid:s.id,orig:s.title,st:(s.status==='LIVE in Instantly'?'live':s.status),uc:(s.assign&&s.assign[0])||''}; render(); }
 function edmModal(){
   if(!EDM)return '';
   let h='<div class="vmask" onclick="if(event.target===this){EDM=null;render()}"><div class="vmodal" role="dialog" aria-label="Edit record">';
@@ -1186,6 +1192,9 @@ function edmModal(){
     h+='<div class="vmf"><label>Email</label><input id="ed-em" value="'+esc(EDM.em)+'" onkeydown="event.stopPropagation()"></div>';
     h+='<div class="vmf"><label>State</label><input id="ed-st" list="dl-sts" value="'+esc(EDM.st)+'" onkeydown="event.stopPropagation()"><datalist id="dl-sts">'+sts.map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist></div>';
     h+='<div class="vmf wide"><label>LinkedIn URL</label><input id="ed-li" value="'+esc(EDM.li)+'" onkeydown="event.stopPropagation()"></div>';
+  } else if(EDM.kind==='sequence'){
+    h+='<div class="vmf"><label><b class="req">*</b> Status</label><select id="ed-st2"><option'+(EDM.st==='draft'?' selected':'')+'>draft</option><option'+(EDM.st==='live'?' selected':'')+'>live</option></select></div>';
+    h+='<div class="vmf"><label>Use case</label><input id="ed-uc" value="'+esc(EDM.uc)+'" onkeydown="event.stopPropagation()"></div>';
   } else if(EDM.kind==='segment'){
     h+='<div class="vmf wide"><label><b class="req">*</b> Vertical</label><select id="ed-vt" onchange="if(this.value===\'__new__\'){this.style.display=\'none\';var n=document.getElementById(\'ed-vtnew\');n.style.display=\'block\';n.focus()}">'+VLIST.map(v=>'<option'+(v===EDM.vt?' selected':'')+'>'+esc(v)+'</option>').join('')+'<option value="__new__">+ New vertical\u2026</option></select><input id="ed-vtnew" style="display:none;margin-top:6px" onkeydown="event.stopPropagation()"></div>';
   } else {
@@ -1207,12 +1216,20 @@ async function edmSave(){
     const r1=await sb.from('companies').update(upd).eq('name',nn); if(r1.error){flash('save failed: '+r1.error.message);return}
     if(seg){ const r2=await sb.from('people').update({segment_name:seg}).eq('company_name',nn); if(r2.error){flash('people update failed: '+r2.error.message);return} }
     if(path.co===orig)path.co=nn;
+    logEdit('company',nn,nn!==orig?'rename':'update',{name:orig},upd);
     EDM=null; flash('saved'); await loadData(); render(); return;
   }
   if(kind==='person'){
     const rfv=document.getElementById('ed-rf').value;
     const upd={full_name:nn,title:(document.getElementById('ed-t').value||'').trim()||null,role_family:(RF_KEYOF[rfv]||rfv),country:(document.getElementById('ed-cn').value||'').trim()||null,email:(document.getElementById('ed-em').value||'').trim()||null,state:(document.getElementById('ed-st').value||'').trim()||null,linkedin_url:(document.getElementById('ed-li').value||'').trim()||null};
     const r=await sb.from('people').update(upd).eq('id',EDM.pid); if(r.error){flash('save failed: '+r.error.message);return}
+    logEdit('person',nn,'update',{name:orig},upd);
+    EDM=null; flash('saved'); await loadData(); render(); return;
+  }
+  if(kind==='sequence'){
+    const upd={name:nn,status:document.getElementById('ed-st2').value,use_case:(document.getElementById('ed-uc').value||'').trim()||null};
+    const r=await sb.from('sequences').update(upd).eq('id',EDM.sid); if(r.error){flash('save failed: '+r.error.message);return}
+    logEdit('sequence',nn,'update',{name:orig},upd);
     EDM=null; flash('saved'); await loadData(); render(); return;
   }
   if(kind==='segment'){
@@ -1226,11 +1243,13 @@ async function edmSave(){
       const r1=await sb.from('segments').update({vertical_name:vt}).eq('name',cur); if(r1.error){flash('save failed: '+r1.error.message);return}
       const r2=await sb.from('companies').update({vertical:vt}).eq('segment_name',cur); if(r2.error){flash('companies update failed: '+r2.error.message);return} }
     if(path.v===orig)path.v=nn;
+    logEdit('segment',nn,nn!==orig?'rename':'update',{name:orig,vertical:EDM.vt},{vertical:document.getElementById('ed-vt').value});
   } else {
     if(nn!==orig){ const r=await sb.rpc('rename_vertical',{p_old:orig,p_new:nn}); if(r.error){flash('rename failed: '+r.error.message);return} }
     const d=(document.getElementById('ed-desc').value||'').trim();
     const r3=await sb.from('verticals').update({description:d,updated_by:'cockpit edit'}).eq('name',nn); if(r3.error){flash('save failed: '+r3.error.message);return}
     if(path.bv===orig)path.bv=nn;
+    logEdit('vertical',nn,nn!==orig?'rename':'update',{name:orig},null);
   }
   EDM=null; flash('saved'); await loadData(); render();
 }
@@ -1746,7 +1765,7 @@ function openSeqList(){
   const box=document.getElementById('ovbox');
   box.innerHTML='<div class="ed-h"><span class="t">Sequences</span><button class="x" onclick="closeOv()" aria-label="Close">\u2715</button></div>'+
     '<div class="ed-body" style="padding:4px 0 16px">'+SEQS.map((s,i)=>'<div class="seqcard" onclick="openEd('+i+')">'+
-      '<div class="sch"><span class="t">'+esc(s.title)+'</span><span class="'+(s.status.startsWith('LIVE')?'status-live':'status-draft')+'">'+esc(s.status)+'</span><span class="ch '+s.ch+'">'+(s.ch==='email'?'EMAIL':'LINKEDIN DM')+'</span></div>'+
+      '<div class="sch"><span class="t">'+esc(s.title)+'</span><button class="pxx" title="Edit sequence" onclick="event.stopPropagation();editSeqRec('+i+')">\u270e</button><span class="'+(s.status.startsWith('LIVE')?'status-live':'status-draft')+'">'+esc(s.status)+'</span><span class="ch '+s.ch+'">'+(s.ch==='email'?'EMAIL':'LINKEDIN DM')+'</span></div>'+
       '<div class="assign">'+s.assign.map(a=>'<span class="rc">'+esc(a)+'</span>').join('')+'</div>'+senderChips(s)+'</div>').join('')+
     '<div class="ednote" style="padding:6px 18px 0">A sequence goes live after Fabien reads it and clicks Launch in Instantly.</div></div>';
   document.getElementById('ov').classList.add('show');
@@ -1761,6 +1780,7 @@ function renderEd(){
   if(s.ch==='email'){
     inner='<div class="mail"><div class="mrow"><span>From</span><b>'+esc(s.senders&&s.senders.length?s.senders.join(', '):s.from)+'</b></div>'+
       '<div class="mrow"><span>To</span><b>'+esc(s.to)+'</b></div>'+
+      '<div class="mrow"><span>Timing</span><b class="mtime" contenteditable="true" spellcheck="false">'+esc(st.row?st.row.timing||'':'')+'</b></div>'+
       '<div class="msub" contenteditable="true" spellcheck="false">'+esc(st.subject)+'</div>'+
       '<div class="mbody" contenteditable="true" spellcheck="false">'+esc(st.body)+'</div></div>'+
       '<div class="ednote">Renders the way the recipient reads it. {{firstName}}, {{companyName}}, {{video_link}} fill at send.</div>'+
@@ -1937,7 +1957,7 @@ function flash(msg){
 async function boot(){
   const {data:{session}}=await sb.auth.getSession();
   if(!session){document.getElementById('login').style.display='flex';return}
-  UID=session.user.id;
+  UID=session.user.id; UEMAIL=session.user.email||null;
   document.getElementById('login').style.display='none';
   await Promise.all([loadData(),loadToday()]);
   if(window.matchMedia('(max-width:900px)').matches) MXON=true;
