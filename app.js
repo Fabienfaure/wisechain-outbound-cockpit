@@ -285,7 +285,14 @@ function setAxis(a){
 
 /* ---- right-column people block: roles filter + checkbox list + lead card + send bar ---- */
 let roleF='', SEL=new Set(), CTX='', LISTED=[], LEADOPEN=null, EVC={};
-let SEGTAB='countries', SEGCTX='', BRSEL=null;
+let SEGTAB='countries', SEGCTX='', BRSEL=null, ENPROV='apollo';
+function enProv(p){ ENPROV=p; render() }
+async function enrichQueue(){
+  const picks=[...SEL].map(i=>LISTED[i]).filter(x=>x);
+  if(!picks.length){flash('select people first');return}
+  const ok=await writeIntent('enrich_people',{provider:ENPROV,person_ids:picks.map(p=>p.id),company:NAV.node.co||null,country:NAV.node.cn||null,count:picks.length});
+  if(ok)flash(picks.length+' queued for '+ENPROV+' enrichment');
+}
 function segTab(t){ SEGTAB=t; render() }
 function brSel(g){ BRSEL=g; LEADOPEN=null; render() }
 function brBack(){ BRSEL=null; LEADOPEN=null; render() }
@@ -312,7 +319,7 @@ function peopleBlock(ps, ctx, showCompany, ri){
     if(kf)LISTED=LISTED.slice().sort((a,b)=>PSORT.d*String(kf(a)).localeCompare(String(kf(b))));
   }
   h+='<div class="plist'+(showCompany?'':' nocomp')+'">';
-  if(LISTED.length)h+='<div class="plr plh"><span></span>'+pHdr('Name','n')+pHdr('Title','t')+'<span></span>'+(showCompany?pHdr('Company','co'):'')+pHdr('Country','cn')+pHdr('Role','rf')+pHdr('Sequence','uc')+pHdr('State','st',' sthdr')+'</div>';
+  if(LISTED.length)h+='<div class="plr plh"><span></span>'+pHdr('Name','n')+pHdr('Title \u00b7 Role','t')+'<span></span>'+(showCompany?pHdr('Company','co'):'')+pHdr('Country','cn')+pHdr('Sequence','uc')+pHdr('State','st',' sthdr')+'</div>';
   h+=LISTED.map((p,i)=>{
     const owned=(p.st==='contacted'||p.st==='suppressed');
     const def=p.uc||DEF_SEQ[p.rf]||'\u2014';
@@ -322,11 +329,10 @@ function peopleBlock(ps, ctx, showCompany, ri){
     const drag=' draggable="true" ondragstart="window.DRAGI='+i+'"';
     return '<div class="plr" onclick="openLead('+i+')"'+drag+'><input type="checkbox" id="selcb-'+i+'" '+(owned?'disabled':'')+(SEL.has(i)?' checked':'')+' onclick="event.stopPropagation()" onchange="SEL.has('+i+')?SEL.delete('+i+'):SEL.add('+i+');updSel()">'+
       '<span class="pn" title="'+esc(p.n)+'">'+esc(p.n)+'</span>'+
-      '<span class="pt" title="'+esc(p.t)+'">'+esc(p.t)+'</span>'+
+      '<span class="pt" title="'+esc(p.t)+'">'+esc(p.t)+'<span class="ptrf">'+esc(p.rf)+(p.rg?' \u00b7 '+esc(p.rg):'')+'</span></span>'+
       '<button class="libtn'+(p.lc?' conn':'')+'" title="'+(p.lc?'Connected since '+esc(p.lc):(p.li?'LinkedIn profile':'Find on LinkedIn'))+'" onclick="event.stopPropagation();openLi('+i+')">'+LIICON+'</button>'+
       (showCompany?'<span class="co2" title="'+esc(p.co||'')+'">'+esc(p.co||'')+'</span>':'')+
       ctySel(i,p)+
-      '<span class="rfcell"><span class="pill '+(RKEY[p.rf]||'')+'">'+esc(p.rf)+'</span>'+(p.rg?'<span class="pill">'+esc(p.rg)+'</span>':'')+'</span>'+
       ctrl+
       '<span class="pill stpill" title="'+esc(STATE_HELP[p.st]||'')+'">'+esc(p.st)+'</span></div>'+
       (LEADOPEN===i?leadCard(p,i):'');
@@ -526,7 +532,7 @@ async function loadOps(){
   OPSTAT={intents:sum,assignments:(ar.data||[]).length,camps:Object.values(g).sort((a,b)=>b.last.localeCompare(a.last))};
   if(NAV.set)render();
 }
-const APPV='47';
+const APPV='48';
 let SSRT={fin:['name',1],drv:['name',1],deal:['signed_on',-1]};
 function setSrt(t,k){ const c=SSRT[t]; SSRT[t]=(c[0]===k)?[k,-c[1]]:[k,(k==='name'||k==='company_name')?1:-1]; render() }
 function thSort(t,k,lb,num){ const c=SSRT[t]; const on=c[0]===k; return '<th'+(num?' class="tnum"':'')+'><button class="thb'+(on?' on':'')+'" onclick="setSrt(\''+t+'\',\''+k+'\')">'+lb+(on?(c[1]>0?' \u25b4':' \u25be'):'')+'</button></th>' }
@@ -1528,9 +1534,9 @@ function bvPage(g){
 /* cascade drawers: open on first sight, then stay closed until asked */
 function dwSeen(id){try{return localStorage.getItem('wc_dw_'+id)==='1'}catch(e){return false}}
 function dwMark(id){try{localStorage.setItem('wc_dw_'+id,'1')}catch(e){}}
-function drawer(id,label,title,peek,body){
+function drawer(id,label,title,peek,body,force){
   const seen=dwSeen(id); if(!seen)dwMark(id);
-  return '<details class="dw"'+(seen?'':' open')+'><summary><span class="chev">\u25b6</span><span class="dwlayer">'+label+'</span><b>'+title+'</b><span class="dwpeek">'+peek+'</span></summary><div class="dwb">'+body+'</div></details>';
+  return '<details class="dw"'+((force||!seen)?' open':'')+'><summary><span class="chev">\u25b6</span><span class="dwlayer">'+label+'</span><b>'+title+'</b><span class="dwpeek">'+peek+'</span></summary><div class="dwb">'+body+'</div></details>';
 }
 let RSQ=new Set();
 async function mxResearch(v){
@@ -1538,14 +1544,14 @@ async function mxResearch(v){
   const ok=await writeIntent('research_segment',{segment:v,vertical:co.vt||null,method:'double double: 2 passes Claude, 2 passes GPT, attack round each, referee merge',target:'segment_profiles + segment_buyers + account_context'});
   if(ok){RSQ.add(v);render()}
 }
-function icpPanel(v){
+function icpPanel(v,force){
   const p=PROFILES[v];
   if(!p){
-    if(RSQ.has(v))return drawer('icpq-'+v,'SEGMENT \u00b7 ICP',esc(v),'queued','<p>Queued for the double double. The card lands here after the referee merge.</p>');
+    if(RSQ.has(v))return drawer('icpq-'+v,'SEGMENT \u00b7 ICP',esc(v),'queued','<p>Queued for the double double. The card lands here after the referee merge.</p>',force);
     return drawer('icpe-'+v,'SEGMENT \u00b7 ICP',esc(v),'empty card',
       '<p>This segment has an empty card.</p>'+
       '<button class="rsrch" style="margin-top:6px" onclick="mxResearch(\''+mxQ(v)+'\')">\u26a1 Start the double double</button>'+
-      '<div class="mxhint" style="margin-top:8px">Two passes on Claude and two on GPT, an attack round on each draft, one referee merge. The ICP card, the buyer profiles and the context land in this zone.</div>');
+      '<div class="mxhint" style="margin-top:8px">Two passes on Claude and two on GPT, an attack round on each draft, one referee merge. The ICP card, the buyer profiles and the context land in this zone.</div>',force);
   }
   let b='';
   if(p.description)b+='<p style="margin:2px 0 6px">'+esc(p.description)+'</p>';
@@ -1555,7 +1561,7 @@ function icpPanel(v){
   const by=(BUYERS[v]||[]).slice().sort((a,b2)=>(a.position||0)-(b2.position||0));
   if(by.length)b+='<div class="dwsub">Buyer profiles</div>'+by.map(x=>'<div class="buyrow"><b>'+esc(x.role)+'</b>'+(x.lang&&x.lang!=='EN'?'<span class="pill">'+esc(x.lang)+'</span>':'')+(x.search_string?'<span class="mono2">'+esc(x.search_string)+'</span>':'')+'</div>').join('');
   if(p.proof_line)b+='<div class="proofline">'+esc(p.proof_line)+'</div>';
-  return drawer('icp_'+v,'SEGMENT \u00b7 ICP',esc(v),esc((p.fit_verdict||'')+' \u00b7 '+(p.qa_status||'draft')),b);
+  return drawer('icp_'+v,'SEGMENT \u00b7 ICP',esc(v),esc((p.fit_verdict||'')+' \u00b7 '+(p.qa_status||'draft')),b,force);
 }
 function diagBlock(name,full){
   const d=IDIAG[name], ss=ISIG[name]||[];
@@ -1571,11 +1577,11 @@ function diagBlock(name,full){
   }
   return b+'</div>';
 }
-function signalsPanel(v){
+function signalsPanel(v,force){
   const items=fcos().filter(c=>c.v===v&&(IDIAG[c.co]||(ISIG[c.co]||[]).length));
-  if(!items.length)return '';
+  if(!items.length)return force?'<div class="mxhint" style="margin:14px 22px">Zero accounts in this segment hold signals or a diagnosis yet. The signal sweep fills this zone.</div>':'';
   const body=items.map(c=>diagBlock(c.co,false)).join('');
-  return drawer('sig_'+v,'SIGNALS \u00b7 DIAGNOSES',esc(v),items.length+(items.length===1?' account':' accounts')+' with evidence',body);
+  return drawer('sig_'+v,'SIGNALS \u00b7 DIAGNOSES',esc(v),items.length+(items.length===1?' account':' accounts')+' with evidence',body,force);
 }
 function acctPanel(name){
   const x=ICTX[name], d=IDIAG[name], ss=ISIG[name]||[];
@@ -1604,8 +1610,8 @@ function vertPage(v){
   let L='<div class="secttl">'+esc(v)+' <button class="rsrch" style="margin-left:10px;vertical-align:2px" onclick="editSeg(\''+mxQ(v)+'\')">\u270e Edit segment</button></div>';
   const tb=(t,lb)=>'<button class="segtab'+(SEGTAB===t?' on':'')+'" onclick="segTab(\''+t+'\')">'+lb+'</button>';
   L+='<div class="segtabs">'+tb('countries','Countries <span class="n">'+Object.keys(byC).length+'</span>')+tb('nocov','No coverage <span class="n">'+emptyCns.length+'</span>')+tb('icp','ICP')+tb('signals','Signals')+'</div>';
-  if(SEGTAB==='icp'){ L+=icpPanel(v); }
-  else if(SEGTAB==='signals'){ L+=signalsPanel(v); }
+  if(SEGTAB==='icp'){ L+='<div class="tabwrap">'+icpPanel(v,true)+'</div>'; }
+  else if(SEGTAB==='signals'){ L+='<div class="tabwrap">'+signalsPanel(v,true)+'</div>'; }
   else if(SEGTAB==='nocov'){
     groupRegions(emptyCns.map(cn=>[cn,null])).forEach(([r,ents])=>{
       L+=regSep(r,ents.length+(ents.length===1?' country':' countries'))+'<div class="grid">';
@@ -1889,9 +1895,10 @@ function companyPage(coName){
     const hq=k===HQK, unk=k==='Unknown';
     const code=hq?'HQ':(unk?'?':mxCC(k));
     const label=hq?'HQ / International':(unk?'No country yet':k);
+    const mix=m?Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([r,n])=>esc(r)+' '+n).join(' <i>|</i> '):'';
     return '<div class="crrow'+(k===bk?' on':'')+'" role="button" tabindex="0" onclick="NAV.node.cn=\''+k.replace(/'/g,"\\'")+'\';render()" ondragover="event.preventDefault()" ondrop="dropPerson(event,\''+k.replace(/'/g,"\\'")+'\')">'+
       '<span class="crcode">'+esc(code)+'</span><span class="crname">'+esc(label)+(c.hqc===k?'<span class="crhq">HQ country</span>':'')+'</span><span class="crbadge">'+tot+'</span>'+
-      (m&&tot?'<span class="crsub">'+rmix(m)+'</span>':'')+'</div>';
+      (mix?'<span class="crsub">'+mix+'</span>':'')+'</div>';
   };
   const ents=Object.entries(c.byc);
   const hqEnt=ents.find(([k])=>k===HQK);
@@ -1919,7 +1926,10 @@ function companyPage(coName){
   const ps=c.ppl.filter(p=>bucketKey(p)===bk); ps.forEach(p=>{p.co=c.co});
   const emN=ps.filter(p=>p.em).length, sqN=ps.filter(p=>INSEQ.includes(p.st)).length;
   let R='<div class="secttl" style="max-width:none">'+esc(bk==='Unknown'?'No country yet':bk)+' '+notionSel(c)+'</div>'+
-    '<div class="meta" style="padding:2px 22px 0;color:var(--wc-text-2);font-size:.78rem">'+ps.length+' people \u00b7 '+emN+' with an email'+(sqN?' \u00b7 '+sqN+' in a sequence':'')+'</div>'+
+    '<div class="enrow"><span class="meta" style="color:var(--wc-text-2);font-size:.78rem">'+ps.length+' people \u00b7 '+emN+' with an email'+(sqN?' \u00b7 '+sqN+' in a sequence':'')+'</span>'+
+    '<span style="flex:1"></span><span class="meta" style="font-size:.74rem;color:var(--wc-text-2)">Enrich with</span>'+
+    '<span class="segtabs" style="margin:0;padding:0">'+['apollo','lusha','meetalfred'].map(pv=>'<button class="segtab'+(ENPROV===pv?' on':'')+'" onclick="enProv(\''+pv+'\')">'+({apollo:'Apollo',lusha:'Lusha',meetalfred:'MeetAlfred'}[pv])+'</button>').join('')+'</span>'+
+    '<button class="rsrch" onclick="enrichQueue()">\u26a1 Enrich selected</button></div>'+
     peopleBlock(ps,'co|'+c.co+'|'+bk,false,{v:c.v,cn:bk,co:c.co});
   return '<div class="vsplit"><div class="vcol left">'+L+'</div><div class="vcol">'+R+'</div></div>';
 }

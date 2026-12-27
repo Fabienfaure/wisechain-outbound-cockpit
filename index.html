@@ -330,12 +330,14 @@ body:has(.selbar) #gnav .mxnav{bottom:64px}
 .rtile.on{border-color:var(--wc-blue);background:var(--wc-blue-l80);color:var(--wc-blue-d50)}
 .rtile.ghostr{border-style:dashed;color:var(--wc-text-3)}
 .plist{margin:10px 14px 0;background:var(--wc-surface);border:1px solid var(--wc-border);border-radius:6px}
-.plr{display:grid;grid-template-columns:24px minmax(120px,1fr) minmax(170px,1.5fr) 26px minmax(100px,.9fr) 128px minmax(96px,.8fr) 126px 84px;gap:0 10px;align-items:center;padding:7px 12px;border-bottom:1px solid var(--wc-border-soft);font-size:.8rem}
+.plr{display:grid;grid-template-columns:24px minmax(120px,1fr) minmax(190px,1.8fr) 26px minmax(100px,.9fr) 128px 126px 84px;gap:0 10px;align-items:center;padding:7px 12px;border-bottom:1px solid var(--wc-border-soft);font-size:.8rem}
 .plr>*{min-width:0}
 .plr .pt,.plr .co2{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
 .plr .pt{-webkit-line-clamp:3}
 .plr .co2{-webkit-line-clamp:2}
-.plr .rfcell{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.ptrf{display:block;color:var(--wc-blue-d50);font-weight:600;font-size:.7rem;margin-top:1px}
+.enrow{display:flex;align-items:center;gap:8px;padding:4px 22px 0;flex-wrap:wrap}
+.enrow .segtab{padding:4px 10px;font-size:.7rem}
 .plr .stpill{justify-self:start}
 .plr.plh span{cursor:default}
 .plr.plh span[role=button]{cursor:pointer}
@@ -348,7 +350,7 @@ body:has(.selbar) #gnav .mxnav{bottom:64px}
 .segtab.on{background:var(--wc-blue-l80);border-color:var(--wc-blue);color:var(--wc-blue-d50)}
 .crail{display:flex;flex-direction:column;gap:2px;margin:8px 0;padding:0 14px}
 .crreg{margin:12px 0 4px;padding:0 10px;font-family:var(--font-display);font-weight:700;font-size:.66rem;letter-spacing:.09em;text-transform:uppercase;color:var(--wc-text-2)}
-.crrow{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:4px 8px;align-items:center;padding:7px 10px;border:1px solid transparent;border-left:3px solid transparent;border-radius:6px;cursor:pointer}
+.crrow{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:2px 8px;align-items:center;padding:5px 10px;border:1px solid transparent;border-left:3px solid transparent;border-radius:6px;cursor:pointer}
 .crrow:hover{background:var(--wc-surface-blue)}
 .crrow.on{background:var(--wc-blue-l80);border-left-color:var(--wc-blue)}
 .crrow.on .crname{color:var(--wc-blue-d50)}
@@ -357,10 +359,11 @@ body:has(.selbar) #gnav .mxnav{bottom:64px}
 .crhq{font-size:.58rem;letter-spacing:.07em;text-transform:uppercase;color:var(--wc-text-3);font-family:var(--font-display);font-weight:700}
 .crbadge{font-family:var(--font-mono);font-weight:600;font-size:.72rem;background:var(--wc-blue-l80);color:var(--wc-blue-d50);border-radius:999px;padding:2px 9px;justify-self:end}
 .crrow.on .crbadge{background:var(--wc-surface)}
-.crsub{grid-column:2/4;font-family:var(--font-mono);font-size:.66rem;color:var(--wc-text-2)}
+.crsub{grid-column:2/4;font-size:.68rem;color:var(--wc-text-2)}
+.crsub i{font-style:normal;color:var(--wc-text-3);padding:0 2px}
 .crrow.ghostr2{border:1px dashed var(--wc-border)}
 .crrow.ghostr2 .crname{color:var(--wc-text-3)}
-.plist.nocomp .plr{grid-template-columns:24px minmax(120px,1fr) minmax(170px,1.6fr) 26px 128px minmax(96px,.8fr) 126px 84px}
+.plist.nocomp .plr{grid-template-columns:24px minmax(120px,1fr) minmax(190px,1.9fr) 26px 128px 126px 84px}
 .plr:last-child{border-bottom:none}
 .plr input[type=checkbox]{width:15px;height:15px;accent-color:var(--wc-blue-d25)}
 .plr .pn{font-weight:600;font-family:var(--font-display);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -527,7 +530,7 @@ body:has(.selbar) #gnav .mxnav{bottom:64px}
     <div class="err" id="l-err"></div>
   </div>
 </div>
-<script src="app.js?v=47"></script>
+<script src="app.js?v=48"></script>
 <script>
 /* Navigation chrome: history integration, in-app Back, Top, Refresh. */
 function toTop(){
