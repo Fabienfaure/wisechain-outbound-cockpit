@@ -69,8 +69,8 @@ const CONTINENT={
 'Australia':'Oceania','New Zealand':'Oceania'};
 function regionOf(cn){if(cn==='Mexico')return 'LATAM';const r=CONTINENT[cn]||REGION_OF[cn]||'Other';return SUPERREG[r]||r}
 /* clean region separator: every country listing runs Europe first, then the rest of REGION_ORDER */
-function regSep(r,meta){return '<div style="display:flex;align-items:center;gap:12px;margin:22px 2px 10px"><span style="font-family:var(--font-display);font-weight:700;font-size:12.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--wc-dark)">'+esc(r)+'</span><span class="n">'+meta+'</span><span style="flex:1;height:1px;background:var(--wc-border)"></span></div>'}
-function groupRegions(ents){const g={};ents.forEach(e=>{(g[regionOf(e[0])]=g[regionOf(e[0])]||[]).push(e)});const ord=REGION_ORDER.concat(Object.keys(g).filter(r=>REGION_ORDER.indexOf(r)<0));return ord.filter(r=>g[r]).map(r=>[r,g[r]])}
+function regSep(r,meta){return '<div style="display:flex;align-items:center;gap:10px;margin:28px 6px 12px;min-width:0"><span style="font-family:var(--font-display);font-weight:700;font-size:12.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--wc-dark);white-space:nowrap">'+esc(r)+'</span><span class="n" style="white-space:nowrap">'+meta+'</span><span style="flex:1;min-width:16px;height:1px;background:var(--wc-border-soft)"></span></div>'}
+function groupRegions(ents){const g={};ents.forEach(e=>{(g[regionOf(e[0])]=g[regionOf(e[0])]||[]).push(e)});let rs=Object.keys(g);const az=(typeof sortMode!=='undefined'&&sortMode==='az');rs.sort((a,b)=>az?a.localeCompare(b):((g[b].length-g[a].length)||a.localeCompare(b)));return rs.map(r=>[r,g[r]])}
 /* China sits outside the target scope; its tiles stay off every country view */
 const SKIPC=new Set(['China']);
 let FAVS={vertical:new Set(),country:new Set()}, focusMode=localStorage.getItem('wc_focus')==='1', UID=null;
@@ -496,7 +496,7 @@ async function loadOps(){
   OPSTAT={intents:sum,assignments:(ar.data||[]).length,camps:Object.values(g).sort((a,b)=>b.last.localeCompare(a.last))};
   if(SETON)render();
 }
-const APPV='28';
+const APPV='29';
 let SSRT={fin:['name',1],drv:['name',1],deal:['signed_on',-1]};
 function setSrt(t,k){ const c=SSRT[t]; SSRT[t]=(c[0]===k)?[k,-c[1]]:[k,(k==='name'||k==='company_name')?1:-1]; render() }
 function thSort(t,k,lb,num){ const c=SSRT[t]; const on=c[0]===k; return '<th'+(num?' class="tnum"':'')+'><button class="thb'+(on?' on':'')+'" onclick="setSrt(\''+t+'\',\''+k+'\')">'+lb+(on?(c[1]>0?' \u25b4':' \u25be'):'')+'</button></th>' }
