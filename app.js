@@ -62,7 +62,7 @@ let mapCountry='';
 let TARGET=['Netherlands','Germany','France','Spain','Italy','United Kingdom','Switzerland','Belgium','Austria','Sweden','Denmark','Finland','Norway','Poland','Czech Republic','Ireland','Portugal','Romania','United States'];
 let REGION_OF={};
 /* region labels come from target_countries; sections rank by weight or A-Z */
-function regSep(r,meta){return '<div style="display:flex;align-items:center;gap:10px;margin:28px 6px 12px;min-width:0"><span style="font-family:var(--font-display);font-weight:700;font-size:12.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--wc-dark);white-space:nowrap">'+esc(r)+'</span><span class="n" style="white-space:nowrap">'+meta+'</span><span style="flex:1;min-width:16px;height:1px;background:var(--wc-border-soft)"></span></div>'}
+function regSep(r,meta){return '<div class="regsep"><span style="font-family:var(--font-display);font-weight:700;font-size:12.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--wc-dark);white-space:nowrap">'+esc(r)+'</span><span class="n" style="white-space:nowrap">'+meta+'</span><span style="flex:1;min-width:16px;height:1px;background:var(--wc-border-soft)"></span></div>'}
 function groupRegions(ents){const g={};ents.forEach(e=>{(g[regionOf(e[0])]=g[regionOf(e[0])]||[]).push(e)});let rs=Object.keys(g);const az=(typeof sortMode!=='undefined'&&sortMode==='az');rs.sort((a,b)=>az?a.localeCompare(b):((g[b].length-g[a].length)||a.localeCompare(b)));return rs.map(r=>[r,g[r]])}
 /* China sits outside the target scope; its tiles stay off every country view */
 const SKIPC=new Set(['China']);
@@ -515,7 +515,7 @@ async function loadOps(){
   OPSTAT={intents:sum,assignments:(ar.data||[]).length,camps:Object.values(g).sort((a,b)=>b.last.localeCompare(a.last))};
   if(NAV.set)render();
 }
-const APPV='42';
+const APPV='43';
 let SSRT={fin:['name',1],drv:['name',1],deal:['signed_on',-1]};
 function setSrt(t,k){ const c=SSRT[t]; SSRT[t]=(c[0]===k)?[k,-c[1]]:[k,(k==='name'||k==='company_name')?1:-1]; render() }
 function thSort(t,k,lb,num){ const c=SSRT[t]; const on=c[0]===k; return '<th'+(num?' class="tnum"':'')+'><button class="thb'+(on?' on':'')+'" onclick="setSrt(\''+t+'\',\''+k+'\')">'+lb+(on?(c[1]>0?' \u25b4':' \u25be'):'')+'</button></th>' }
@@ -796,6 +796,7 @@ function aiActLine(a){
   if(a.verb==='move_company')return a.target+': '+(a.from_value||'?')+' \u2192 '+(a.to_value||'');
   if(a.verb==='set_assumption')return a.target+': '+[(a.units!=null?'units '+a.units:''),(a.price!=null?'\u20ac'+a.price+' / unit / yr':'')].filter(x=>x).join(' \u00b7 ');
   if(a.verb==='set_segment_vertical')return a.target+' \u2192 '+(a.to_value||'');
+  if(a.verb==='add_company')return 'added '+a.target+' \u2192 '+(a.to_value||'');
   return a.verb+' '+a.target;
 }
 function aiPanel(){
@@ -833,7 +834,8 @@ function mxNav(){
   const icUp='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="16" height="16"><path d="M6 15l6-6 6 6"/></svg>';
   const icDn='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="16" height="16"><path d="M6 9l6 6 6-6"/></svg>';
   if(FLCOLL) return '<div class="mxnav mxcoll"><button class="mxfl" onclick="flToggle()" aria-label="Open the toolbar" title="Open the toolbar">'+icUp+'</button></div>';
-  const fl='<button class="mxfl" onclick="flToggle()" aria-label="Collapse the toolbar" title="Collapse the toolbar">'+icDn+'</button>';
+  const icTop='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="16" height="16"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>';
+  const fl='<button class="mxfl" onclick="toTop()" aria-label="Back to the top" title="Back to the top">'+icTop+'</button><button class="mxfl" onclick="flToggle()" aria-label="Collapse the toolbar" title="Collapse the toolbar">'+icDn+'</button>';
   return '<div class="mxnav">'+lens('gtm','GTM',icG)+lens('tam','TAM',icTam)+lens('rev','ARR',icArr)+'<span class="mxnd"></span>'+it('plays','Plays',icM)+it('campaigns','Campaigns',icS)+st+ai+fl+'</div>';
 }
 function mxLevelTop(){ NAV.level='top'; NAV.sel=null; render() }
@@ -1295,12 +1297,14 @@ function editVert(vt){ EDM={kind:'vertical',orig:vt,desc:'',adds:[]}; render();
     if(EDM&&EDM.kind==='vertical'&&EDM.orig===vt){ EDM.desc=(r.data&&r.data.description)||''; const e=document.getElementById('ed-desc'); if(e&&!e.value)e.value=EDM.desc; } });
 }
 function editCo(name){ const c=(typeof AC==='function'?AC():[]).find(x=>x.co===name)||{}; EDM={kind:'company',orig:name,seg:c.v||'',cn:c.hqc||'',pg:c.pg||'',play:c.play||'ATLAS'}; render(); }
+function newCo(seg){ const sr=SEGLIST.find(x=>x.name===seg)||{}; EDM={kind:'company',isNew:true,orig:'',seg:seg,cn:'',pg:'',play:(sr.play==='SENTINEL'?'SENTINEL':'ATLAS')}; render(); }
+function aiCompete(seg){ aiOpen(); AIM.q='Scan the '+seg+' segment: which major manufacturers worldwide are missing from the board? Add the clear leaders with add_company, and say which regional players deserve a look.'; render(); aiFocus(); }
 function editPerson(i){ const p=FLAT[i]; if(!p)return; EDM={kind:'person',pid:p.id,orig:p.n,t:p.t||'',rf:p.rf||'',cn:(p.cn==='Unknown'?'':p.cn)||'',em:p.em||'',st:p.st||'',li:p.li||''}; render(); }
 function editSeqRec(i){ const s=SEQS[i]; if(!s)return; EDM={kind:'sequence',sid:s.id,orig:s.title,st:(s.status==='LIVE in Instantly'?'live':s.status),uc:(s.assign&&s.assign[0])||''}; render(); }
 function edmModal(){
   if(!EDM)return '';
   let h='<div class="vmask" onclick="if(event.target===this){EDM=null;render()}"><div class="vmodal" role="dialog" aria-label="Edit record">';
-  const vmTitle={segment:'Edit segment',vertical:'Edit vertical',company:'Edit company',person:'Edit person',sequence:'Edit sequence'}[EDM.kind]||'Edit record';
+  const vmTitle=EDM.isNew?'New company':({segment:'Edit segment',vertical:'Edit vertical',company:'Edit company',person:'Edit person',sequence:'Edit sequence'}[EDM.kind]||'Edit record');
   h+='<div class="vmh"><span>'+vmTitle+'</span><span class="vmreq">* = Required</span></div>';
   h+='<div class="vmsect">Information</div><div class="vmgrid">';
   h+='<div class="vmf wide"><label><b class="req">*</b> Name</label><input id="ed-name" value="'+esc(EDM.orig)+'" onkeydown="event.stopPropagation()"></div>';
@@ -1353,6 +1357,16 @@ async function edmSave(){
   if(kind==='company'){
     const seg=(document.getElementById('ed-seg').value||'').trim();
     if(seg&&!SEGLIST.some(x=>x.name===seg)){flash('Unknown segment: '+seg);return}
+    if(EDM.isNew){
+      if(ALLCOS.some(c=>c.co.toLowerCase()===nn.toLowerCase())){flash('A company named '+nn+' already exists.');return}
+      const sr=SEGLIST.find(x=>x.name===seg)||{};
+      const row={name:nn,segment_name:seg||null,vertical:sr.vertical_name||null,play:document.getElementById('ed-play').value,
+        hq_country:(document.getElementById('ed-cn').value||'').trim()||null,
+        parent_group:(document.getElementById('ed-pg').value||'').trim()||nn,kind:'target',source:'cockpit add'};
+      const r=await sb.from('companies').insert(row); if(r.error){flash('save failed: '+r.error.message);return}
+      logEdit('company',nn,'create',null,row);
+      EDM=null; flash('company created'); await loadData(); render(); return;
+    }
     if(nn!==orig){ const r=await sb.rpc('rename_company',{p_old:orig,p_new:nn}); if(r.error){flash('rename failed: '+r.error.message);return} }
     const upd={segment_name:seg||null,hq_country:(document.getElementById('ed-cn').value||'').trim()||null,parent_group:(document.getElementById('ed-pg').value||'').trim()||null,play:document.getElementById('ed-play').value};
     const r1=await sb.from('companies').update(upd).eq('name',nn); if(r1.error){flash('save failed: '+r1.error.message);return}
@@ -1600,7 +1614,7 @@ function vertPage(v){
       L+='</div>';
     });
   }
-  let R='<div class="secttl">Brands</div><div class="colist">';
+  let R='<div class="secttl">Brands <button class="rsrch" style="margin-left:10px;vertical-align:2px" onclick="aiCompete(\''+mxQ(v)+'\')">\u26a1 Find competitors</button></div><div class="colist">';
   cos.sort((a,b)=>sortMode==='az'?a.co.localeCompare(b.co):b.n-a.n).forEach(c=>{
     const ctr=Object.keys(c.byc).filter(k=>k!=='Unknown'&&k!==HQK);
     R+='<div class="cocard" role="button" tabindex="0" onclick="go({co:\''+c.co.replace(/'/g,"\\'")+'\'})">'+
@@ -1613,6 +1627,7 @@ function vertPage(v){
     R+='<div class="cocard zero"><div class="nm">'+esc(m)+'</div><div class="meta">major \u00b7 <b>0</b> names anywhere</div>'+
       '<button class="rsrch" onclick="event.stopPropagation();openResearch(\''+v.replace(/'/g,"\\'")+'\')">\u26a1 Research</button></div>';
   });
+  R+='<div class="cocard ghostadd" role="button" tabindex="0" onclick="newCo(\''+mxQ(v)+'\')"><div class="nm">+ New brand</div><div class="meta">Add a manufacturer to this segment</div></div>';
   R+='</div>';
   const ps=[]; cos.forEach(c=>c.ppl.forEach(p=>{p.co=c.co;ps.push(p)}));
   R+=peopleBlock(ps,'v|'+v,true,{v:v});
