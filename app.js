@@ -488,7 +488,7 @@ async function loadOps(){
   OPSTAT={intents:sum,assignments:(ar.data||[]).length,camps:Object.values(g).sort((a,b)=>b.last.localeCompare(a.last))};
   if(SETON)render();
 }
-const APPV='34';
+const APPV='35';
 let SSRT={fin:['name',1],drv:['name',1],deal:['signed_on',-1]};
 function setSrt(t,k){ const c=SSRT[t]; SSRT[t]=(c[0]===k)?[k,-c[1]]:[k,(k==='name'||k==='company_name')?1:-1]; render() }
 function thSort(t,k,lb,num){ const c=SSRT[t]; const on=c[0]===k; return '<th'+(num?' class="tnum"':'')+'><button class="thb'+(on?' on':'')+'" onclick="setSrt(\''+t+'\',\''+k+'\')">'+lb+(on?(c[1]>0?' \u25b4':' \u25be'):'')+'</button></th>' }
@@ -571,6 +571,54 @@ function lensHint(){
   return '';
 }
 function segVtMap(cos){ const m={}; cos.forEach(c=>{ if(!m[c.v])m[c.v]=c.vt||'Unmapped' }); return m }
+/* one stats module (convergence stage 1): every count and lens value both modes show comes from here */
+let NS={};
+function nodeStats(scope){
+  scope=scope||{};
+  const key=(scope.vt||'')+'|'+(scope.seg||'')+'|'+(scope.cn||'');
+  if(NS[key])return NS[key];
+  let cos=fcos();
+  if(scope.vt)cos=cos.filter(c=>(c.vt||'Unmapped')===scope.vt);
+  if(scope.seg)cos=cos.filter(c=>c.v===scope.seg);
+  const svt=segVtMap(fcos());
+  const inRev=d=>(!scope.seg||d.segment_name===scope.seg)&&(scope.seg||!scope.vt||(svt[d.segment_name]||'Unmapped')===scope.vt)&&(!scope.cn||d.country===scope.cn);
+  let r;
+  if(scope.cn){
+    const cn=scope.cn;
+    const present=cos.filter(c=>c.byc[cn]);
+    const live=present.filter(c=>mxPpl(c,cn)>0);
+    const perSeg={}; live.forEach(c=>{perSeg[c.v]=(perSeg[c.v]||0)+1});
+    let expSegs=Object.keys(perSeg);
+    if(scope.seg)expSegs=[scope.seg];
+    else if(scope.vt)SEGLIST.forEach(x=>{if((x.vertical_name||'Unmapped')===scope.vt&&expSegs.indexOf(x.name)<0)expSegs.push(x.name)});
+    let seq=0; present.forEach(c=>c.ppl.forEach(p=>{if(bucketKey(p)===cn&&INSEQ.includes(p.st))seq++}));
+    r={cos:present.length,live:live.length,
+       ppl:present.reduce((a,c)=>a+mxPpl(c,cn),0),
+       segs:new Set(present.map(c=>c.v)).size,
+       segsLive:Object.keys(perSeg).length,
+       fo:present.filter(c=>c.fo).length,
+       covered:0,seq:seq,
+       tam:live.reduce((a,c)=>a+tamOf(c.v),0),
+       exp:expSegs.reduce((a,sg)=>a+expectedOf(sg,cn,perSeg[sg]||0),0),
+       rev:revAt(inRev)};
+  }else{
+    const ctr=new Set(); let ppl=0,tam=0,seq=0;
+    cos.forEach(c=>{
+      Object.entries(c.byc).forEach(([cn,m])=>{
+        const n=Object.values(m).reduce((a,b)=>a+b,0);
+        ppl+=n;
+        if(cn!=='Unknown'&&cn!==HQK){ ctr.add(cn); if(n>0)tam+=tamOf(c.v) }
+      });
+      c.ppl.forEach(p=>{if(INSEQ.includes(p.st))seq++});
+    });
+    r={cos:cos.length,live:cos.filter(c=>c.n>0).length,ppl:ppl,
+       segs:new Set(cos.map(c=>c.v)).size,segsLive:0,
+       fo:cos.filter(c=>c.fo).length,
+       covered:TARGET.filter(t=>ctr.has(t)).length,seq:seq,
+       tam:tam,exp:0,rev:revAt(inRev)};
+  }
+  NS[key]=r; return r;
+}
 let CAMPROWS=null;
 const MXREGS=['EU','NA','LATAM','MEA-T','APAC'];
 const MXEU=new Set(['Netherlands','Germany','France','Spain','Italy','United Kingdom','Switzerland','Belgium','Austria','Sweden','Denmark','Finland','Norway','Poland','Czech Republic','Ireland','Portugal','Romania','Greece','Hungary','Slovakia','Slovenia','Croatia','Bulgaria','Lithuania','Latvia','Estonia','Luxembourg','Ukraine','Serbia','Iceland']);
@@ -729,20 +777,13 @@ function mxTopView(){
   if(regs.length&&regs.indexOf(MX.reg)<0) MX.reg=regs[0];
   const cols=mxColsFor(cos);
   const vtT={};
-  cos.forEach(c=>{ const vt=c.vt||'Unmapped'; vtT[vt]=(vtT[vt]||0)+c.n });
-  VLIST.forEach(v=>{ if(!(v in vtT))vtT[v]=0 });
-  let vts=mxRowSort(Object.keys(vtT),k=>vtT[k]);
+  cos.forEach(c=>{ vtT[c.vt||'Unmapped']=1 });
+  VLIST.forEach(v=>{ if(!(v in vtT))vtT[v]=1 });
+  let vts=mxRowSort(Object.keys(vtT),k=>nodeStats({vt:k}).ppl);
   vts=vts.filter(g=>g!=='Unmapped').concat(vts.indexOf('Unmapped')>=0?['Unmapped']:[]);
-  const cell={}, cT={}, cR={}, cN={};
-  cos.forEach(c=>{ const vt=c.vt||'Unmapped';
-    cols.forEach(cn=>{ if(mxPpl(c,cn)>0){ (cell[vt+'|'+cn]=cell[vt+'|'+cn]||new Set()).add(c.v); cT[vt+'|'+cn]=(cT[vt+'|'+cn]||0)+tamOf(c.v); cN[c.v+'|'+cn]=(cN[c.v+'|'+cn]||0)+1 } }) });
-  if(MX.lens==='rev'){ const svt=segVtMap(cos);
-    DEALS.forEach(d=>{ if(d.stage!=='signed')return; const vt=svt[d.segment_name]; if(!vt||!d.country)return;
-      if(cols.indexOf(d.country)>=0)cR[vt+'|'+d.country]=(cR[vt+'|'+d.country]||0)+(+d.acv_eur||0) }); }
-  const vtSegs={};
-  SEGLIST.forEach(x=>{(vtSegs[x.vertical_name||'Unmapped']=vtSegs[x.vertical_name||'Unmapped']||[]).push(x.name)});
-  const ppl=cos.reduce((x,c)=>x+c.n,0);
-  const segsAll=new Set(cos.map(c=>c.v)).size;
+  const tot=nodeStats({});
+  const ppl=tot.ppl;
+  const segsAll=tot.segs;
   let h='<div class="mx2">';
   h+='<div class="mxh1" style="margin-top:14px">Market</div>';
   h+='<div class="mxsub">'+ppl+' people \u00b7 '+vts.length+' verticals \u00b7 '+segsAll+' segments</div>';
@@ -753,11 +794,11 @@ function mxTopView(){
   vts.forEach(vt=>{
     h+='<tr><td class="rowh2" title="'+esc(vt)+'" role="button" tabindex="0" onclick="mxOpenVert(\''+mxQ(vt)+'\')">'+esc(vt)+'</td>';
     cols.forEach(cn=>{
-      let n,hc,disp;
-      if(MX.lens==='tam'){ n=cT[vt+'|'+cn]||0; hc=eurHeat(n); disp=eur(n) }
-      else if(MX.lens==='rev'){ n=cR[vt+'|'+cn]||0; hc=eurHeat(n,true); disp=eur(n) }
-      else if(MX.lens==='exp'){ n=(vtSegs[vt]||[]).reduce((x,sg)=>x+expectedOf(sg,cn,cN[sg+'|'+cn]||0),0); hc=eurHeat(n); disp=eur(n) }
-      else { n=cell[vt+'|'+cn]?cell[vt+'|'+cn].size:0; hc=n>3?'h4':n>2?'h3':n>1?'h2':n>0?'h1':'h0'; disp=n||'\u00b7' }
+      let n,hc,disp; const s=nodeStats({vt:vt,cn:cn});
+      if(MX.lens==='tam'){ n=s.tam; hc=eurHeat(n); disp=eur(n) }
+      else if(MX.lens==='rev'){ n=s.rev; hc=eurHeat(n,true); disp=eur(n) }
+      else if(MX.lens==='exp'){ n=s.exp; hc=eurHeat(n); disp=eur(n) }
+      else { n=s.segsLive; hc=n>3?'h4':n>2?'h3':n>1?'h2':n>0?'h1':'h0'; disp=n||'\u00b7' }
       h+='<td><button class="mxcell2 '+hc+(MX.lens==='gtm'?'':' wide')+'" onclick="mxOpenVert(\''+mxQ(vt)+'\')">'+disp+'</button></td>';
     });
     h+='</tr>';
@@ -770,7 +811,7 @@ function mxTopView(){
 function mxVertView(){
   const cos=fcos();
   let vts=[...new Set(cos.map(c=>c.vt||'Unmapped'))];
-  const vtPpl=g=>cos.filter(c=>(c.vt||'Unmapped')===g).reduce((a,c)=>a+c.n,0);
+  const vtPpl=g=>nodeStats({vt:g}).ppl;
   vts.sort((a,b)=>vtPpl(b)-vtPpl(a));
   vts=vts.filter(g=>g!=='Unmapped').concat(vts.indexOf('Unmapped')>=0?['Unmapped']:[]);
   if(vts.indexOf(MX.vt)<0&&VLIST.indexOf(MX.vt)>=0)vts.push(MX.vt);
@@ -778,18 +819,13 @@ function mxVertView(){
   if(!MX.vt||vts.indexOf(MX.vt)<0) MX.vt=vts[0];
   const inVt=cos.filter(c=>(c.vt||'Unmapped')===MX.vt);
   let segs=[...new Set(inVt.map(c=>c.v))];
-  const segPpl=sg=>inVt.filter(c=>c.v===sg).reduce((a,c)=>a+c.n,0);
+  const segPpl=sg=>nodeStats({vt:MX.vt,seg:sg}).ppl;
   SEGLIST.forEach(x=>{ if(x.vertical_name===MX.vt&&segs.indexOf(x.name)<0)segs.push(x.name) });
   segs=mxRowSort(segs,segPpl);
   const regs=mxRegsOf(inVt);
   if(regs.length&&regs.indexOf(MX.reg)<0) MX.reg=regs[0];
   const cols=mxColsFor(inVt);
-  const cell={}, cT={}, cR={};
-  inVt.forEach(c=>{ cols.forEach(cn=>{ if(mxPpl(c,cn)>0){ cell[c.v+'|'+cn]=(cell[c.v+'|'+cn]||0)+1; cT[c.v+'|'+cn]=(cT[c.v+'|'+cn]||0)+tamOf(c.v) } }) });
-  if(MX.lens==='rev'){ const sgSet=new Set(segs);
-    DEALS.forEach(d=>{ if(d.stage!=='signed')return; if(!sgSet.has(d.segment_name)||!d.country)return;
-      if(cols.indexOf(d.country)>=0)cR[d.segment_name+'|'+d.country]=(cR[d.segment_name+'|'+d.country]||0)+(+d.acv_eur||0) }); }
-  const ppl=inVt.reduce((x,c)=>x+c.n,0);
+  const ppl=nodeStats({vt:MX.vt}).ppl;
   let h='<div class="mx2">';
   h+='<div class="mxtop" style="padding:10px 0 0"><button class="mxback" onclick="mxLevelTop()" aria-label="Back to the market">\u2190</button><span class="mxbt">Market</span></div>';
   h+='<div class="mxvt">'+vts.map(g=>'<button class="mxvtb'+(g===MX.vt?' on':'')+'" onclick="mxOpenVert(\''+mxQ(g)+'\')">'+esc(g)+'</button>').join('')+'</div>';
@@ -810,10 +846,10 @@ function mxVertView(){
   segs.forEach(sg=>{
     h+='<tr><td class="rowh2" title="'+esc(sg)+'" role="button" tabindex="0" onclick="mxOpenSeg(\''+mxQ(MX.vt)+'\',\''+mxQ(sg)+'\')">'+esc(sg)+'</td>';
     cols.forEach(cn=>{
-      let n,hc,disp; const base=cell[sg+'|'+cn]||0; const vfd=!base&&VERD[sg+'|'+cn];
-      if(MX.lens==='tam'){ n=cT[sg+'|'+cn]||0; hc=eurHeat(n); disp=eur(n) }
-      else if(MX.lens==='rev'){ n=cR[sg+'|'+cn]||0; hc=eurHeat(n,true); disp=eur(n) }
-      else if(MX.lens==='exp'){ n=expectedOf(sg,cn,cell[sg+'|'+cn]||0); hc=eurHeat(n); disp=eur(n) }
+      let n,hc,disp; const s=nodeStats({vt:MX.vt,seg:sg,cn:cn}); const base=s.live; const vfd=!base&&VERD[sg+'|'+cn];
+      if(MX.lens==='tam'){ n=s.tam; hc=eurHeat(n); disp=eur(n) }
+      else if(MX.lens==='rev'){ n=s.rev; hc=eurHeat(n,true); disp=eur(n) }
+      else if(MX.lens==='exp'){ n=s.exp; hc=eurHeat(n); disp=eur(n) }
       else { n=base; hc=n>6?'h4':n>3?'h3':n>1?'h2':n>0?'h1':'h0'; disp=n||'\u00b7' }
       if(vfd){hc='h0 vfd';disp='\u2205'}
       const act=base?'mxOpenSeg(\''+mxQ(MX.vt)+'\',\''+mxQ(sg)+'\',\''+mxQ(cn)+'\')':'mxGap(\''+mxQ(sg)+'\',\''+mxQ(cn)+'\')';
@@ -854,10 +890,11 @@ async function saveAssumption(seg){
 }
 function settingsPage(){
   const cos=fcos();
-  const tam=cos.reduce((t,c)=>{let x=0;Object.keys(c.byc).forEach(cn=>{if(cn!=='Unknown'&&cn!==HQK&&mxPpl(c,cn)>0)x+=tamOf(c.v)});return t+x},0);
-  const rev=revAt(()=>true);
-  const ppl=cos.reduce((a,c)=>a+c.n,0);
-  const segsC=new Set(cos.map(c=>c.v)).size;
+  const tot=nodeStats({});
+  const tam=tot.tam;
+  const rev=tot.rev;
+  const ppl=tot.ppl;
+  const segsC=tot.segs;
   const carded=Object.keys(PROFILES).length;
   const st={fresh:0,staged:0,other:0};
   cos.forEach(c=>c.ppl.forEach(p=>{ if(p.st==='fresh'||p.st==='harvested')st.fresh++; else if(p.st==='staged')st.staged++; else st.other++ }));
@@ -1254,6 +1291,7 @@ async function edmSave(){
   EDM=null; flash('saved'); await loadData(); render();
 }
 function render(){
+  NS={};
   renderCrumbs();
   const st=document.getElementById('stage');
   mxBtnSync();
@@ -1280,30 +1318,17 @@ function render(){
   st.innerHTML=rfPage(path.rf);
 }
 
-function vertStats(v){
-  const cos=fcos().filter(c=>c.v===v);
-  const ctr=new Set(); let ppl=0;
-  cos.forEach(c=>{Object.entries(c.byc).forEach(([cn,m])=>{if(cn!=='Unknown'&&cn!==HQK)ctr.add(cn);ppl+=Object.values(m).reduce((a,b)=>a+b,0)})});
-  const covered=TARGET.filter(t=>ctr.has(t)).length;
-  return {cos:cos.length,ppl,covered,empty:TARGET.length-covered,fo:cos.filter(c=>c.fo).length};
-}
 function bvSegs(g){ return [...new Set(fcos().filter(c=>(c.vt||'Unmapped')===g).map(c=>c.v))]; }
-function bvStats(g){
-  const cos=fcos().filter(c=>(c.vt||'Unmapped')===g);
-  const ctr=new Set(); let ppl=0;
-  cos.forEach(c=>{Object.entries(c.byc).forEach(([cn,m])=>{if(cn!=='Unknown'&&cn!==HQK)ctr.add(cn);ppl+=Object.values(m).reduce((a,b)=>a+b,0)})});
-  return {cos:cos.length,segs:bvSegs(g).length,ppl,covered:TARGET.filter(t=>ctr.has(t)).length,fo:cos.filter(c=>c.fo).length};
-}
 function goBV(g){ axis='v'; path={v:null,cn:null,co:null,rf:null,bv:g}; render(); }
 function tilesVertical(){
   let gs=[...new Set(fcos().map(c=>c.vt||'Unmapped'))];
-  gs=sortNames(gs,g=>bvStats(g).ppl);
+  gs=sortNames(gs,g=>nodeStats({vt:g}).ppl);
   if(focusMode&&FAVS.vertical.size) gs=gs.filter(g=>FAVS.vertical.has(g)||fcos().some(c=>(c.vt||'Unmapped')===g&&FAVS.vertical.has(c.v)));
   else gs=favFirst(gs,'vertical');
   gs=gs.filter(g=>g!=='Unmapped').concat(gs.indexOf('Unmapped')>=0?['Unmapped']:[]);
   let h='<div class="secttl">Verticals</div><div class="grid">';
   gs.forEach(g=>{
-    const s=bvStats(g);
+    const s=nodeStats({vt:g});
     h+='<div class="tile" style="position:relative" role="button" tabindex="0" onclick="goBV(\''+g.replace(/'/g,"\\'")+'\')">'+favStar('vertical',g)+
       '<div class="tt">'+esc(g)+'</div>'+
       '<div class="nums"><b>'+s.segs+'</b> segments \u00b7 <b>'+s.cos+'</b> companies</div>'+
@@ -1318,10 +1343,10 @@ function tilesVertical(){
 /* business-area page: its segments on top, then LEFT its countries \u00b7 RIGHT its people */
 function bvPage(g){
   const cos=fcos().filter(c=>(c.vt||'Unmapped')===g);
-  const ss=sortNames(bvSegs(g).slice(),v=>vertStats(v).ppl);
+  const ss=sortNames(bvSegs(g).slice(),v=>nodeStats({seg:v}).ppl);
   let L='<div class="secttl">'+esc(g)+' \u00b7 segments <button class="rsrch" style="margin-left:10px;vertical-align:2px" onclick="editVert(\''+mxQ(g)+'\')">\u270e Edit vertical</button></div><div class="grid">';
   ss.forEach(v=>{
-    const s=vertStats(v);
+    const s=nodeStats({seg:v});
     L+='<div class="tile" role="button" tabindex="0" onclick="go({v:\''+v.replace(/'/g,"\\'")+'\'})"><div class="tt">'+icon(v)+esc(v)+'</div>'+
       '<div class="nums"><b>'+s.cos+'</b> companies</div>'+
       '<div class="nums"><b>'+s.ppl+'</b> people</div>'+
@@ -1473,18 +1498,11 @@ function vertPage(v){
   return '<div class="vsplit"><div class="vcol left">'+L+'</div><div class="vcol">'+R+'</div></div>';
 }
 function tilesCountryAll(){
-  const byC={};
-  fcos().forEach(c=>{
-    Object.keys(c.byc).forEach(k=>{ if(k==='Unknown'||k===HQK||SKIPC.has(k))return;
-      const s=byC[k]=byC[k]||{ppl:0,cos:new Set(),v:new Set(),seq:0,fo:0};
-      s.cos.add(c.co); s.v.add(c.v); if(c.fo)s.fo++; });
-    c.ppl.forEach(p=>{ const k=bucketKey(p); if(k==='Unknown'||k===HQK||SKIPC.has(k))return;
-      const s=byC[k]=byC[k]||{ppl:0,cos:new Set(),v:new Set(),seq:0,fo:0};
-      s.ppl++; if(INSEQ.includes(p.st))s.seq++; });
-  });
+  const names=new Set();
+  fcos().forEach(c=>{ Object.keys(c.byc).forEach(k=>{ if(k==='Unknown'||k===HQK||SKIPC.has(k))return; names.add(k) }) });
   const groups={};
-  Object.entries(byC).forEach(([cn,s])=>{(groups[regionOf(cn)]=groups[regionOf(cn)]||[]).push([cn,s])});
-  TARGET.filter(t=>!byC[t]&&!SKIPC.has(t)).forEach(t=>{(groups[regionOf(t)]=groups[regionOf(t)]||[]).push([t,null])});
+  names.forEach(cn=>{(groups[regionOf(cn)]=groups[regionOf(cn)]||[]).push([cn,nodeStats({cn:cn})])});
+  TARGET.filter(t=>!names.has(t)&&!SKIPC.has(t)).forEach(t=>{(groups[regionOf(t)]=groups[regionOf(t)]||[]).push([t,null])});
   const cf=FAVS.country;
   let h='<div class="secttl">Countries</div>';
   const regW=r=>groups[r].reduce((x,e)=>x+((e[1]&&e[1].ppl)||0),0);
@@ -1502,10 +1520,10 @@ function tilesCountryAll(){
     ent.forEach(([cn,s])=>{
       if(s){
         h+='<div class="tile" style="position:relative" role="button" tabindex="0" onclick="axis=\'cn\';go({cn:\''+cn.replace(/'/g,"\\'")+'\'})">'+favStar('country',cn)+'<div class="tt">'+esc(cn)+'</div>'+
-           '<div class="nums"><b>'+s.cos.size+'</b> companies</div>'+
+           '<div class="nums"><b>'+s.cos+'</b> companies</div>'+
            '<div class="nums"><b>'+s.ppl+'</b> people</div>'+
            (s.fo?'<div class="nums" style="color:var(--wc-green-d50)"><b>'+s.fo+'</b> fitted fleets</div>':'')+
-           '<div class="cov">'+s.v.size+' verticals present</div>'+
+           '<div class="cov">'+s.segs+' segments present</div>'+
            (s.seq?'<div class="mot">'+s.seq+' in a sequence</div>':'')+'</div>';
       }else{
         h+='<div class="tile ghost" style="position:relative" role="button" tabindex="0" onclick="axis=\'cn\';go({cn:\''+cn.replace(/'/g,"\\'")+'\'})">'+favStar('country',cn)+'<div class="tt">'+esc(cn)+'</div>'+
