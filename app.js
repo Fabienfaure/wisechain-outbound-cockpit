@@ -285,6 +285,9 @@ function setAxis(a){
 
 /* ---- right-column people block: roles filter + checkbox list + lead card + send bar ---- */
 let roleF='', SEL=new Set(), CTX='', LISTED=[], LEADOPEN=null, EVC={};
+let PSORT={k:'',d:1};
+function pSort(k){ if(PSORT.k===k)PSORT.d=-PSORT.d; else PSORT={k:k,d:1}; LEADOPEN=null; render() }
+function pHdr(label,k,extra){ const on=PSORT.k===k; return '<span class="plhx'+(extra||'')+'" role="button" tabindex="0" onclick="pSort(\''+k+'\')">'+label+(on?(PSORT.d>0?' \u25b2':' \u25bc'):'')+'</span>' }
 function peopleBlock(ps, ctx, showCompany, ri){
   ri=ri||{};
   if(ctx!==CTX){CTX=ctx;SEL=new Set();roleF='';LEADOPEN=null}
@@ -300,8 +303,12 @@ function peopleBlock(ps, ctx, showCompany, ri){
   h+='</div>';
   CTYS=ctyOpts();
   LISTED=ps.filter(p=>!roleF||p.rf===roleF);
+  if(PSORT.k){
+    const kf={n:p=>p.n||'',t:p=>p.t||'',co:p=>p.co||'',cn:p=>(p.scope==='intl'?HQK:(p.cn||'')),rf:p=>p.rf||'',uc:p=>p.uc||DEF_SEQ[p.rf]||'',st:p=>p.st||''}[PSORT.k];
+    if(kf)LISTED=LISTED.slice().sort((a,b)=>PSORT.d*String(kf(a)).localeCompare(String(kf(b))));
+  }
   h+='<div class="plist">';
-  if(LISTED.length)h+='<div class="plr plh"><span style="width:16px"></span><span class="pn">Name</span><span class="pt">Title</span><span class="plhx">Country</span><span class="plhx">Role</span><span class="plhx">Sequence</span><span class="plhx" title="fresh: enriched, nobody queued or contacted them yet \u00b7 staged: queued for Instantly \u00b7 live: in a running campaign \u00b7 contacted: Notion owns the thread \u00b7 suppressed: off limits">State</span></div>';
+  if(LISTED.length)h+='<div class="plr plh"><span></span>'+pHdr('Name','n')+pHdr('Title','t')+'<span></span>'+pHdr('Company','co')+pHdr('Country','cn')+pHdr('Role','rf')+pHdr('Sequence','uc')+pHdr('State','st',' sthdr')+'</div>';
   h+=LISTED.map((p,i)=>{
     const owned=(p.st==='contacted'||p.st==='suppressed');
     const def=p.uc||DEF_SEQ[p.rf]||'\u2014';
@@ -310,16 +317,16 @@ function peopleBlock(ps, ctx, showCompany, ri){
       :'<select id="seqsel-'+i+'" class="seqsel" aria-label="Sequence" onclick="event.stopPropagation()" onchange="if(this.value===NEWSEQ)newSeqFromList('+i+')">'+seqOptsFor(p).map(o=>'<option'+(o===def?' selected':'')+'>'+o+'</option>').join('')+'</select>';
     const drag=' draggable="true" ondragstart="window.DRAGI='+i+'"';
     return '<div class="plr" onclick="openLead('+i+')"'+drag+'><input type="checkbox" id="selcb-'+i+'" '+(owned?'disabled':'')+(SEL.has(i)?' checked':'')+' onclick="event.stopPropagation()" onchange="SEL.has('+i+')?SEL.delete('+i+'):SEL.add('+i+');updSel()">'+
-      '<span class="pn">'+esc(p.n)+'</span><span class="pt">'+esc(p.t)+'</span>'+
-      '<button class="libtn" title="'+(p.li?'LinkedIn profile':'Find on LinkedIn')+'" onclick="event.stopPropagation();openLi('+i+')">'+LIICON+'</button>'+
-      (p.lc?'<span class="pill" style="border-color:var(--wc-green-d25);color:var(--wc-green-d50)">Connected</span>':'')+
-      (showCompany?'<span class="co2">'+esc(p.co||'')+'</span>':'')+
+      '<span class="pn" title="'+esc(p.n)+'">'+esc(p.n)+'</span>'+
+      '<span class="pt" title="'+esc(p.t)+'">'+esc(p.t)+'</span>'+
+      '<button class="libtn'+(p.lc?' conn':'')+'" title="'+(p.lc?'Connected since '+esc(p.lc):(p.li?'LinkedIn profile':'Find on LinkedIn'))+'" onclick="event.stopPropagation();openLi('+i+')">'+LIICON+'</button>'+
+      '<span class="co2" title="'+esc(p.co||'')+'">'+esc(p.co||'')+'</span>'+
       ctySel(i,p)+
-      (p.rg?'<span class="pill">'+esc(p.rg)+'</span>':'')+
-      '<span class="pill '+(RKEY[p.rf]||'')+'">'+esc(p.rf)+'</span>'+ctrl+
-      '<span class="pill" title="'+esc(STATE_HELP[p.st]||'')+'">'+esc(p.st)+'</span></div>'+
+      '<span class="rfcell"><span class="pill '+(RKEY[p.rf]||'')+'">'+esc(p.rf)+'</span>'+(p.rg?'<span class="pill">'+esc(p.rg)+'</span>':'')+'</span>'+
+      ctrl+
+      '<span class="pill stpill" title="'+esc(STATE_HELP[p.st]||'')+'">'+esc(p.st)+'</span></div>'+
       (LEADOPEN===i?leadCard(p,i):'');
-  }).join('')+(LISTED.length?'':'<div class="plr">Nothing matches this role here yet.</div>')+'</div>';
+  }).join('')+(LISTED.length?'':'<div class="plr plempty">Nothing matches this role here yet.</div>')+'</div>';
   h+='<div class="selbar" id="selbar" ondragover="event.preventDefault()" ondrop="dropSel(event)">'+selbarHTML()+'</div>';
   return h;
 }
@@ -515,7 +522,7 @@ async function loadOps(){
   OPSTAT={intents:sum,assignments:(ar.data||[]).length,camps:Object.values(g).sort((a,b)=>b.last.localeCompare(a.last))};
   if(NAV.set)render();
 }
-const APPV='43';
+const APPV='44';
 let SSRT={fin:['name',1],drv:['name',1],deal:['signed_on',-1]};
 function setSrt(t,k){ const c=SSRT[t]; SSRT[t]=(c[0]===k)?[k,-c[1]]:[k,(k==='name'||k==='company_name')?1:-1]; render() }
 function thSort(t,k,lb,num){ const c=SSRT[t]; const on=c[0]===k; return '<th'+(num?' class="tnum"':'')+'><button class="thb'+(on?' on':'')+'" onclick="setSrt(\''+t+'\',\''+k+'\')">'+lb+(on?(c[1]>0?' \u25b4':' \u25be'):'')+'</button></th>' }
@@ -834,8 +841,7 @@ function mxNav(){
   const icUp='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="16" height="16"><path d="M6 15l6-6 6 6"/></svg>';
   const icDn='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="16" height="16"><path d="M6 9l6 6 6-6"/></svg>';
   if(FLCOLL) return '<div class="mxnav mxcoll"><button class="mxfl" onclick="flToggle()" aria-label="Open the toolbar" title="Open the toolbar">'+icUp+'</button></div>';
-  const icTop='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="16" height="16"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>';
-  const fl='<button class="mxfl" onclick="toTop()" aria-label="Back to the top" title="Back to the top">'+icTop+'</button><button class="mxfl" onclick="flToggle()" aria-label="Collapse the toolbar" title="Collapse the toolbar">'+icDn+'</button>';
+  const fl='<button class="mxfl" onclick="flToggle()" aria-label="Collapse the toolbar" title="Collapse the toolbar">'+icDn+'</button>';
   return '<div class="mxnav">'+lens('gtm','GTM',icG)+lens('tam','TAM',icTam)+lens('rev','ARR',icArr)+'<span class="mxnd"></span>'+it('plays','Plays',icM)+it('campaigns','Campaigns',icS)+st+ai+fl+'</div>';
 }
 function mxLevelTop(){ NAV.level='top'; NAV.sel=null; render() }

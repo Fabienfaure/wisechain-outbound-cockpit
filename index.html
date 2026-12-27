@@ -137,11 +137,11 @@ table.mxt2{border-collapse:separate;border-spacing:6px 8px;width:max-content;mar
 .mxcell2.vfd{color:var(--wc-text-3);border:1px dashed var(--wc-border)}
 .mxnd{width:1px;background:var(--wc-border);align-self:stretch;margin:4px 2px}
 .vmask{position:fixed;inset:0;background:rgba(45,50,62,.45);z-index:60;display:flex;align-items:center;justify-content:center;padding:20px}
-.vmodal{background:var(--wc-surface);border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.3);width:100%;max-width:640px;max-height:90vh;overflow:auto}
+.vmodal{background:var(--wc-surface);border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.3);width:100%;max-width:860px;max-height:90vh;overflow:auto}
 .vmh{display:flex;align-items:baseline;justify-content:center;position:relative;padding:18px 24px 10px;font-family:var(--font-display);font-weight:600;font-size:1.15rem}
 .vmh .vmreq{position:absolute;right:24px;font-family:var(--font-body);font-weight:400;font-size:.72rem;color:var(--wc-text-2)}
 .vmsect{background:var(--wc-border-soft);font-family:var(--font-display);font-weight:600;font-size:.9rem;padding:8px 24px}
-.vmgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px 20px;padding:16px 24px}
+.vmgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px 28px;padding:20px 28px}
 .vmf{display:flex;flex-direction:column;gap:4px}
 .vmf.wide{grid-column:1/-1}
 .vmf label{font-family:var(--font-body);font-size:.8rem;color:var(--wc-text)}
@@ -330,15 +330,26 @@ body:has(.selbar) #gnav .mxnav{bottom:64px}
 .rtile.on{border-color:var(--wc-blue);background:var(--wc-blue-l80);color:var(--wc-blue-d50)}
 .rtile.ghostr{border-style:dashed;color:var(--wc-text-3)}
 .plist{margin:10px 14px 0;background:var(--wc-surface);border:1px solid var(--wc-border);border-radius:6px}
-.plr{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--wc-border-soft);font-size:.8rem}
+.plr{display:grid;grid-template-columns:24px minmax(120px,1fr) minmax(170px,1.5fr) 26px minmax(100px,.9fr) 128px minmax(96px,.8fr) 126px 84px;gap:0 10px;align-items:center;padding:7px 12px;border-bottom:1px solid var(--wc-border-soft);font-size:.8rem}
+.plr>*{min-width:0}
+.plr .pt,.plr .co2{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
+.plr .pt{-webkit-line-clamp:3}
+.plr .co2{-webkit-line-clamp:2}
+.plr .rfcell{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.plr .stpill{justify-self:start}
+.plr.plh span{cursor:default}
+.plr.plh span[role=button]{cursor:pointer}
+.plr.plh span[role=button]:hover{color:var(--wc-blue-d50)}
+.libtn.conn{color:var(--wc-green-d25)}
+.plr.plempty{display:block;color:var(--wc-text-2)}
 .plr:last-child{border-bottom:none}
 .plr input[type=checkbox]{width:15px;height:15px;accent-color:var(--wc-blue-d25)}
-.plr .pn{font-weight:600;font-family:var(--font-display);min-width:130px}
+.plr .pn{font-weight:600;font-family:var(--font-display);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .plr .pt{color:var(--wc-text-2);font-size:.72rem;flex:1 1 150px;min-width:0}
 .plr .co2{font-size:.7rem;color:var(--wc-text-3)}
 .plr.plh{padding:4px 12px;border-bottom:1px solid var(--wc-border);background:var(--wc-bg);position:sticky;top:0;z-index:2}
 .plr.plh span{font-family:var(--font-display);font-weight:600;font-size:.62rem;letter-spacing:.07em;text-transform:uppercase;color:var(--wc-text-2)}
-.plr.plh .plhx{flex:0 0 auto;min-width:72px}
+.plr.plh .plhx{min-width:0}
 .selbar{position:fixed;left:0;right:0;bottom:0;z-index:43;background:var(--wc-surface);border-top:1px solid var(--wc-border);padding:10px 22px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;box-shadow:0 -4px 16px rgba(0,0,0,.05)}
 .selbar .cnt{font-family:var(--font-mono);font-size:.78rem;color:var(--wc-blue-d50);font-weight:600}
 .selbar select{font-family:var(--font-mono);font-size:.74rem;padding:6px 8px;border:1px solid var(--wc-border);border-radius:4px;background:var(--wc-surface)}
@@ -497,7 +508,7 @@ body:has(.selbar) #gnav .mxnav{bottom:64px}
     <div class="err" id="l-err"></div>
   </div>
 </div>
-<script src="app.js?v=43"></script>
+<script src="app.js?v=44"></script>
 <script>
 /* Navigation chrome: history integration, in-app Back, Top, Refresh. */
 function toTop(){
