@@ -200,7 +200,7 @@ function favFirst(arr,kind,key){
 }
 function icon(v){return '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="'+(ICONS[v]||DEF_ICON)+'"/></svg>'}
 let fof='';
-function fcos(){return COS.filter(c=>(!play||c.play===play)&&(!fof||(fof==='fitted'?c.fo==='confirmed':(c.fo&&c.fo!=='confirmed'))))}
+function fcos(){return COS.filter(c=>c.kind!=='group'&&(!play||c.play===play)&&(!fof||(fof==='fitted'?c.fo==='confirmed':(c.fo&&c.fo!=='confirmed'))))}
 function coMotion(co,cn){ return co.ppl.some(p=>(!cn||p.cn===cn)&&INSEQ.includes(p.st)) }
 /* sorting: every grid obeys sortMode, by count (default) or A to Z */
 function sortNames(names,getN){return names.sort((a,b)=>sortMode==='az'?a.localeCompare(b):getN(b)-getN(a))}
@@ -488,7 +488,7 @@ async function loadOps(){
   OPSTAT={intents:sum,assignments:(ar.data||[]).length,camps:Object.values(g).sort((a,b)=>b.last.localeCompare(a.last))};
   if(SETON)render();
 }
-const APPV='35';
+const APPV='36';
 let SSRT={fin:['name',1],drv:['name',1],deal:['signed_on',-1]};
 function setSrt(t,k){ const c=SSRT[t]; SSRT[t]=(c[0]===k)?[k,-c[1]]:[k,(k==='name'||k==='company_name')?1:-1]; render() }
 function thSort(t,k,lb,num){ const c=SSRT[t]; const on=c[0]===k; return '<th'+(num?' class="tnum"':'')+'><button class="thb'+(on?' on':'')+'" onclick="setSrt(\''+t+'\',\''+k+'\')">'+lb+(on?(c[1]>0?' \u25b4':' \u25be'):'')+'</button></th>' }
@@ -1870,7 +1870,7 @@ let PROFILES={},BUYERS={},ICTX={},IDIAG={},ISIG={};
 let LENSA={},DEALS=[],VERD={},VLIST=[],SEGLIST=[],CMAC={},SDRV={},GSET={};
 async function loadData(){
   const [cos,ppl,seqs,steps,appr,tgt,favs]=await Promise.all([
-    fetchAll('companies','id,name,parent_group,segment_name,vertical,play,hq_lat,hq_lng,hq_country,fitout_certainty,fitout_evidence,notion_status'),
+    fetchAll('companies','id,name,parent_group,segment_name,vertical,play,hq_lat,hq_lng,hq_country,fitout_certainty,fitout_evidence,notion_status,kind'),
     fetchAll('people','id,full_name,title,company_name,segment_name,play,country,scope,region,role_family,state,email,email_quality,phone,linkedin_url,li_connected_on'),
     fetchAll('sequences','id,use_case,name,channel,status,instantly_campaign_id,senders,senders_ok,senders_checked_at'),
     fetchAll('sequence_steps','id,sequence_id,step_no,timing,subject,body'),
@@ -1913,7 +1913,7 @@ async function loadData(){
   Object.keys(IDIAG).forEach(n=>IDIAG[n].probs.sort((a,b)=>a.rank-b.rank));
   ISIG={};(sigs||[]).forEach(g=>{const n=idName[g.company_id];if(!n)return;(ISIG[n]=ISIG[n]||[]).push(g)});
   const byName={};
-  cos.forEach(c=>{byName[c.name]={co:c.name,v:c.segment_name||'Unmapped',play:c.play||'ATLAS',pg:c.parent_group||null,lat:c.hq_lat,lng:c.hq_lng,hqc:c.hq_country||null,fo:c.fitout_certainty||null,foe:c.fitout_evidence||null,ns:c.notion_status||null,vt:c.vertical||'Unmapped',n:0,byc:{},ppl:[]}});
+  cos.forEach(c=>{byName[c.name]={co:c.name,kind:c.kind||'target',v:c.segment_name||'Unmapped',play:c.play||'ATLAS',pg:c.parent_group||null,lat:c.hq_lat,lng:c.hq_lng,hqc:c.hq_country||null,fo:c.fitout_certainty||null,foe:c.fitout_evidence||null,ns:c.notion_status||null,vt:c.vertical||'Unmapped',n:0,byc:{},ppl:[]}});
   ppl.forEach(p=>{
     const c=byName[p.company_name]; if(!c)return;
     c.ppl.push({id:p.id,n:p.full_name,t:p.title||'',cn:p.country||'Unknown',scope:p.scope,rg:p.region||null,
