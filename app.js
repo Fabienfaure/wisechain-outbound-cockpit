@@ -57,18 +57,7 @@ let path={v:null,cn:null,co:null,bv:null};   /* current drill */
 let mapCountry='';
 let TARGET=['Netherlands','Germany','France','Spain','Italy','United Kingdom','Switzerland','Belgium','Austria','Sweden','Denmark','Finland','Norway','Poland','Czech Republic','Ireland','Portugal','Romania','United States'];
 let REGION_OF={};
-const REGION_ORDER=['Europe','NA','LATAM','MEA','ASEAN','Other'];
-const SUPERREG={'Europe':'Europe','North America':'NA','South America':'LATAM','Middle East':'MEA','Africa':'MEA','Asia':'ASEAN','Oceania':'ASEAN','NA':'NA','LATAM':'LATAM','MEA':'MEA','ASEAN':'ASEAN','Other':'Other'};
-const CONTINENT={
-'United Kingdom':'Europe','Ireland':'Europe','France':'Europe','Spain':'Europe','Portugal':'Europe','Italy':'Europe','Germany':'Europe','Netherlands':'Europe','Belgium':'Europe','Luxembourg':'Europe','Switzerland':'Europe','Austria':'Europe','Denmark':'Europe','Sweden':'Europe','Norway':'Europe','Finland':'Europe','Iceland':'Europe','Poland':'Europe','Czechia':'Europe','Czech Republic':'Europe','Slovakia':'Europe','Hungary':'Europe','Romania':'Europe','Bulgaria':'Europe','Greece':'Europe','Croatia':'Europe','Slovenia':'Europe','Serbia':'Europe','Ukraine':'Europe','Estonia':'Europe','Latvia':'Europe','Lithuania':'Europe','Turkey':'Europe','T\u00fcrkiye':'Europe',
-'United States':'North America','Canada':'North America','Mexico':'North America',
-'Brazil':'South America','Argentina':'South America','Chile':'South America','Colombia':'South America','Peru':'South America',
-'United Arab Emirates':'Middle East','Saudi Arabia':'Middle East','Qatar':'Middle East','Israel':'Middle East','Kuwait':'Middle East','Oman':'Middle East','Bahrain':'Middle East',
-'Algeria':'Africa','Morocco':'Africa','Tunisia':'Africa','Egypt':'Africa','Senegal':'Africa','Ivory Coast':'Africa','Ghana':'Africa','Cameroon':'Africa','Gabon':'Africa','DR Congo':'Africa','Congo':'Africa','Nigeria':'Africa','Kenya':'Africa','South Africa':'Africa',
-'Japan':'Asia','China':'Asia','South Korea':'Asia','India':'Asia','Singapore':'Asia','Malaysia':'Asia','Thailand':'Asia','Vietnam':'Asia','Indonesia':'Asia','Philippines':'Asia','Taiwan':'Asia','Hong Kong':'Asia',
-'Australia':'Oceania','New Zealand':'Oceania'};
-function regionOf(cn){if(cn==='Mexico')return 'LATAM';const r=CONTINENT[cn]||REGION_OF[cn]||'Other';return SUPERREG[r]||r}
-/* clean region separator: every country listing runs Europe first, then the rest of REGION_ORDER */
+/* region labels come from target_countries; sections rank by weight or A-Z */
 function regSep(r,meta){return '<div style="display:flex;align-items:center;gap:10px;margin:28px 6px 12px;min-width:0"><span style="font-family:var(--font-display);font-weight:700;font-size:12.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--wc-dark);white-space:nowrap">'+esc(r)+'</span><span class="n" style="white-space:nowrap">'+meta+'</span><span style="flex:1;min-width:16px;height:1px;background:var(--wc-border-soft)"></span></div>'}
 function groupRegions(ents){const g={};ents.forEach(e=>{(g[regionOf(e[0])]=g[regionOf(e[0])]||[]).push(e)});let rs=Object.keys(g);const az=(typeof sortMode!=='undefined'&&sortMode==='az');rs.sort((a,b)=>az?a.localeCompare(b):((g[b].length-g[a].length)||a.localeCompare(b)));return rs.map(r=>[r,g[r]])}
 /* China sits outside the target scope; its tiles stay off every country view */
@@ -496,7 +485,7 @@ async function loadOps(){
   OPSTAT={intents:sum,assignments:(ar.data||[]).length,camps:Object.values(g).sort((a,b)=>b.last.localeCompare(a.last))};
   if(SETON)render();
 }
-const APPV='30';
+const APPV='31';
 let SSRT={fin:['name',1],drv:['name',1],deal:['signed_on',-1]};
 function setSrt(t,k){ const c=SSRT[t]; SSRT[t]=(c[0]===k)?[k,-c[1]]:[k,(k==='name'||k==='company_name')?1:-1]; render() }
 function thSort(t,k,lb,num){ const c=SSRT[t]; const on=c[0]===k; return '<th'+(num?' class="tnum"':'')+'><button class="thb'+(on?' on':'')+'" onclick="setSrt(\''+t+'\',\''+k+'\')">'+lb+(on?(c[1]>0?' \u25b4':' \u25be'):'')+'</button></th>' }
@@ -585,7 +574,7 @@ const MXEU=new Set(['Netherlands','Germany','France','Spain','Italy','United Kin
 const MXNA=new Set(['United States','Canada','Mexico']);
 const MXLATAM=new Set(['Brazil','Argentina','Chile','Colombia','Peru']);
 const MXMEA=new Set(['Turkey','T\u00fcrkiye','United Arab Emirates','Saudi Arabia','Qatar','Kuwait','Oman','Bahrain','Israel','Egypt','South Africa','Morocco','Nigeria','Kenya','Algeria','Tunisia','Ivory Coast','C\u00f4te d\u2019Ivoire','Senegal','Gabon','Cameroon','Ghana','DR Congo','Congo']);
-function regionOf(cn){ if(MXEU.has(cn))return 'EU'; if(MXNA.has(cn))return 'NA'; if(MXLATAM.has(cn))return 'LATAM'; if(MXMEA.has(cn))return 'MEA-T'; return 'APAC' }
+function regionOf(cn){ const r=REGION_OF[cn]; if(r)return r==='MEA'?'MEA-T':(r==='Europe'?'EU':r); if(MXEU.has(cn))return 'EU'; if(MXNA.has(cn))return 'NA'; if(MXLATAM.has(cn))return 'LATAM'; if(MXMEA.has(cn))return 'MEA-T'; return 'APAC' }
 const MXCC={'United States':'USA','United Kingdom':'GBR','Netherlands':'NED','Germany':'GER','France':'FRA','Spain':'ESP','Italy':'ITA','Switzerland':'SUI','Belgium':'BEL','Austria':'AUT','Sweden':'SWE','Denmark':'DEN','Finland':'FIN','Norway':'NOR','Poland':'POL','Czech Republic':'CZE','Czechia':'CZE','Ireland':'IRL','Portugal':'POR','Romania':'ROU','Greece':'GRE','Hungary':'HUN','Slovakia':'SVK','Slovenia':'SLO','Croatia':'CRO','Bulgaria':'BUL','Lithuania':'LTU','Latvia':'LAT','Estonia':'EST','Luxembourg':'LUX','Turkey':'TUR','Ukraine':'UKR','Serbia':'SRB','Iceland':'ISL','Canada':'CAN','Mexico':'MEX','Brazil':'BRA','Argentina':'ARG','Chile':'CHI','Colombia':'COL','Peru':'PER','United Arab Emirates':'UAE','Saudi Arabia':'KSA','Qatar':'QAT','Kuwait':'KUW','Oman':'OMA','Bahrain':'BRN','Israel':'ISR','Egypt':'EGY','South Africa':'RSA','Morocco':'MAR','Nigeria':'NGR','Kenya':'KEN','Algeria':'ALG','Ivory Coast':'CIV','C\u00f4te d\u2019Ivoire':'CIV','Senegal':'SEN','Gabon':'GAB','Cameroon':'CMR','Ghana':'GHA','DR Congo':'COD','Congo':'CGO','Tunisia':'TUN','Japan':'JPN','South Korea':'KOR','Korea':'KOR','India':'IND','China':'CHN','Singapore':'SGP','Australia':'AUS','New Zealand':'NZL','Thailand':'THA','Malaysia':'MAS','Indonesia':'INA','Vietnam':'VIE','Philippines':'PHI','Taiwan':'TWN','Hong Kong':'HKG'};
 function mxCC(cn){ return cn===HQK?'HQ':(MXCC[cn]||cn.slice(0,3)) }
 function mxToggle(){ MXON=!MXON; SETON=false; MX.sel=null; MX.tab='matrix'; MX.level='top'; render() }
