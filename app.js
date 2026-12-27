@@ -67,6 +67,8 @@ function groupRegions(ents){const g={};ents.forEach(e=>{(g[regionOf(e[0])]=g[reg
 /* China sits outside the target scope; its tiles stay off every country view */
 const SKIPC=new Set(['China']);
 let FAVS={vertical:new Set(),country:new Set()}, focusMode=localStorage.getItem('wc_focus')==='1', UID=null;
+let FLCOLL=localStorage.getItem('wc_floater')==='1';
+function flToggle(){ FLCOLL=!FLCOLL; localStorage.setItem('wc_floater',FLCOLL?'1':'0'); mxBtnSync() }
 const CENT={'Netherlands':[52.2,5.3],'Germany':[51.1,10.4],'France':[46.6,2.4],'Spain':[40.3,-3.7],'United Kingdom':[54.0,-2.5],'Switzerland':[46.8,8.2],'Belgium':[50.6,4.6],'Denmark':[56.0,10.0],'Sweden':[62.0,15.0],'Finland':[62.9,26.0],'Norway':[61.0,8.5],'Italy':[42.8,12.6],'Austria':[47.6,14.1],'Czech Republic':[49.8,15.5],'Poland':[52.0,19.1],'Ireland':[53.3,-8.0],'Romania':[45.9,24.9],'Portugal':[39.5,-8.0],'United States':[39.8,-98.6],'Canada':[56.1,-106.3],'Mexico':[23.6,-102.5],'Ivory Coast':[7.5,-5.5],'Senegal':[14.5,-14.5],'Ghana':[7.9,-1.0],'Cameroon':[5.7,12.7],'Gabon':[-0.6,11.6],'DR Congo':[-2.9,23.6],'Congo':[-0.7,14.9],'Japan':[36.2,138.3],'China':[35.9,104.2],'Iceland':[64.9,-19.0]};
 const RKEY={'Service / Ops':'S','EHS':'E','Aftermarket':'A','CI / Lean':'C'};
 const DOT_ROLES=['Service / Ops','EHS','Aftermarket','CI / Lean'];
@@ -497,7 +499,7 @@ async function loadOps(){
   OPSTAT={intents:sum,assignments:(ar.data||[]).length,camps:Object.values(g).sort((a,b)=>b.last.localeCompare(a.last))};
   if(NAV.set)render();
 }
-const APPV='38';
+const APPV='39';
 let SSRT={fin:['name',1],drv:['name',1],deal:['signed_on',-1]};
 function setSrt(t,k){ const c=SSRT[t]; SSRT[t]=(c[0]===k)?[k,-c[1]]:[k,(k==='name'||k==='company_name')?1:-1]; render() }
 function thSort(t,k,lb,num){ const c=SSRT[t]; const on=c[0]===k; return '<th'+(num?' class="tnum"':'')+'><button class="thb'+(on?' on':'')+'" onclick="setSrt(\''+t+'\',\''+k+'\')">'+lb+(on?(c[1]>0?' \u25b4':' \u25be'):'')+'</button></th>' }
@@ -770,7 +772,11 @@ function mxNav(){
   const icAI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg>';
   if(AIM) return '<div class="mxnav aiask"><span class="aisp">'+icAI+'</span><input class="aiin" id="ai-q" value="'+esc(AIM.q)+'" aria-label="Ask AI" onkeydown="event.stopPropagation(); if(event.key===\'Enter\')aiRun(); if(event.key===\'Escape\'){AIM=null;render()}"><button class="aigo" onclick="aiRun()"'+(AIM.busy?' disabled':'')+'>'+(AIM.busy?'Working\u2026':'Run')+'</button><button class="aix" onclick="AIM=null;render()" aria-label="Close Ask AI">\u00d7</button></div>';
   const ai='<button class="mxnb ai" onclick="aiOpen()">'+icAI+'<span>Ask AI</span></button>';
-  return '<div class="mxnav">'+lens('gtm','GTM',icG)+lens('tam','TAM',icTam)+lens('rev','ARR',icArr)+'<span class="mxnd"></span>'+it('plays','Plays',icM)+it('campaigns','Campaigns',icS)+st+ai+'</div>';
+  const icUp='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="16" height="16"><path d="M6 15l6-6 6 6"/></svg>';
+  const icDn='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="16" height="16"><path d="M6 9l6 6 6-6"/></svg>';
+  if(FLCOLL) return '<div class="mxnav mxcoll"><button class="mxfl" onclick="flToggle()" aria-label="Open the toolbar" title="Open the toolbar">'+icUp+'</button></div>';
+  const fl='<button class="mxfl" onclick="flToggle()" aria-label="Collapse the toolbar" title="Collapse the toolbar">'+icDn+'</button>';
+  return '<div class="mxnav">'+lens('gtm','GTM',icG)+lens('tam','TAM',icTam)+lens('rev','ARR',icArr)+'<span class="mxnd"></span>'+it('plays','Plays',icM)+it('campaigns','Campaigns',icS)+st+ai+fl+'</div>';
 }
 function mxLevelTop(){ NAV.level='top'; NAV.sel=null; render() }
 function mxLevelVert(){ NAV.level='vert'; NAV.sel=null; render() }

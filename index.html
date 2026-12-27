@@ -221,13 +221,17 @@ table.mxt2{border-collapse:separate;border-spacing:6px 8px;width:max-content;mar
 .mxfa{display:flex;gap:6px;flex:none}
 .mxsec{font-family:var(--font-display);font-weight:600;font-size:.82rem;padding:11px 14px;border-radius:999px;border:1px solid var(--wc-border);background:var(--wc-surface);color:var(--wc-text);cursor:pointer}
 .mxcta{font-family:var(--font-display);font-weight:700;font-size:.86rem;padding:11px 20px;border-radius:999px;border:none;background:var(--wc-yellow);color:var(--wc-dark);cursor:pointer}
-body:has(.selbar) #gnav .mxnav{bottom:78px}
-.mxnav{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;background:var(--wc-surface);border-radius:999px;box-shadow:0 10px 36px rgba(0,0,0,.18);display:flex;gap:4px;padding:6px;z-index:45}
+body:has(.selbar) #gnav .mxnav{bottom:64px}
+.mxnav{position:fixed;left:50%;transform:translateX(-50%);bottom:8px;background:var(--wc-surface);border-radius:999px;box-shadow:0 10px 36px rgba(0,0,0,.18);display:flex;gap:4px;padding:6px;z-index:45}
 .mxnb{display:flex;flex-direction:column;align-items:center;gap:2px;border:none;background:none;color:var(--wc-text-2);font-family:var(--font-display);font-weight:600;font-size:.64rem;padding:7px 18px;border-radius:999px;cursor:pointer}
 .mxnb svg{width:21px;height:21px}
 .mxnb.on{background:var(--wc-blue-l80);color:var(--wc-blue-d25)}
 .mxnb.ai{color:var(--wc-red)}
 .mxnav.aiask{padding:7px 10px;gap:8px;width:min(620px,calc(100vw - 20px));align-items:center;border-radius:999px}
+.mxfl{display:flex;align-items:center;justify-content:center;border:none;background:none;color:var(--wc-text-3);cursor:pointer;padding:0 8px;border-radius:999px;min-width:30px}
+.mxfl:hover{color:var(--wc-text-2)}
+.mxnav.mxcoll{padding:4px}
+.mxnav.mxcoll .mxfl{width:40px;height:32px}
 .aisp{display:flex;color:var(--wc-red)}.aisp svg{width:21px;height:21px}
 .aiin{flex:1;min-width:0;border:none;outline:none;background:none;font-family:var(--font-body);font-size:.92rem;color:var(--wc-text);padding:8px 2px}
 .aigo{border:none;background:var(--wc-red);color:#fff;border-radius:999px;padding:9px 18px;font-family:var(--font-display);font-weight:600;font-size:.78rem;cursor:pointer}
@@ -473,7 +477,7 @@ body:has(.selbar) #gnav .mxnav{bottom:78px}
     <div class="err" id="l-err"></div>
   </div>
 </div>
-<script src="app.js?v=38"></script>
+<script src="app.js?v=39"></script>
 <script>
 /* Navigation chrome: history integration, in-app Back, Top, Refresh. */
 function toTop(){
