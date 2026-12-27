@@ -285,16 +285,25 @@ function setAxis(a){
 
 /* ---- right-column people block: roles filter + checkbox list + lead card + send bar ---- */
 let roleF='', SEL=new Set(), CTX='', LISTED=[], LEADOPEN=null, EVC={};
-let SEGTAB='countries', SEGCTX='', BRSEL=null, SEGCN=null, ENPROV='apollo';
+let SEGTAB='countries', SEGCTX='', BRSEL=null, SEGCN=null, ENPROV='apollo', BVCN=null, BVCTX='', CNSEG=null, CNCTX='';
 function enProv(p){ ENPROV=p; render() }
+function enrowHTML(ps){
+  const emN=ps.filter(p=>p.em).length, sqN=ps.filter(p=>INSEQ.includes(p.st)).length;
+  return '<div class="enrow"><span class="meta" style="color:var(--wc-text-2);font-size:.78rem">'+ps.length+' people \u00b7 '+emN+' with an email'+(sqN?' \u00b7 '+sqN+' in a sequence':'')+'</span>'+
+    '<span style="flex:1"></span><span class="meta" style="font-size:.74rem;color:var(--wc-text-2)">Enrich with</span>'+
+    '<span class="segtabs" style="margin:0;padding:0">'+['apollo','lusha','meetalfred'].map(pv=>'<button class="segtab'+(ENPROV===pv?' on':'')+'" onclick="enProv(\''+pv+'\')">'+({apollo:'Apollo',lusha:'Lusha',meetalfred:'MeetAlfred'}[pv])+'</button>').join('')+'</span>'+
+    '<button class="rsrch" onclick="enrichQueue()">\u26a1 Enrich selected</button></div>';
+}
 async function enrichQueue(){
   const picks=[...SEL].map(i=>LISTED[i]).filter(x=>x);
   if(!picks.length){flash('select people first');return}
-  const ok=await writeIntent('enrich_people',{provider:ENPROV,person_ids:picks.map(p=>p.id),company:NAV.node.co||BRSEL||null,country:NAV.node.cn||SEGCN||null,segment:NAV.node.v||null,count:picks.length});
+  const ok=await writeIntent('enrich_people',{provider:ENPROV,person_ids:picks.map(p=>p.id),company:NAV.node.co||BRSEL||null,country:NAV.node.cn||SEGCN||BVCN||null,segment:NAV.node.v||CNSEG||null,count:picks.length});
   if(ok)flash(picks.length+' queued for '+ENPROV+' enrichment');
 }
 function segTab(t){ SEGTAB=t; render() }
 function segCn(k){ SEGCN=(SEGCN===k?null:k); LEADOPEN=null; render() }
+function bvCn(k){ BVCN=(BVCN===k?null:k); LEADOPEN=null; render() }
+function cnSeg(v){ CNSEG=(CNSEG===v?null:v); LEADOPEN=null; render() }
 function brSel(g){ BRSEL=g; LEADOPEN=null; render() }
 function brBack(){ BRSEL=null; LEADOPEN=null; render() }
 let PSORT={k:'',d:1};
@@ -533,7 +542,7 @@ async function loadOps(){
   OPSTAT={intents:sum,assignments:(ar.data||[]).length,camps:Object.values(g).sort((a,b)=>b.last.localeCompare(a.last))};
   if(NAV.set)render();
 }
-const APPV='51';
+const APPV='52';
 let SSRT={fin:['name',1],drv:['name',1],deal:['signed_on',-1]};
 function setSrt(t,k){ const c=SSRT[t]; SSRT[t]=(c[0]===k)?[k,-c[1]]:[k,(k==='name'||k==='company_name')?1:-1]; render() }
 function thSort(t,k,lb,num){ const c=SSRT[t]; const on=c[0]===k; return '<th'+(num?' class="tnum"':'')+'><button class="thb'+(on?' on':'')+'" onclick="setSrt(\''+t+'\',\''+k+'\')">'+lb+(on?(c[1]>0?' \u25b4':' \u25be'):'')+'</button></th>' }
@@ -1497,22 +1506,26 @@ function bvPage(g){
       '</div>';
   });
   L+='</div>';
+  if(BVCTX!==g){ BVCTX=g; BVCN=null; }
   const cset=new Set();
   cos.forEach(c=>{Object.keys(c.byc).forEach(k=>{ if(k==='Unknown'||k===HQK||SKIPC.has(k))return; cset.add(k) })});
-  L+='<div class="secttl" style="margin-top:20px">Countries</div>';
+  L+='<div class="secttl" style="margin-top:20px">Countries</div><div class="crail">';
   groupRegions(sortEnt([...cset].map(cn=>[cn,nodeStats({vt:g,cn:cn})]),s=>s.ppl)).forEach(([r,ents])=>{
-    L+=regSep(r,ents.length+(ents.length===1?' country':' countries'))+'<div class="grid">';
+    L+='<div class="crreg">'+esc(r)+'</div>';
     ents.forEach(([cn,s])=>{
-      L+='<div class="tile" role="button" tabindex="0" onclick="axis=\'cn\';NAV.node={v:null,cn:\''+cn.replace(/'/g,"\\'")+'\',co:null,rf:null,bv:null};render()"><div class="tt">'+esc(cn)+'</div>'+
-         '<div class="nums"><b>'+s.cos+'</b> companies</div>'+
-         '<div class="nums"><b>'+s.ppl+'</b> people</div>'+
-         (s.fo?'<div class="nums" style="color:var(--wc-green-d50)"><b>'+s.fo+'</b> fitted fleets</div>':'')+
-         (s.seq?'<div class="mot">'+s.seq+' in a sequence</div>':'')+'</div>';
+      const bits=[s.cos+(s.cos===1?' company':' companies')];
+      if(s.seq)bits.push(s.seq+' in a sequence'); if(s.fo)bits.push(s.fo+' fitted');
+      L+='<div class="crrow'+(BVCN===cn?' on':'')+'" role="button" tabindex="0" onclick="bvCn(\''+cn.replace(/'/g,"\\'")+'\')">'+
+        '<span class="crcode">'+esc(mxCC(cn))+'</span><span class="crname">'+esc(cn)+'</span><span class="crbadge">'+s.ppl+'</span>'+
+        '<span class="crsub">'+bits.join(' <i>|</i> ')+'</span></div>';
     });
-    L+='</div>';
   });
-  const ps=[]; cos.forEach(c=>c.ppl.forEach(p=>{p.co=c.co;ps.push(p)}));
-  const R=peopleBlock(ps,'bv|'+g,true,{});
+  L+='</div>';
+  let ps=[]; cos.forEach(c=>c.ppl.forEach(p=>{p.co=c.co;ps.push(p)}));
+  if(BVCN)ps=ps.filter(p=>bucketKey(p)===BVCN);
+  let R='';
+  if(BVCN)R+='<div class="secttl" style="max-width:none">'+esc(BVCN)+' <button class="rsrch" style="margin-left:10px;vertical-align:2px" onclick="axis=\'cn\';NAV.node={v:null,cn:\''+BVCN.replace(/'/g,"\\'")+'\',co:null,rf:null,bv:null};render()">Open country</button></div>'+enrowHTML(ps);
+  R+=peopleBlock(ps,'bv|'+g+(BVCN?'|cn:'+BVCN:''),true,{});
   return '<div class="vsplit"><div class="vcol left">'+L+'</div><div class="vcol">'+R+'</div></div>';
 }
 /* vertical entry: LEFT the vertical's countries \u00b7 RIGHT brands on top, people below */
@@ -1713,27 +1726,32 @@ function tilesCountryAll(){
 /* country entry: LEFT the country's verticals \u00b7 RIGHT its companies on top, people below */
 function cnPage(cn){
   const inC=fcos().filter(c=>c.byc[cn]);
+  if(CNCTX!==cn){ CNCTX=cn; CNSEG=null; }
   const segset=[...new Set(inC.map(c=>c.v))];
-  let L='<div class="secttl">'+esc(cn)+' \u00b7 verticals</div><div class="grid">';
+  if(CNSEG&&segset.indexOf(CNSEG)<0)CNSEG=null;
+  let L='<div class="secttl">'+esc(cn)+' \u00b7 segments</div><div class="crail">';
   sortEnt(segset.map(v=>[v,nodeStats({seg:v,cn:cn})]),s=>s.ppl).forEach(([v,s])=>{
     const silent=brandsSilentIn(v,cn).length+majorsMissing(v).length;
-    L+='<div class="tile" role="button" tabindex="0" onclick="go({v:\''+v.replace(/'/g,"\\'")+'\'})"><div class="tt">'+icon(v)+esc(v)+'</div>'+
-       '<div class="nums"><b>'+s.cos+'</b> companies</div>'+
-       '<div class="nums"><b>'+s.ppl+'</b> people</div>'+
-       (silent?'<div class="cov"><span class="gap">'+silent+' brands silent here</span></div>':'')+'</div>';
+    const bits=[s.cos+(s.cos===1?' company':' companies')];
+    if(s.seq)bits.push(s.seq+' in a sequence'); if(silent)bits.push(silent+' brands silent here');
+    L+='<div class="crrow'+(CNSEG===v?' on':'')+'" role="button" tabindex="0" onclick="cnSeg(\''+v.replace(/'/g,"\\'")+'\')">'+
+      '<span class="crcode" style="font-size:.72rem">'+icon(v)+'</span><span class="crname">'+esc(v)+'</span><span class="crbadge">'+s.ppl+'</span>'+
+      '<span class="crsub">'+bits.join(' <i>|</i> ')+'</span></div>';
   });
   L+='</div>';
+  const showC=CNSEG?inC.filter(c=>c.v===CNSEG):inC;
   const byN=c=>Object.values(c.byc[cn]||{}).reduce((x,y)=>x+y,0);
-  let R='<div class="secttl">Companies in '+esc(cn)+' <span class="n">'+inC.length+' with names here</span></div><div class="colist">';
-  inC.slice().sort((a,b)=>sortMode==='az'?a.co.localeCompare(b.co):byN(b)-byN(a)).forEach(c=>{
+  let R='<div class="secttl">'+(CNSEG?esc(CNSEG)+' in '+esc(cn)+' <button class="rsrch" style="margin-left:10px;vertical-align:2px" onclick="go({v:\''+CNSEG.replace(/'/g,"\\'")+'\'})">Open segment</button>':'Companies in '+esc(cn))+' <span class="n">'+showC.length+' with names here</span></div><div class="colist">';
+  showC.slice().sort((a,b)=>sortMode==='az'?a.co.localeCompare(b.co):byN(b)-byN(a)).forEach(c=>{
     R+='<div class="cocard '+(coMotion(c,cn)?'motion':'zero')+'" role="button" tabindex="0" onclick="go({co:\''+c.co.replace(/'/g,"\\'")+'\'})">'+
       '<div class="nm">'+esc(c.co)+'<span class="playtag '+(c.play==='SENTINEL'?'S':'A')+'">'+c.play+'</span>'+foChip(c)+'</div>'+
       '<div class="meta">'+esc(c.v)+(c.pg?' \u00b7 '+esc(c.pg)+' group':'')+'</div>'+
       '<div class="meta"><b>'+byN(c)+'</b> people here</div></div>';
   });
   R+='</div>';
-  const ps=[]; inC.forEach(c=>c.ppl.forEach(p=>{if(bucketKey(p)===cn){p.co=c.co;ps.push(p)}}));
-  R+=peopleBlock(ps,'cn|'+cn,true,{cn:cn});
+  const ps=[]; showC.forEach(c=>c.ppl.forEach(p=>{if(bucketKey(p)===cn){p.co=c.co;ps.push(p)}}));
+  R+=enrowHTML(ps);
+  R+=peopleBlock(ps,'cn|'+cn+(CNSEG?'|'+CNSEG:''),true,{cn:cn,v:CNSEG||undefined});
   return '<div class="vsplit"><div class="vcol left">'+L+'</div><div class="vcol">'+R+'</div></div>';
 }
 function tilesRoles(){
