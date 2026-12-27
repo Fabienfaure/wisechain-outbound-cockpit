@@ -499,7 +499,7 @@ async function loadOps(){
   OPSTAT={intents:sum,assignments:(ar.data||[]).length,camps:Object.values(g).sort((a,b)=>b.last.localeCompare(a.last))};
   if(NAV.set)render();
 }
-const APPV='39';
+const APPV='40';
 let SSRT={fin:['name',1],drv:['name',1],deal:['signed_on',-1]};
 function setSrt(t,k){ const c=SSRT[t]; SSRT[t]=(c[0]===k)?[k,-c[1]]:[k,(k==='name'||k==='company_name')?1:-1]; render() }
 function thSort(t,k,lb,num){ const c=SSRT[t]; const on=c[0]===k; return '<th'+(num?' class="tnum"':'')+'><button class="thb'+(on?' on':'')+'" onclick="setSrt(\''+t+'\',\''+k+'\')">'+lb+(on?(c[1]>0?' \u25b4':' \u25be'):'')+'</button></th>' }
@@ -1232,7 +1232,7 @@ let UEMAIL=null;
 function logEdit(object,name,verb,prev,next){ try{ sb.from('record_edits').insert({object:object,name:name,verb:verb||'update',prev:prev||null,next:next||null,actor:UEMAIL}).then(function(){}) }catch(e){} }
 let EDM=null;
 function editSeg(sg){ const row=SEGLIST.find(x=>x.name===sg)||{}; EDM={kind:'segment',orig:sg,vt:row.vertical_name||'Unmapped',desc:''}; render(); }
-function editVert(vt){ EDM={kind:'vertical',orig:vt,desc:''}; render();
+function editVert(vt){ EDM={kind:'vertical',orig:vt,desc:'',adds:[]}; render();
   sb.from('verticals').select('description').eq('name',vt).maybeSingle().then(r=>{
     if(EDM&&EDM.kind==='vertical'&&EDM.orig===vt){ EDM.desc=(r.data&&r.data.description)||''; const e=document.getElementById('ed-desc'); if(e&&!e.value)e.value=EDM.desc; } });
 }
@@ -1242,7 +1242,8 @@ function editSeqRec(i){ const s=SEQS[i]; if(!s)return; EDM={kind:'sequence',sid:
 function edmModal(){
   if(!EDM)return '';
   let h='<div class="vmask" onclick="if(event.target===this){EDM=null;render()}"><div class="vmodal" role="dialog" aria-label="Edit record">';
-  h+='<div class="vmh"><span>'+(EDM.kind==='segment'?'Edit segment':'Edit vertical')+'</span><span class="vmreq">* = Required</span></div>';
+  const vmTitle={segment:'Edit segment',vertical:'Edit vertical',company:'Edit company',person:'Edit person',sequence:'Edit sequence'}[EDM.kind]||'Edit record';
+  h+='<div class="vmh"><span>'+vmTitle+'</span><span class="vmreq">* = Required</span></div>';
   h+='<div class="vmsect">Information</div><div class="vmgrid">';
   h+='<div class="vmf wide"><label><b class="req">*</b> Name</label><input id="ed-name" value="'+esc(EDM.orig)+'" onkeydown="event.stopPropagation()"></div>';
   if(EDM.kind==='company'){
@@ -1265,9 +1266,24 @@ function edmModal(){
     h+='<div class="vmf wide"><label><b class="req">*</b> Vertical</label><select id="ed-vt" onchange="if(this.value===\'__new__\'){this.style.display=\'none\';var n=document.getElementById(\'ed-vtnew\');n.style.display=\'block\';n.focus()}">'+VLIST.map(v=>'<option'+(v===EDM.vt?' selected':'')+'>'+esc(v)+'</option>').join('')+'<option value="__new__">+ New vertical\u2026</option></select><input id="ed-vtnew" style="display:none;margin-top:6px" onkeydown="event.stopPropagation()"></div>';
   } else {
     h+='<div class="vmf wide"><label>Description</label><textarea id="ed-desc" rows="3" onkeydown="event.stopPropagation()">'+esc(EDM.desc||'')+'</textarea></div>';
+    const own=SEGLIST.filter(x=>(x.vertical_name||'Unmapped')===EDM.orig).map(x=>x.name);
+    const adds=EDM.adds||[];
+    const free=SEGLIST.filter(x=>(x.vertical_name||'Unmapped')!==EDM.orig&&adds.indexOf(x.name)<0).map(x=>x.name);
+    h+='<div class="vmf wide"><label>Segments in this vertical</label><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">'
+      +own.map(n=>'<span class="vseg">'+esc(n)+'</span>').join('')
+      +adds.map(n=>'<span class="vseg vsegnew">'+esc(n)+' <button class="vsegx" onclick="EDM.adds=EDM.adds.filter(x=>x!==\''+mxQ(n)+'\');render()" aria-label="Release">\u00d7</button></span>').join('')
+      +(own.length+adds.length?'':'<span class="n">This vertical holds zero segments.</span>')+'</div></div>';
+    h+='<div class="vmf wide"><label>Add a segment to this vertical</label><div style="display:flex;gap:6px"><input id="ed-claimseg" list="dl-freesegs" onkeydown="event.stopPropagation(); if(event.key===\'Enter\')edmClaimSeg()" placeholder=""><datalist id="dl-freesegs">'+free.map(n=>'<option value="'+esc(n)+'">').join('')+'</datalist><button class="vbtn ghost" style="flex:0 0 auto" onclick="edmClaimSeg()">Add</button></div></div>';
   }
   h+='</div><div class="vmfoot"><button class="vbtn ghost" onclick="EDM=null;render()">Cancel</button><button class="vbtn main" onclick="edmSave()">Save</button></div>';
   return h+'</div></div>';
+}
+function edmClaimSeg(){
+  const e=document.getElementById('ed-claimseg'); const n=(e?e.value:'').trim(); if(!n)return;
+  if(!SEGLIST.some(x=>x.name===n)){flash('Unknown segment: '+n);return}
+  if((SEGLIST.find(x=>x.name===n).vertical_name||'Unmapped')===EDM.orig){flash('Already in this vertical.');return}
+  EDM.adds=EDM.adds||[]; if(EDM.adds.indexOf(n)<0)EDM.adds.push(n);
+  render(); const e2=document.getElementById('ed-claimseg'); if(e2)e2.focus();
 }
 async function edmSave(){
   if(!EDM)return;
@@ -1314,6 +1330,12 @@ async function edmSave(){
     if(nn!==orig){ const r=await sb.rpc('rename_vertical',{p_old:orig,p_new:nn}); if(r.error){flash('rename failed: '+r.error.message);return} }
     const d=(document.getElementById('ed-desc').value||'').trim();
     const r3=await sb.from('verticals').update({description:d,updated_by:'cockpit edit'}).eq('name',nn); if(r3.error){flash('save failed: '+r3.error.message);return}
+    for(const sg of (EDM.adds||[])){
+      const prevVt=(SEGLIST.find(x=>x.name===sg)||{}).vertical_name||'Unmapped';
+      const ra=await sb.from('segments').update({vertical_name:nn}).eq('name',sg); if(ra.error){flash('segment move failed: '+ra.error.message);return}
+      const rb=await sb.from('companies').update({vertical:nn}).eq('segment_name',sg); if(rb.error){flash('companies update failed: '+rb.error.message);return}
+      logEdit('segment',sg,'update',{vertical:prevVt},{vertical:nn});
+    }
     if(NAV.node.bv===orig)NAV.node.bv=nn;
     logEdit('vertical',nn,nn!==orig?'rename':'update',{name:orig},null);
   }

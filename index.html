@@ -232,6 +232,9 @@ body:has(.selbar) #gnav .mxnav{bottom:64px}
 .mxfl:hover{color:var(--wc-text-2)}
 .mxnav.mxcoll{padding:4px}
 .mxnav.mxcoll .mxfl{width:40px;height:32px}
+.vseg{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--wc-border);border-radius:999px;padding:3px 10px;font-size:.78rem;background:var(--wc-surface-blue)}
+.vseg.vsegnew{border-color:var(--wc-blue);background:var(--wc-blue-l80)}
+.vsegx{border:none;background:none;cursor:pointer;color:var(--wc-blue-d50);padding:0;font-size:.85rem;line-height:1}
 .aisp{display:flex;color:var(--wc-red)}.aisp svg{width:21px;height:21px}
 .aiin{flex:1;min-width:0;border:none;outline:none;background:none;font-family:var(--font-body);font-size:.92rem;color:var(--wc-text);padding:8px 2px}
 .aigo{border:none;background:var(--wc-red);color:#fff;border-radius:999px;padding:9px 18px;font-family:var(--font-display);font-weight:600;font-size:.78rem;cursor:pointer}
@@ -477,7 +480,7 @@ body:has(.selbar) #gnav .mxnav{bottom:64px}
     <div class="err" id="l-err"></div>
   </div>
 </div>
-<script src="app.js?v=39"></script>
+<script src="app.js?v=40"></script>
 <script>
 /* Navigation chrome: history integration, in-app Back, Top, Refresh. */
 function toTop(){
