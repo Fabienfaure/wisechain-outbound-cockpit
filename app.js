@@ -311,8 +311,8 @@ function peopleBlock(ps, ctx, showCompany, ri){
     const kf={n:p=>p.n||'',t:p=>p.t||'',co:p=>p.co||'',cn:p=>(p.scope==='intl'?HQK:(p.cn||'')),rf:p=>p.rf||'',uc:p=>p.uc||DEF_SEQ[p.rf]||'',st:p=>p.st||''}[PSORT.k];
     if(kf)LISTED=LISTED.slice().sort((a,b)=>PSORT.d*String(kf(a)).localeCompare(String(kf(b))));
   }
-  h+='<div class="plist">';
-  if(LISTED.length)h+='<div class="plr plh"><span></span>'+pHdr('Name','n')+pHdr('Title','t')+'<span></span>'+pHdr('Company','co')+pHdr('Country','cn')+pHdr('Role','rf')+pHdr('Sequence','uc')+pHdr('State','st',' sthdr')+'</div>';
+  h+='<div class="plist'+(showCompany?'':' nocomp')+'">';
+  if(LISTED.length)h+='<div class="plr plh"><span></span>'+pHdr('Name','n')+pHdr('Title','t')+'<span></span>'+(showCompany?pHdr('Company','co'):'')+pHdr('Country','cn')+pHdr('Role','rf')+pHdr('Sequence','uc')+pHdr('State','st',' sthdr')+'</div>';
   h+=LISTED.map((p,i)=>{
     const owned=(p.st==='contacted'||p.st==='suppressed');
     const def=p.uc||DEF_SEQ[p.rf]||'\u2014';
@@ -324,7 +324,7 @@ function peopleBlock(ps, ctx, showCompany, ri){
       '<span class="pn" title="'+esc(p.n)+'">'+esc(p.n)+'</span>'+
       '<span class="pt" title="'+esc(p.t)+'">'+esc(p.t)+'</span>'+
       '<button class="libtn'+(p.lc?' conn':'')+'" title="'+(p.lc?'Connected since '+esc(p.lc):(p.li?'LinkedIn profile':'Find on LinkedIn'))+'" onclick="event.stopPropagation();openLi('+i+')">'+LIICON+'</button>'+
-      '<span class="co2" title="'+esc(p.co||'')+'">'+esc(p.co||'')+'</span>'+
+      (showCompany?'<span class="co2" title="'+esc(p.co||'')+'">'+esc(p.co||'')+'</span>':'')+
       ctySel(i,p)+
       '<span class="rfcell"><span class="pill '+(RKEY[p.rf]||'')+'">'+esc(p.rf)+'</span>'+(p.rg?'<span class="pill">'+esc(p.rg)+'</span>':'')+'</span>'+
       ctrl+
@@ -526,7 +526,7 @@ async function loadOps(){
   OPSTAT={intents:sum,assignments:(ar.data||[]).length,camps:Object.values(g).sort((a,b)=>b.last.localeCompare(a.last))};
   if(NAV.set)render();
 }
-const APPV='46';
+const APPV='47';
 let SSRT={fin:['name',1],drv:['name',1],deal:['signed_on',-1]};
 function setSrt(t,k){ const c=SSRT[t]; SSRT[t]=(c[0]===k)?[k,-c[1]]:[k,(k==='name'||k==='company_name')?1:-1]; render() }
 function thSort(t,k,lb,num){ const c=SSRT[t]; const on=c[0]===k; return '<th'+(num?' class="tnum"':'')+'><button class="thb'+(on?' on':'')+'" onclick="setSrt(\''+t+'\',\''+k+'\')">'+lb+(on?(c[1]>0?' \u25b4':' \u25be'):'')+'</button></th>' }
