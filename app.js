@@ -488,7 +488,7 @@ async function loadOps(){
   OPSTAT={intents:sum,assignments:(ar.data||[]).length,camps:Object.values(g).sort((a,b)=>b.last.localeCompare(a.last))};
   if(SETON)render();
 }
-const APPV='33';
+const APPV='34';
 let SSRT={fin:['name',1],drv:['name',1],deal:['signed_on',-1]};
 function setSrt(t,k){ const c=SSRT[t]; SSRT[t]=(c[0]===k)?[k,-c[1]]:[k,(k==='name'||k==='company_name')?1:-1]; render() }
 function thSort(t,k,lb,num){ const c=SSRT[t]; const on=c[0]===k; return '<th'+(num?' class="tnum"':'')+'><button class="thb'+(on?' on':'')+'" onclick="setSrt(\''+t+'\',\''+k+'\')">'+lb+(on?(c[1]>0?' \u25b4':' \u25be'):'')+'</button></th>' }
@@ -996,7 +996,7 @@ function matrixPage(){
   else if(MX.tab==='plays')body=mxPlaysView();
   else if(MX.tab==='campaigns')body=mxCampsView();
   else body=(MX.level==='top')?mxTopView():(MX.level==='vert')?mxVertView():mxMatrixView();
-  return body+vertModal()+aiPanel();
+  return body+vertModal();
 }
 function mxMatrixView(){
   const cos=fcos();
@@ -1257,7 +1257,7 @@ function render(){
   renderCrumbs();
   const st=document.getElementById('stage');
   mxBtnSync();
-  const mh=document.getElementById('modalhost'); if(mh)mh.innerHTML=edmModal();
+  const mh=document.getElementById('modalhost'); if(mh)mh.innerHTML=edmModal()+aiPanel();
   if(SETON){ st.style.overflow=''; st.innerHTML=settingsPage(); return }
   if(MXON){ st.style.overflow=''; st.innerHTML=matrixPage(); return }
   const atHome=(path.v===null&&path.cn===null&&path.co===null&&!path.rf&&!path.bv);
