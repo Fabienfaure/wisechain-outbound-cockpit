@@ -75,6 +75,7 @@ const DOT_ROLES=['Service / Ops','EHS','Aftermarket','CI / Lean'];
 const HQK='HQ / International';
 const INTL=/\b(global|international|worldwide|group|corporate|headquarters|emea)\b/i;
 const INSEQ=['staged','live','contacted'];
+const STATE_HELP={fresh:'Enriched with a working email. Nobody has queued or contacted this person yet.',harvested:'Imported from research. The email still needs verification.',staged:'Queued for Instantly. Fabien presses Launch there.',live:'Inside a running Instantly campaign.',contacted:'In a live conversation. Notion owns the thread.',suppressed:'Off limits. Declined, bounced or excluded.'};
 function bucketKey(p){return p.scope==='intl'?HQK:(p.cn||'Unknown')}
 function recompute(c){
   c.byc={}; c.n=c.ppl.length;
@@ -82,6 +83,19 @@ function recompute(c){
   if(!c.ppl.length&&c.fo){c.byc[c.hqc||'Unknown']=c.byc[c.hqc||'Unknown']||{};}
 }
 const SEQ_OPTS=['\u2014','ordering','van5s','handover','survey','alerting','siteinspection','aftersales','DM (canon)'];
+const NEWSEQ='+ New sequence\u2026';
+function seqOptsFor(p){
+  const c=COS.find(x=>x.co===p.co);
+  const pl=(c&&c.play)||null;
+  const ucs=[...new Set(SEQS.filter(q=>q.ch==='email'&&q.steps.length&&(!q.play||!pl||q.play===pl)).map(q=>q.assign[0]).filter(x=>x))];
+  return ['\u2014'].concat(ucs).concat([NEWSEQ]);
+}
+function newSeqFromList(i){
+  const e=document.getElementById('seqsel-'+i); if(e)e.value='\u2014';
+  const p=LISTED[i]; const c=p?COS.find(x=>x.co===p.co):null;
+  EDM={kind:'sequence',sid:null,orig:'',st:'draft',uc:'',play:(c&&c.play)||''};
+  render();
+}
 const DEF_SEQ={'EHS':'ordering','CI / Lean':'van5s','Service / Ops':'van5s','Aftermarket':'aftersales','Operations':'siteinspection','Sales':'aftersales','General Mgmt':'siteinspection'};
 /* Icon set designed by the Lead Factory pass of 9 Dec 2026: 24x24 monoline, stroke 1.5. */
 const ICONS={
@@ -286,12 +300,14 @@ function peopleBlock(ps, ctx, showCompany, ri){
   h+='</div>';
   CTYS=ctyOpts();
   LISTED=ps.filter(p=>!roleF||p.rf===roleF);
-  h+='<div class="plist">'+LISTED.map((p,i)=>{
+  h+='<div class="plist">';
+  if(LISTED.length)h+='<div class="plr plh"><span style="width:16px"></span><span class="pn">Name</span><span class="pt">Title</span><span class="plhx">Country</span><span class="plhx">Role</span><span class="plhx">Sequence</span><span class="plhx" title="fresh: enriched, nobody queued or contacted them yet \u00b7 staged: queued for Instantly \u00b7 live: in a running campaign \u00b7 contacted: Notion owns the thread \u00b7 suppressed: off limits">State</span></div>';
+  h+=LISTED.map((p,i)=>{
     const owned=(p.st==='contacted'||p.st==='suppressed');
     const def=p.uc||DEF_SEQ[p.rf]||'\u2014';
     const ctrl=owned
       ?'<span class="pill" style="border-color:var(--wc-red);color:var(--wc-red)">Notion owns</span>'
-      :'<select id="seqsel-'+i+'" class="seqsel" aria-label="Sequence" onclick="event.stopPropagation()">'+SEQ_OPTS.map(o=>'<option'+(o===def?' selected':'')+'>'+o+'</option>').join('')+'</select>';
+      :'<select id="seqsel-'+i+'" class="seqsel" aria-label="Sequence" onclick="event.stopPropagation()" onchange="if(this.value===NEWSEQ)newSeqFromList('+i+')">'+seqOptsFor(p).map(o=>'<option'+(o===def?' selected':'')+'>'+o+'</option>').join('')+'</select>';
     const drag=' draggable="true" ondragstart="window.DRAGI='+i+'"';
     return '<div class="plr" onclick="openLead('+i+')"'+drag+'><input type="checkbox" id="selcb-'+i+'" '+(owned?'disabled':'')+(SEL.has(i)?' checked':'')+' onclick="event.stopPropagation()" onchange="SEL.has('+i+')?SEL.delete('+i+'):SEL.add('+i+');updSel()">'+
       '<span class="pn">'+esc(p.n)+'</span><span class="pt">'+esc(p.t)+'</span>'+
@@ -301,7 +317,7 @@ function peopleBlock(ps, ctx, showCompany, ri){
       ctySel(i,p)+
       (p.rg?'<span class="pill">'+esc(p.rg)+'</span>':'')+
       '<span class="pill '+(RKEY[p.rf]||'')+'">'+esc(p.rf)+'</span>'+ctrl+
-      '<span class="pill">'+esc(p.st)+'</span></div>'+
+      '<span class="pill" title="'+esc(STATE_HELP[p.st]||'')+'">'+esc(p.st)+'</span></div>'+
       (LEADOPEN===i?leadCard(p,i):'');
   }).join('')+(LISTED.length?'':'<div class="plr">Nothing matches this role here yet.</div>')+'</div>';
   h+='<div class="selbar" id="selbar" ondragover="event.preventDefault()" ondrop="dropSel(event)">'+selbarHTML()+'</div>';
@@ -499,7 +515,7 @@ async function loadOps(){
   OPSTAT={intents:sum,assignments:(ar.data||[]).length,camps:Object.values(g).sort((a,b)=>b.last.localeCompare(a.last))};
   if(NAV.set)render();
 }
-const APPV='41';
+const APPV='42';
 let SSRT={fin:['name',1],drv:['name',1],deal:['signed_on',-1]};
 function setSrt(t,k){ const c=SSRT[t]; SSRT[t]=(c[0]===k)?[k,-c[1]]:[k,(k==='name'||k==='company_name')?1:-1]; render() }
 function thSort(t,k,lb,num){ const c=SSRT[t]; const on=c[0]===k; return '<th'+(num?' class="tnum"':'')+'><button class="thb'+(on?' on':'')+'" onclick="setSrt(\''+t+'\',\''+k+'\')">'+lb+(on?(c[1]>0?' \u25b4':' \u25be'):'')+'</button></th>' }
@@ -1304,7 +1320,8 @@ function edmModal(){
     h+='<div class="vmf wide"><label>LinkedIn URL</label><input id="ed-li" value="'+esc(EDM.li)+'" onkeydown="event.stopPropagation()"></div>';
   } else if(EDM.kind==='sequence'){
     h+='<div class="vmf"><label><b class="req">*</b> Status</label><select id="ed-st2"><option'+(EDM.st==='draft'?' selected':'')+'>draft</option><option'+(EDM.st==='live'?' selected':'')+'>live</option></select></div>';
-    h+='<div class="vmf"><label>Use case</label><input id="ed-uc" value="'+esc(EDM.uc)+'" onkeydown="event.stopPropagation()"></div>';
+    h+='<div class="vmf"><label><b class="req">*</b> Use case</label><input id="ed-uc" value="'+esc(EDM.uc)+'" onkeydown="event.stopPropagation()"></div>';
+    h+='<div class="vmf"><label>Play</label><select id="ed-pl2"><option value=""'+(!EDM.play?' selected':'')+'>Both plays</option><option'+(EDM.play==='ATLAS'?' selected':'')+'>ATLAS</option><option'+(EDM.play==='SENTINEL'?' selected':'')+'>SENTINEL</option></select></div>';
   } else if(EDM.kind==='segment'){
     h+='<div class="vmf wide"><label><b class="req">*</b> Vertical</label><select id="ed-vt" onchange="if(this.value===\'__new__\'){this.style.display=\'none\';var n=document.getElementById(\'ed-vtnew\');n.style.display=\'block\';n.focus()}">'+VLIST.map(v=>'<option'+(v===EDM.vt?' selected':'')+'>'+esc(v)+'</option>').join('')+'<option value="__new__">+ New vertical\u2026</option></select><input id="ed-vtnew" style="display:none;margin-top:6px" onkeydown="event.stopPropagation()"></div>';
   } else {
@@ -1352,9 +1369,19 @@ async function edmSave(){
     EDM=null; flash('saved'); await loadData(); render(); return;
   }
   if(kind==='sequence'){
-    const upd={name:nn,status:document.getElementById('ed-st2').value,use_case:(document.getElementById('ed-uc').value||'').trim()||null};
-    const r=await sb.from('sequences').update(upd).eq('id',EDM.sid); if(r.error){flash('save failed: '+r.error.message);return}
-    logEdit('sequence',nn,'update',{name:orig},upd);
+    const uc=(document.getElementById('ed-uc').value||'').trim();
+    const pl=document.getElementById('ed-pl2')?document.getElementById('ed-pl2').value||null:null;
+    if(!uc){flash('Complete the use case field.');return}
+    if(EDM.sid){
+      const upd={name:nn,status:document.getElementById('ed-st2').value,use_case:uc,play:pl};
+      const r=await sb.from('sequences').update(upd).eq('id',EDM.sid); if(r.error){flash('save failed: '+r.error.message);return}
+      logEdit('sequence',nn,'update',{name:orig},upd);
+    } else {
+      const row={name:nn,status:document.getElementById('ed-st2').value,use_case:uc,channel:'email',play:pl};
+      const r=await sb.from('sequences').insert(row); if(r.error){flash('save failed: '+r.error.message);return}
+      logEdit('sequence',nn,'create',null,row);
+      EDM=null; flash('sequence created'); await loadData(); render(); openSeqList(); return;
+    }
     EDM=null; flash('saved'); await loadData(); render(); return;
   }
   if(kind==='segment'){
@@ -1966,7 +1993,7 @@ async function loadData(){
   const [cos,ppl,seqs,steps,appr,tgt,favs]=await Promise.all([
     fetchAll('companies','id,name,parent_group,segment_name,vertical,play,hq_lat,hq_lng,hq_country,fitout_certainty,fitout_evidence,notion_status,kind'),
     fetchAll('people','id,full_name,title,company_name,segment_name,play,country,scope,region,role_family,state,email,email_quality,phone,linkedin_url,li_connected_on'),
-    fetchAll('sequences','id,use_case,name,channel,status,instantly_campaign_id,senders,senders_ok,senders_checked_at'),
+    fetchAll('sequences','id,use_case,name,channel,status,play,instantly_campaign_id,senders,senders_ok,senders_checked_at'),
     fetchAll('sequence_steps','id,sequence_id,step_no,timing,subject,body'),
     fetchAll('approved_senders','email,owner_name,active'),
     fetchAll('target_countries','code,name,region,position'),
@@ -2022,7 +2049,7 @@ function buildSeqs(){
   SEQS.length=0;
   SEQROWS.forEach(s=>{
     const st=STEPROWS.filter(x=>x.sequence_id===s.id).sort((a,b)=>a.step_no-b.step_no);
-    SEQS.push({id:s.id,title:s.name,ch:s.channel,status:s.status==='live'?'LIVE in Instantly':s.status,
+    SEQS.push({id:s.id,title:s.name,ch:s.channel,play:s.play||null,status:s.status==='live'?'LIVE in Instantly':s.status,
       cid:s.instantly_campaign_id,senders:s.senders||null,senders_ok:s.senders_ok,senders_at:s.senders_checked_at,
       assign:[s.use_case],from:'Fabien Faure <fabien@wisechainatlas.com>',to:s.channel==='email'?'to the assigned person':'LinkedIn after accept',
       steps:st.map(x=>({tab:'Step '+x.step_no+' \u00b7 '+x.timing,subject:x.subject,body:x.body,row:x}))});

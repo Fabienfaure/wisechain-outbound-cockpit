@@ -224,6 +224,7 @@ table.mxt2{border-collapse:separate;border-spacing:6px 8px;width:max-content;mar
 .mxsec{font-family:var(--font-display);font-weight:600;font-size:.82rem;padding:11px 14px;border-radius:999px;border:1px solid var(--wc-border);background:var(--wc-surface);color:var(--wc-text);cursor:pointer}
 .mxcta{font-family:var(--font-display);font-weight:700;font-size:.86rem;padding:11px 20px;border-radius:999px;border:none;background:var(--wc-yellow);color:var(--wc-dark);cursor:pointer}
 body:has(.selbar) #gnav .mxnav{bottom:64px}
+body:has(.selbar) .topbtn{bottom:68px}
 .mxnav{position:fixed;left:50%;transform:translateX(-50%);bottom:8px;background:var(--wc-surface);border-radius:999px;box-shadow:0 10px 36px rgba(0,0,0,.18);display:flex;gap:4px;padding:6px;z-index:45}
 .mxnb{display:flex;flex-direction:column;align-items:center;gap:2px;border:none;background:none;color:var(--wc-text-2);font-family:var(--font-display);font-weight:600;font-size:.64rem;padding:7px 18px;border-radius:999px;cursor:pointer}
 .mxnb svg{width:21px;height:21px}
@@ -335,6 +336,9 @@ body:has(.selbar) #gnav .mxnav{bottom:64px}
 .plr .pn{font-weight:600;font-family:var(--font-display);min-width:130px}
 .plr .pt{color:var(--wc-text-2);font-size:.72rem;flex:1 1 150px;min-width:0}
 .plr .co2{font-size:.7rem;color:var(--wc-text-3)}
+.plr.plh{padding:4px 12px;border-bottom:1px solid var(--wc-border);background:var(--wc-bg);position:sticky;top:0;z-index:2}
+.plr.plh span{font-family:var(--font-display);font-weight:600;font-size:.62rem;letter-spacing:.07em;text-transform:uppercase;color:var(--wc-text-2)}
+.plr.plh .plhx{flex:0 0 auto;min-width:72px}
 .selbar{position:sticky;bottom:0;background:var(--wc-surface);border-top:1px solid var(--wc-border);padding:10px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}
 .selbar .cnt{font-family:var(--font-mono);font-size:.78rem;color:var(--wc-blue-d50);font-weight:600}
 .selbar select{font-family:var(--font-mono);font-size:.74rem;padding:6px 8px;border:1px solid var(--wc-border);border-radius:4px;background:var(--wc-surface)}
@@ -359,7 +363,7 @@ body:has(.selbar) #gnav .mxnav{bottom:64px}
 .secttl{max-width:1240px;margin:34px auto 0;padding:0 18px;font-family:var(--font-display);font-weight:700;font-size:1.05rem}
 .secttl .n{font-family:var(--font-mono);font-weight:500;color:var(--wc-text-2);font-size:.76rem}
 .secttl.warn{color:var(--wc-yellow-d50)}
-.topbtn{position:fixed;right:18px;bottom:18px;z-index:15;font-family:var(--font-display);font-weight:600;font-size:.78rem;padding:9px 16px;border-radius:999px;border:1px solid var(--wc-border);background:var(--wc-surface);box-shadow:0 4px 16px rgba(0,0,0,.12);cursor:pointer;color:var(--wc-blue-d50)}
+.topbtn{position:fixed;right:14px;bottom:12px;z-index:46;font-family:var(--font-display);font-weight:600;font-size:.78rem;padding:9px 16px;border-radius:999px;border:1px solid var(--wc-border);background:var(--wc-surface);box-shadow:0 4px 16px rgba(0,0,0,.12);cursor:pointer;color:var(--wc-blue-d50)}
 </style>
 <main class="stage" id="stage"></main>
 <div id="modalhost"></div>
@@ -487,7 +491,7 @@ body:has(.selbar) #gnav .mxnav{bottom:64px}
     <div class="err" id="l-err"></div>
   </div>
 </div>
-<script src="app.js?v=41"></script>
+<script src="app.js?v=42"></script>
 <script>
 /* Navigation chrome: history integration, in-app Back, Top, Refresh. */
 function toTop(){
