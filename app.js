@@ -533,7 +533,7 @@ async function loadOps(){
   OPSTAT={intents:sum,assignments:(ar.data||[]).length,camps:Object.values(g).sort((a,b)=>b.last.localeCompare(a.last))};
   if(NAV.set)render();
 }
-const APPV='49';
+const APPV='50';
 let SSRT={fin:['name',1],drv:['name',1],deal:['signed_on',-1]};
 function setSrt(t,k){ const c=SSRT[t]; SSRT[t]=(c[0]===k)?[k,-c[1]]:[k,(k==='name'||k==='company_name')?1:-1]; render() }
 function thSort(t,k,lb,num){ const c=SSRT[t]; const on=c[0]===k; return '<th'+(num?' class="tnum"':'')+'><button class="thb'+(on?' on':'')+'" onclick="setSrt(\''+t+'\',\''+k+'\')">'+lb+(on?(c[1]>0?' \u25b4':' \u25be'):'')+'</button></th>' }
@@ -1856,33 +1856,43 @@ function groupPage(c,members){
     (vIn?'<button class="fpc" onclick="axis=\'v\';NAV.node={v:\''+sel.v.replace(/'/g,"\\'")+'\',cn:\''+bk2.replace(/'/g,"\\'")+'\',co:null,rf:null,bv:null};render()">'+esc(sel.v)+' in '+esc(bk2)+' \u00b7 '+vIn+' companies</button>':'')+
     '<button class="fpc" onclick="axis=\'v\';NAV.node={v:\''+sel.v.replace(/'/g,"\\'")+'\',cn:null,co:null,rf:null,bv:null};render()">'+esc(sel.v)+' worldwide \u00b7 '+vAll+' companies</button></div>';
   L+=acctPanel(sel.co);
-  const GSTY='<div class="grid" style="max-width:none;margin:10px 0;padding:0 14px;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px">';
-  const card=(m,title,hq)=>{
+  const row=(m,label,code,hq)=>{
     const here=m.co===sel.co;
     const sq=m.ppl.filter(p=>INSEQ.includes(p.st)).length;
-    const st=(here?'border-color:var(--wc-blue);background:var(--wc-blue-l80);':'')+(hq?'border-left:3px solid var(--wc-dark);':'');
-    return '<div class="tile" style="'+st+'" role="button" tabindex="0" onclick="go({co:\''+m.co.replace(/'/g,"\\'")+'\'})">'+
-      '<div class="tt">'+esc(title)+'</div>'+(title===m.co?'':'<div class="cov">'+esc(m.co)+'</div>')+
-      '<div class="nums"><b>'+m.n+'</b> people</div>'+
-      (m.ns?'<div class="cov">Notion \u00b7 '+esc(m.ns)+'</div>':'')+
-      (sq?'<div class="mot">'+sq+' in a sequence</div>':'')+foChip(m)+'</div>';
+    const mix={}; m.ppl.forEach(p=>{mix[p.rf]=(mix[p.rf]||0)+1});
+    const bits=[]; if(m.co!==label&&m.co!==c.pg)bits.push(esc(m.co));
+    Object.entries(mix).sort((a,b)=>b[1]-a[1]).slice(0,2).forEach(([rf,n])=>bits.push(esc(rf)+' '+n));
+    if(sq)bits.push(sq+' in a sequence'); if(m.fo)bits.push('fitted');
+    return '<div class="crrow'+(here?' on':'')+'" role="button" tabindex="0" onclick="go({co:\''+m.co.replace(/'/g,"\\'")+'\'})">'+
+      '<span class="crcode">'+esc(code)+'</span><span class="crname">'+esc(label)+(hq?'<span class="crhq">HQ</span>':'')+'</span><span class="crbadge">'+m.n+'</span>'+
+      (bits.length?'<span class="crsub">'+bits.join(' <i>|</i> ')+'</span>':'')+'</div>';
   };
-  L+='<div class="secttl">Countries</div>';
-  if(mother)L+=GSTY+card(mother,HQK,true)+'</div>';
+  L+='<div class="secttl">Countries</div><div class="crail">';
+  if(mother)L+=row(mother,'HQ / International','HQ',true);
   const ents=affs.map(m=>[entityCountry(m)||m.co,m]);
-  const have=new Set(ents.map(e=>e[0]));
-  TARGET.filter(t=>!have.has(t)&&!SKIPC.has(t)).forEach(t=>ents.push([t,null]));
   groupRegions(ents).forEach(([r,list])=>{
-    L+=regSep(r,list.length+(list.length===1?' country':' countries'))+GSTY;
-    list.forEach(([cn,m])=>{
-      if(m)L+=card(m,cn,false);
-      else L+='<div class="tile ghost"><div class="tt">'+esc(cn)+'</div><div class="nums">0 people</div>'+
-        '<button class="rsrch" onclick="openResearch(\''+sel.v.replace(/'/g,"\\'")+'\',\''+cn.replace(/'/g,"\\'")+'\',\''+c.pg.replace(/'/g,"\\'")+'\')">\u26a1 Research</button></div>';
-    });
-    L+='</div>';
+    L+='<div class="crreg">'+esc(r)+'</div>';
+    list.forEach(([cn,m])=>{L+=row(m,cn,mxCC(cn),false)});
   });
+  const have=new Set(ents.map(e=>e[0]));
+  const miss=TARGET.filter(t=>!have.has(t)&&!SKIPC.has(t));
+  if(miss.length){
+    L+='<div class="crreg">No coverage \u00b7 '+miss.length+' target '+(miss.length===1?'country':'countries')+'</div>';
+    miss.slice(0,8).forEach(cn=>{
+      L+='<div class="crrow ghostr2" role="button" tabindex="0" onclick="openResearch(\''+sel.v.replace(/'/g,"\\'")+'\',\''+cn.replace(/'/g,"\\'")+'\',\''+c.pg.replace(/'/g,"\\'")+'\')">'+
+        '<span class="crcode">'+esc(mxCC(cn))+'</span><span class="crname">'+esc(cn)+'</span><span class="crbadge">\u26a1</span><span class="crsub">zero here \u00b7 research</span></div>';
+    });
+    if(miss.length>8)L+='<div class="crsub" style="padding:2px 10px">+'+(miss.length-8)+' more target countries with zero coverage</div>';
+  }
+  L+='</div>';
   const ps=sel.ppl.slice(); ps.forEach(p=>{p.co=sel.co});
-  const R='<div class="secttl" style="max-width:none">'+esc(sel.co)+' '+notionSel(sel)+'</div>'+peopleBlock(ps,'co|'+sel.co,false,{v:sel.v,cn:entityCountry(sel),co:sel.co});
+  const emN=ps.filter(p=>p.em).length, sqN=ps.filter(p=>INSEQ.includes(p.st)).length;
+  const R='<div class="secttl" style="max-width:none">'+esc(sel.co)+' '+notionSel(sel)+'</div>'+
+    '<div class="enrow"><span class="meta" style="color:var(--wc-text-2);font-size:.78rem">'+ps.length+' people \u00b7 '+emN+' with an email'+(sqN?' \u00b7 '+sqN+' in a sequence':'')+'</span>'+
+    '<span style="flex:1"></span><span class="meta" style="font-size:.74rem;color:var(--wc-text-2)">Enrich with</span>'+
+    '<span class="segtabs" style="margin:0;padding:0">'+['apollo','lusha','meetalfred'].map(pv=>'<button class="segtab'+(ENPROV===pv?' on':'')+'" onclick="enProv(\''+pv+'\')">'+({apollo:'Apollo',lusha:'Lusha',meetalfred:'MeetAlfred'}[pv])+'</button>').join('')+'</span>'+
+    '<button class="rsrch" onclick="enrichQueue()">\u26a1 Enrich selected</button></div>'+
+    peopleBlock(ps,'co|'+sel.co,false,{v:sel.v,cn:entityCountry(sel),co:sel.co});
   return '<div class="vsplit"><div class="vcol left">'+L+'</div><div class="vcol">'+R+'</div></div>';
 }
 function companyPage(coName){
