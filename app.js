@@ -285,6 +285,10 @@ function setAxis(a){
 
 /* ---- right-column people block: roles filter + checkbox list + lead card + send bar ---- */
 let roleF='', SEL=new Set(), CTX='', LISTED=[], LEADOPEN=null, EVC={};
+let SEGTAB='countries', SEGCTX='', BRSEL=null;
+function segTab(t){ SEGTAB=t; render() }
+function brSel(g){ BRSEL=g; LEADOPEN=null; render() }
+function brBack(){ BRSEL=null; LEADOPEN=null; render() }
 let PSORT={k:'',d:1};
 function pSort(k){ if(PSORT.k===k)PSORT.d=-PSORT.d; else PSORT={k:k,d:1}; LEADOPEN=null; render() }
 function pHdr(label,k,extra){ const on=PSORT.k===k; return '<span class="plhx'+(extra||'')+'" role="button" tabindex="0" onclick="pSort(\''+k+'\')">'+label+(on?(PSORT.d>0?' \u25b2':' \u25bc'):'')+'</span>' }
@@ -522,7 +526,7 @@ async function loadOps(){
   OPSTAT={intents:sum,assignments:(ar.data||[]).length,camps:Object.values(g).sort((a,b)=>b.last.localeCompare(a.last))};
   if(NAV.set)render();
 }
-const APPV='44';
+const APPV='45';
 let SSRT={fin:['name',1],drv:['name',1],deal:['signed_on',-1]};
 function setSrt(t,k){ const c=SSRT[t]; SSRT[t]=(c[0]===k)?[k,-c[1]]:[k,(k==='name'||k==='company_name')?1:-1]; render() }
 function thSort(t,k,lb,num){ const c=SSRT[t]; const on=c[0]===k; return '<th'+(num?' class="tnum"':'')+'><button class="thb'+(on?' on':'')+'" onclick="setSrt(\''+t+'\',\''+k+'\')">'+lb+(on?(c[1]>0?' \u25b4':' \u25be'):'')+'</button></th>' }
@@ -1595,8 +1599,22 @@ function vertPage(v){
       const s=byC[k]=byC[k]||{ppl:0,cos:new Set(),seq:0,fo:0};
       s.ppl++; if(INSEQ.includes(p.st))s.seq++; });
   });
-  let L=icpPanel(v)+signalsPanel(v)+'<div class="secttl">'+esc(v)+' \u00b7 countries <button class="rsrch" style="margin-left:10px;vertical-align:2px" onclick="editSeg(\''+mxQ(v)+'\')">\u270e Edit segment</button></div>';
-  groupRegions(sortEnt(Object.entries(byC),s=>s.ppl)).forEach(([r,ents])=>{
+  if(SEGCTX!==v){ SEGCTX=v; SEGTAB='countries'; BRSEL=null; }
+  const emptyCns=TARGET.filter(t=>!byC[t]&&!SKIPC.has(t));
+  let L='<div class="secttl">'+esc(v)+' <button class="rsrch" style="margin-left:10px;vertical-align:2px" onclick="editSeg(\''+mxQ(v)+'\')">\u270e Edit segment</button></div>';
+  const tb=(t,lb)=>'<button class="segtab'+(SEGTAB===t?' on':'')+'" onclick="segTab(\''+t+'\')">'+lb+'</button>';
+  L+='<div class="segtabs">'+tb('countries','Countries <span class="n">'+Object.keys(byC).length+'</span>')+tb('nocov','No coverage <span class="n">'+emptyCns.length+'</span>')+tb('icp','ICP')+tb('signals','Signals')+'</div>';
+  if(SEGTAB==='icp'){ L+=icpPanel(v); }
+  else if(SEGTAB==='signals'){ L+=signalsPanel(v); }
+  else if(SEGTAB==='nocov'){
+    groupRegions(emptyCns.map(cn=>[cn,null])).forEach(([r,ents])=>{
+      L+=regSep(r,ents.length+(ents.length===1?' country':' countries'))+'<div class="grid">';
+      ents.forEach(([cn])=>{L+='<div class="tile ghost"><div class="tt">'+esc(cn)+'</div><button class="rsrch" onclick="openResearch(\''+v.replace(/'/g,"\\'")+'\',\''+cn.replace(/'/g,"\\'")+'\')">\u26a1 Research</button></div>'});
+      L+='</div>';
+    });
+    if(!emptyCns.length)L+='<div class="grid"><div class="tile ghost"><div class="tt">Every target country holds people.</div></div></div>';
+  }
+  else groupRegions(sortEnt(Object.entries(byC),s=>s.ppl)).forEach(([r,ents])=>{
     L+=regSep(r,ents.length+(ents.length===1?' country':' countries'))+'<div class="grid">';
     ents.forEach(([cn,s])=>{
       L+='<div class="tile" role="button" tabindex="0" onclick="go({cn:\''+cn.replace(/'/g,"\\'")+'\'})"><div class="tt">'+esc(cn)+'</div>'+
@@ -1608,35 +1626,46 @@ function vertPage(v){
     L+='</div>';
   });
   const unk=cos.reduce((a,c)=>a+(c.byc['Unknown']?Object.values(c.byc['Unknown']).reduce((x,y)=>x+y,0):0),0);
-  if(unk){
+  if(SEGTAB==='countries'&&unk){
     L+='<div class="grid" style="margin-top:10px"><div class="tile ghost" role="button" tabindex="0" style="cursor:pointer" onclick="go({cn:\'Unknown\'})"><div class="tt">No country yet</div><div class="nums"><b>'+unk+'</b> people to place</div></div></div>';
   }
-  const empty=TARGET.filter(t=>!byC[t]&&!SKIPC.has(t));
-  if(empty.length){
-    L+='<div class="secttl warn" style="margin-top:20px">No coverage <span class="n">'+empty.length+' target countries</span></div>';
-    groupRegions(empty.map(cn=>[cn,null])).forEach(([r,ents])=>{
-      L+=regSep(r,ents.length+(ents.length===1?' country':' countries'))+'<div class="grid">';
-      ents.forEach(([cn])=>{L+='<div class="tile ghost"><div class="tt">'+esc(cn)+'</div><button class="rsrch" onclick="openResearch(\''+v.replace(/'/g,"\\'")+'\',\''+cn.replace(/'/g,"\\'")+'\')">\u26a1 Research</button></div>'});
-      L+='</div>';
-    });
-  }
-  let R='<div class="secttl">Brands <button class="rsrch" style="margin-left:10px;vertical-align:2px" onclick="aiCompete(\''+mxQ(v)+'\')">\u26a1 Find competitors</button></div><div class="colist">';
-  cos.sort((a,b)=>sortMode==='az'?a.co.localeCompare(b.co):b.n-a.n).forEach(c=>{
+  const grp={};
+  cos.forEach(c=>{const g=c.pg||c.co;(grp[g]=grp[g]||[]).push(c)});
+  if(BRSEL&&!grp[BRSEL])BRSEL=null;
+  const coCard=c=>{
     const ctr=Object.keys(c.byc).filter(k=>k!=='Unknown'&&k!==HQK);
-    R+='<div class="cocard" role="button" tabindex="0" onclick="go({co:\''+c.co.replace(/'/g,"\\'")+'\'})">'+
+    return '<div class="cocard" role="button" tabindex="0" onclick="go({co:\''+c.co.replace(/'/g,"\\'")+'\'})">'+
       '<div class="nm">'+esc(c.co)+'<span class="playtag '+(c.play==='SENTINEL'?'S':'A')+'">'+c.play+'</span>'+foChip(c)+'</div>'+
-      (c.pg?'<div class="meta">'+esc(c.pg)+' group</div>':'')+
       '<div class="meta"><b>'+c.n+'</b> names \u00b7 <b>'+ctr.length+'</b> '+(ctr.length===1?'country':'countries')+(c.byc['Unknown']?' \u00b7 '+Object.values(c.byc['Unknown']).reduce((a,b)=>a+b,0)+' no country yet':'')+'</div>'+
       '<div class="meta">'+(ctr.slice(0,5).join(' \u00b7 ')||'country backfill needed')+(ctr.length>5?' \u00b7 +'+(ctr.length-5):'')+'</div></div>';
+  };
+  let R='<div class="secttl">Brands <button class="rsrch" style="margin-left:10px;vertical-align:2px" onclick="aiCompete(\''+mxQ(v)+'\')">\u26a1 Find competitors</button></div><div class="colist">';
+  if(BRSEL){
+    const ents=grp[BRSEL];
+    const names=ents.reduce((a,c)=>a+c.n,0);
+    R='<div class="secttl"><button class="rsrch" style="margin-right:10px;vertical-align:2px" onclick="brBack()">\u2190 All brands</button>'+esc(BRSEL)+' <span class="n">'+ents.length+' '+(ents.length===1?'company':'companies')+' \u00b7 '+names+' names</span></div><div class="colist">';
+    ents.sort((a,b)=>sortMode==='az'?a.co.localeCompare(b.co):b.n-a.n).forEach(c=>{R+=coCard(c)});
+  } else {
+  Object.entries(grp).sort((a,b)=>sortMode==='az'?a[0].localeCompare(b[0]):(b[1].reduce((x,c)=>x+c.n,0)-a[1].reduce((x,c)=>x+c.n,0))).forEach(([g,ents])=>{
+    const names=ents.reduce((a,c)=>a+c.n,0);
+    const ctr=new Set(); ents.forEach(c=>Object.keys(c.byc).forEach(k=>{if(k!=='Unknown'&&k!==HQK)ctr.add(k)}));
+    const plays=[...new Set(ents.map(c=>c.play))];
+    const fo=ents.filter(c=>c.fo).length;
+    R+='<div class="cocard" role="button" tabindex="0" onclick="brSel(\''+mxQ(g)+'\')">'+
+      '<div class="nm">'+esc(g)+plays.map(p=>'<span class="playtag '+(p==='SENTINEL'?'S':'A')+'">'+p+'</span>').join('')+'</div>'+
+      '<div class="meta"><b>'+ents.length+'</b> '+(ents.length===1?'company':'companies')+' \u00b7 <b>'+names+'</b> names \u00b7 <b>'+ctr.size+'</b> '+(ctr.size===1?'country':'countries')+(fo?' \u00b7 '+fo+' fitted':'')+'</div>'+
+      '<div class="meta">'+([...ctr].slice(0,5).join(' \u00b7 ')||'country backfill needed')+(ctr.size>5?' \u00b7 +'+(ctr.size-5):'')+'</div></div>';
   });
-  majorsMissing(v).forEach(m=>{
+  }
+  if(!BRSEL)majorsMissing(v).forEach(m=>{
     R+='<div class="cocard zero"><div class="nm">'+esc(m)+'</div><div class="meta">major \u00b7 <b>0</b> names anywhere</div>'+
       '<button class="rsrch" onclick="event.stopPropagation();openResearch(\''+v.replace(/'/g,"\\'")+'\')">\u26a1 Research</button></div>';
   });
-  R+='<div class="cocard ghostadd" role="button" tabindex="0" onclick="newCo(\''+mxQ(v)+'\')"><div class="nm">+ New brand</div><div class="meta">Add a manufacturer to this segment</div></div>';
+  if(!BRSEL)R+='<div class="cocard ghostadd" role="button" tabindex="0" onclick="newCo(\''+mxQ(v)+'\')"><div class="nm">+ New brand</div><div class="meta">Add a manufacturer to this segment</div></div>';
   R+='</div>';
-  const ps=[]; cos.forEach(c=>c.ppl.forEach(p=>{p.co=c.co;ps.push(p)}));
-  R+=peopleBlock(ps,'v|'+v,true,{v:v});
+  const pcos=BRSEL?grp[BRSEL]:cos;
+  const ps=[]; pcos.forEach(c=>c.ppl.forEach(p=>{p.co=c.co;ps.push(p)}));
+  R+=peopleBlock(ps,'v|'+v+(BRSEL?'|'+BRSEL:''),true,{v:v});
   return '<div class="vsplit"><div class="vcol left">'+L+'</div><div class="vcol">'+R+'</div></div>';
 }
 function tilesCountryAll(){

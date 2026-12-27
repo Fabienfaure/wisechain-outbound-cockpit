@@ -342,6 +342,10 @@ body:has(.selbar) #gnav .mxnav{bottom:64px}
 .plr.plh span[role=button]:hover{color:var(--wc-blue-d50)}
 .libtn.conn{color:var(--wc-green-d25)}
 .plr.plempty{display:block;color:var(--wc-text-2)}
+.segtabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 2px;padding:0 22px}
+.segtab{border:1px solid var(--wc-border);background:var(--wc-surface);border-radius:999px;padding:7px 14px;font-family:var(--font-display);font-weight:600;font-size:.78rem;cursor:pointer;color:var(--wc-text-2)}
+.segtab .n{font-family:var(--font-mono);font-weight:600;margin-left:4px}
+.segtab.on{background:var(--wc-blue-l80);border-color:var(--wc-blue);color:var(--wc-blue-d50)}
 .plr:last-child{border-bottom:none}
 .plr input[type=checkbox]{width:15px;height:15px;accent-color:var(--wc-blue-d25)}
 .plr .pn{font-weight:600;font-family:var(--font-display);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -508,7 +512,7 @@ body:has(.selbar) #gnav .mxnav{bottom:64px}
     <div class="err" id="l-err"></div>
   </div>
 </div>
-<script src="app.js?v=44"></script>
+<script src="app.js?v=45"></script>
 <script>
 /* Navigation chrome: history integration, in-app Back, Top, Refresh. */
 function toTop(){
