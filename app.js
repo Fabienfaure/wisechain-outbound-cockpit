@@ -526,7 +526,7 @@ async function loadOps(){
   OPSTAT={intents:sum,assignments:(ar.data||[]).length,camps:Object.values(g).sort((a,b)=>b.last.localeCompare(a.last))};
   if(NAV.set)render();
 }
-const APPV='45';
+const APPV='46';
 let SSRT={fin:['name',1],drv:['name',1],deal:['signed_on',-1]};
 function setSrt(t,k){ const c=SSRT[t]; SSRT[t]=(c[0]===k)?[k,-c[1]]:[k,(k==='name'||k==='company_name')?1:-1]; render() }
 function thSort(t,k,lb,num){ const c=SSRT[t]; const on=c[0]===k; return '<th'+(num?' class="tnum"':'')+'><button class="thb'+(on?' on':'')+'" onclick="setSrt(\''+t+'\',\''+k+'\')">'+lb+(on?(c[1]>0?' \u25b4':' \u25be'):'')+'</button></th>' }
@@ -1872,39 +1872,55 @@ function companyPage(coName){
   const keys=Object.keys(c.byc);
   const bk=(NAV.node.cn && c.byc[NAV.node.cn])?NAV.node.cn:(keys.includes(HQK)?HQK:keys[0]);
   const rmix=m=>Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([r,n])=>(RKEY[r]||r[0])+' '+n).join(' \u00b7 ');
+  const offN=keys.filter(k=>k!=='Unknown'&&k!==HQK).length;
+  const seqN=c.ppl.filter(p=>INSEQ.includes(p.st)).length;
   let L='<div style="padding:14px 14px 0"><div class="cohead"><div class="nm">'+esc(c.co)+'<span class="playtag '+(c.play==='SENTINEL'?'S':'A')+'">'+c.play+' play</span>'+foChip(c)+'</div>'+
-    '<div class="meta">'+esc(c.v)+' \u00b7 '+c.n+' people'+(c.pg?' \u00b7 part of '+esc(c.pg):'')+' <button class="rsrch" style="margin-left:8px" onclick="editCo(\''+mxQ(c.co)+'\')">\u270e Edit company</button></div>'+(c.foe?'<div class="meta" style="color:#006600">'+esc(c.foe)+'</div>':'')+'</div></div>';
+    '<div class="meta">'+c.n+' people in '+offN+' country '+(offN===1?'office':'offices')+(c.hqc?', headquartered in '+esc(c.hqc):'')+(c.pg&&c.pg!==c.co?' \u00b7 part of '+esc(c.pg):'')+(seqN?' \u00b7 '+seqN+' in a sequence':'')+'</div>'+
+    '<div class="meta">'+esc(c.v)+' <button class="rsrch" style="margin-left:8px" onclick="editCo(\''+mxQ(c.co)+'\')">\u270e Edit company</button></div>'+(c.foe?'<div class="meta" style="color:#006600">'+esc(c.foe)+'</div>':'')+'</div></div>';
   const vIn=(bk&&bk!==HQK&&bk!=='Unknown')?fcos().filter(x=>x.v===c.v&&x.byc[bk]).length:0;
   const vAll=fcos().filter(x=>x.v===c.v).length;
   L+='<div class="fpchips" style="padding:0 14px;margin-top:8px">'+
     (vIn?'<button class="fpc" onclick="axis=\'v\';NAV.node={v:\''+c.v.replace(/'/g,"\\'")+'\',cn:\''+bk.replace(/'/g,"\\'")+'\',co:null,rf:null,bv:null};render()">'+esc(c.v)+' in '+esc(bk)+' \u00b7 '+vIn+' companies</button>':'')+
     '<button class="fpc" onclick="axis=\'v\';NAV.node={v:\''+c.v.replace(/'/g,"\\'")+'\',cn:null,co:null,rf:null,bv:null};render()">'+esc(c.v)+' worldwide \u00b7 '+vAll+' companies</button></div>';
   L+=acctPanel(c.co);
-  L+='<div class="secttl">Countries</div><div class="grid" style="max-width:none;margin:10px 0;padding:0 14px;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px">';
-  const ordered=Object.entries(c.byc).sort((a,b)=>{
-    if(a[0]===HQK)return -1; if(b[0]===HQK)return 1;
-    if(sortMode==='az')return a[0].localeCompare(b[0]);
-    return Object.values(b[1]).reduce((x,y)=>x+y,0)-Object.values(a[1]).reduce((x,y)=>x+y,0);
+  L+='<div class="secttl">Countries</div><div class="crail">';
+  const rowOf=(k,m)=>{
+    const tot=m?Object.values(m).reduce((a,b)=>a+b,0):0;
+    const hq=k===HQK, unk=k==='Unknown';
+    const code=hq?'HQ':(unk?'?':mxCC(k));
+    const label=hq?'HQ / International':(unk?'No country yet':k);
+    return '<div class="crrow'+(k===bk?' on':'')+'" role="button" tabindex="0" onclick="NAV.node.cn=\''+k.replace(/'/g,"\\'")+'\';render()" ondragover="event.preventDefault()" ondrop="dropPerson(event,\''+k.replace(/'/g,"\\'")+'\')">'+
+      '<span class="crcode">'+esc(code)+'</span><span class="crname">'+esc(label)+(c.hqc===k?'<span class="crhq">HQ country</span>':'')+'</span><span class="crbadge">'+tot+'</span>'+
+      (m&&tot?'<span class="crsub">'+rmix(m)+'</span>':'')+'</div>';
+  };
+  const ents=Object.entries(c.byc);
+  const hqEnt=ents.find(([k])=>k===HQK);
+  if(hqEnt)L+=rowOf(hqEnt[0],hqEnt[1]);
+  else L+='<div class="crrow ghostr2" ondragover="event.preventDefault()" ondrop="dropPerson(event,\''+HQK+'\')"><span class="crcode">HQ</span><span class="crname">HQ / International</span><span class="crbadge">0</span></div>';
+  const regG={};
+  ents.filter(([k])=>k!==HQK&&k!=='Unknown').forEach(([k,m])=>{(regG[regionOf(k)]=regG[regionOf(k)]||[]).push([k,m])});
+  const regW2=r=>regG[r].reduce((a,[,m])=>a+Object.values(m).reduce((x,y)=>x+y,0),0);
+  Object.keys(regG).sort((a,b)=>sortMode==='az'?a.localeCompare(b):regW2(b)-regW2(a)).forEach(r=>{
+    L+='<div class="crreg">'+esc(r)+'</div>';
+    regG[r].sort(([a,ma],[b,mb])=>sortMode==='az'?a.localeCompare(b):Object.values(mb).reduce((x,y)=>x+y,0)-Object.values(ma).reduce((x,y)=>x+y,0))
+      .forEach(([k,m])=>{L+=rowOf(k,m)});
   });
-  ordered.forEach(([k,m])=>{
-    const tot=Object.values(m).reduce((a,b)=>a+b,0);
-    const hq=k===HQK;
-    const selStyle=k===bk?'border-color:var(--wc-blue);background:var(--wc-blue-l80);':'';
-    const hqStyle=hq?'border-left:3px solid var(--wc-dark);':'';
-    L+='<div class="tile" style="'+selStyle+hqStyle+'" role="button" tabindex="0" onclick="NAV.node.cn=\''+k.replace(/'/g,"\\'")+'\';render()" ondragover="event.preventDefault()" ondrop="dropPerson(event,\''+k.replace(/'/g,"\\'")+'\')">'+
-      '<div class="tt">'+esc(k)+'</div><div class="nums"><b>'+tot+'</b> people</div><div class="cov">'+rmix(m)+'</div></div>';
-  });
-  if(!c.byc[HQK]){
-    L+='<div class="tile ghost" ondragover="event.preventDefault()" ondrop="dropPerson(event,\''+HQK+'\')" style="border-left:3px dashed var(--wc-dark)"><div class="tt">'+HQK+'</div><div class="nums">0 people</div></div>';
-  }
+  const unkEnt=ents.find(([k])=>k==='Unknown');
+  if(unkEnt)L+=rowOf(unkEnt[0],unkEnt[1]);
   const peerC=new Set(); fcos().filter(x=>x.v===c.v&&x.co!==c.co).forEach(x=>Object.keys(x.byc).forEach(k=>{if(k!=='Unknown'&&k!==HQK)peerC.add(k)}));
-  [...peerC].filter(k=>!c.byc[k]).slice(0,10).forEach(k=>{
-    L+='<div class="tile ghost" ondragover="event.preventDefault()" ondrop="dropPerson(event,\''+k.replace(/'/g,"\\'")+'\')"><div class="tt">'+esc(k)+'</div><div class="nums">peers covered \u00b7 0 here</div>'+
-      '<button class="rsrch" onclick="openResearch(\''+c.v.replace(/'/g,"\\'")+'\',\''+k.replace(/'/g,"\\'")+'\',\''+c.co.replace(/'/g,"\\'")+'\')">\u26a1 Research</button></div>';
-  });
+  const ghosts=[...peerC].filter(k=>!c.byc[k]).slice(0,8);
+  if(ghosts.length){
+    L+='<div class="crreg">Peers covered \u00b7 zero here</div>';
+    ghosts.forEach(k=>{
+      L+='<div class="crrow ghostr2" ondragover="event.preventDefault()" ondrop="dropPerson(event,\''+k.replace(/'/g,"\\'")+'\')"><span class="crcode">'+esc(mxCC(k))+'</span><span class="crname">'+esc(k)+'</span><button class="rsrch" style="justify-self:end" onclick="openResearch(\''+c.v.replace(/'/g,"\\'")+'\',\''+k.replace(/'/g,"\\'")+'\',\''+c.co.replace(/'/g,"\\'")+'\')">\u26a1</button></div>';
+    });
+  }
   L+='</div>';
   const ps=c.ppl.filter(p=>bucketKey(p)===bk); ps.forEach(p=>{p.co=c.co});
-  let R='<div class="secttl" style="max-width:none">'+esc(bk)+' '+notionSel(c)+'</div>'+peopleBlock(ps,'co|'+c.co+'|'+bk,false,{v:c.v,cn:bk,co:c.co});
+  const emN=ps.filter(p=>p.em).length, sqN=ps.filter(p=>INSEQ.includes(p.st)).length;
+  let R='<div class="secttl" style="max-width:none">'+esc(bk==='Unknown'?'No country yet':bk)+' '+notionSel(c)+'</div>'+
+    '<div class="meta" style="padding:2px 22px 0;color:var(--wc-text-2);font-size:.78rem">'+ps.length+' people \u00b7 '+emN+' with an email'+(sqN?' \u00b7 '+sqN+' in a sequence':'')+'</div>'+
+    peopleBlock(ps,'co|'+c.co+'|'+bk,false,{v:c.v,cn:bk,co:c.co});
   return '<div class="vsplit"><div class="vcol left">'+L+'</div><div class="vcol">'+R+'</div></div>';
 }
 function dropRole(ev,rf){
