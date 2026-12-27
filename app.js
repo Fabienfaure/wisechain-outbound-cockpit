@@ -308,7 +308,7 @@ function leadCard(p,i){
   const liHref=liU(p);
   return '<div class="leadcard" onclick="event.stopPropagation()">'+
     '<div class="lch">'+esc(p.n)+'<span style="font-weight:400;color:var(--wc-text-2)">'+esc(p.t)+'</span><span class="pill">'+esc(p.co||'')+'</span>'+(c.pg?'<span class="pill">'+esc(c.pg)+' group</span>':'')+(p.rg?'<span class="pill">'+esc(p.rg)+'</span>':'')+'<span class="pill '+(RKEY[p.rf]||'')+'">'+esc(p.rf)+'</span><span class="pill">'+esc(p.st)+'</span></div>'+
-    '<div class="lc-row"><a href="'+esc(liHref)+'" target="_blank" rel="noopener">'+(p.li?'LinkedIn profile \u2197':'Find on LinkedIn \u2197')+'</a>'+
+    '<div class="lc-row"><button class="rsrch" onclick="event.stopPropagation();editPerson('+i+')">\u270e Edit person</button><a href="'+esc(liHref)+'" target="_blank" rel="noopener">'+(p.li?'LinkedIn profile \u2197':'Find on LinkedIn \u2197')+'</a>'+
     '<span>'+(p.em?esc(p.em):'no email yet')+(p.eq?' <span class="pill">'+esc(p.eq)+'</span>':'')+'</span>'+
     '<span>'+(p.ph?esc(p.ph):'no phone yet')+'</span>'+
     '<button class="btn-sm" onclick="enrichLead('+i+')">Enrich with Lusha</button></div>'+
@@ -485,7 +485,7 @@ async function loadOps(){
   OPSTAT={intents:sum,assignments:(ar.data||[]).length,camps:Object.values(g).sort((a,b)=>b.last.localeCompare(a.last))};
   if(SETON)render();
 }
-const APPV='31';
+const APPV='32';
 let SSRT={fin:['name',1],drv:['name',1],deal:['signed_on',-1]};
 function setSrt(t,k){ const c=SSRT[t]; SSRT[t]=(c[0]===k)?[k,-c[1]]:[k,(k==='name'||k==='company_name')?1:-1]; render() }
 function thSort(t,k,lb,num){ const c=SSRT[t]; const on=c[0]===k; return '<th'+(num?' class="tnum"':'')+'><button class="thb'+(on?' on':'')+'" onclick="setSrt(\''+t+'\',\''+k+'\')">'+lb+(on?(c[1]>0?' \u25b4':' \u25be'):'')+'</button></th>' }
@@ -1165,13 +1165,28 @@ function editVert(vt){ EDM={kind:'vertical',orig:vt,desc:''}; render();
   sb.from('verticals').select('description').eq('name',vt).maybeSingle().then(r=>{
     if(EDM&&EDM.kind==='vertical'&&EDM.orig===vt){ EDM.desc=(r.data&&r.data.description)||''; const e=document.getElementById('ed-desc'); if(e&&!e.value)e.value=EDM.desc; } });
 }
+function editCo(name){ const c=(typeof AC==='function'?AC():[]).find(x=>x.co===name)||{}; EDM={kind:'company',orig:name,seg:c.v||'',cn:c.hqc||'',pg:c.pg||'',play:c.play||'ATLAS'}; render(); }
+function editPerson(i){ const p=FLAT[i]; if(!p)return; EDM={kind:'person',pid:p.id,orig:p.n,t:p.t||'',rf:p.rf||'',cn:(p.cn==='Unknown'?'':p.cn)||'',em:p.em||'',st:p.st||'',li:p.li||''}; render(); }
 function edmModal(){
   if(!EDM)return '';
   let h='<div class="vmask" onclick="if(event.target===this){EDM=null;render()}"><div class="vmodal" role="dialog" aria-label="Edit record">';
   h+='<div class="vmh"><span>'+(EDM.kind==='segment'?'Edit segment':'Edit vertical')+'</span><span class="vmreq">* = Required</span></div>';
   h+='<div class="vmsect">Information</div><div class="vmgrid">';
   h+='<div class="vmf wide"><label><b class="req">*</b> Name</label><input id="ed-name" value="'+esc(EDM.orig)+'" onkeydown="event.stopPropagation()"></div>';
-  if(EDM.kind==='segment'){
+  if(EDM.kind==='company'){
+    h+='<div class="vmf"><label><b class="req">*</b> Segment</label><input id="ed-seg" list="dl-segs" value="'+esc(EDM.seg)+'" onkeydown="event.stopPropagation()"><datalist id="dl-segs">'+SEGLIST.map(x=>'<option value="'+esc(x.name)+'">').join('')+'</datalist></div>';
+    h+='<div class="vmf"><label>HQ country</label><input id="ed-cn" list="dl-ctys" value="'+esc(EDM.cn)+'" onkeydown="event.stopPropagation()"><datalist id="dl-ctys">'+TARGET.map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist></div>';
+    h+='<div class="vmf"><label>Parent group</label><input id="ed-pg" value="'+esc(EDM.pg)+'" onkeydown="event.stopPropagation()"></div>';
+    h+='<div class="vmf"><label><b class="req">*</b> Play</label><select id="ed-play"><option'+(EDM.play==='ATLAS'?' selected':'')+'>ATLAS</option><option'+(EDM.play==='SENTINEL'?' selected':'')+'>SENTINEL</option></select></div>';
+  } else if(EDM.kind==='person'){
+    const sts=[...new Set(FLAT.map(p=>p.st).filter(x=>x))].sort();
+    h+='<div class="vmf"><label>Title</label><input id="ed-t" value="'+esc(EDM.t)+'" onkeydown="event.stopPropagation()"></div>';
+    h+='<div class="vmf"><label>Role family</label><select id="ed-rf">'+Object.values(RF_LABEL).map(v=>'<option'+(v===EDM.rf?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select></div>';
+    h+='<div class="vmf"><label>Country</label><input id="ed-cn" list="dl-ctys" value="'+esc(EDM.cn)+'" onkeydown="event.stopPropagation()"><datalist id="dl-ctys">'+TARGET.map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist></div>';
+    h+='<div class="vmf"><label>Email</label><input id="ed-em" value="'+esc(EDM.em)+'" onkeydown="event.stopPropagation()"></div>';
+    h+='<div class="vmf"><label>State</label><input id="ed-st" list="dl-sts" value="'+esc(EDM.st)+'" onkeydown="event.stopPropagation()"><datalist id="dl-sts">'+sts.map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist></div>';
+    h+='<div class="vmf wide"><label>LinkedIn URL</label><input id="ed-li" value="'+esc(EDM.li)+'" onkeydown="event.stopPropagation()"></div>';
+  } else if(EDM.kind==='segment'){
     h+='<div class="vmf wide"><label><b class="req">*</b> Vertical</label><select id="ed-vt" onchange="if(this.value===\'__new__\'){this.style.display=\'none\';var n=document.getElementById(\'ed-vtnew\');n.style.display=\'block\';n.focus()}">'+VLIST.map(v=>'<option'+(v===EDM.vt?' selected':'')+'>'+esc(v)+'</option>').join('')+'<option value="__new__">+ New vertical\u2026</option></select><input id="ed-vtnew" style="display:none;margin-top:6px" onkeydown="event.stopPropagation()"></div>';
   } else {
     h+='<div class="vmf wide"><label>Description</label><textarea id="ed-desc" rows="3" onkeydown="event.stopPropagation()">'+esc(EDM.desc||'')+'</textarea></div>';
@@ -1184,6 +1199,22 @@ async function edmSave(){
   const kind=EDM.kind, orig=EDM.orig;
   const nn=(document.getElementById('ed-name').value||'').trim();
   if(!nn){flash('Complete the name field.');return}
+  if(kind==='company'){
+    const seg=(document.getElementById('ed-seg').value||'').trim();
+    if(seg&&!SEGLIST.some(x=>x.name===seg)){flash('Unknown segment: '+seg);return}
+    if(nn!==orig){ const r=await sb.rpc('rename_company',{p_old:orig,p_new:nn}); if(r.error){flash('rename failed: '+r.error.message);return} }
+    const upd={segment_name:seg||null,hq_country:(document.getElementById('ed-cn').value||'').trim()||null,parent_group:(document.getElementById('ed-pg').value||'').trim()||null,play:document.getElementById('ed-play').value};
+    const r1=await sb.from('companies').update(upd).eq('name',nn); if(r1.error){flash('save failed: '+r1.error.message);return}
+    if(seg){ const r2=await sb.from('people').update({segment_name:seg}).eq('company_name',nn); if(r2.error){flash('people update failed: '+r2.error.message);return} }
+    if(path.co===orig)path.co=nn;
+    EDM=null; flash('saved'); await loadData(); render(); return;
+  }
+  if(kind==='person'){
+    const rfv=document.getElementById('ed-rf').value;
+    const upd={full_name:nn,title:(document.getElementById('ed-t').value||'').trim()||null,role_family:(RF_KEYOF[rfv]||rfv),country:(document.getElementById('ed-cn').value||'').trim()||null,email:(document.getElementById('ed-em').value||'').trim()||null,state:(document.getElementById('ed-st').value||'').trim()||null,linkedin_url:(document.getElementById('ed-li').value||'').trim()||null};
+    const r=await sb.from('people').update(upd).eq('id',EDM.pid); if(r.error){flash('save failed: '+r.error.message);return}
+    EDM=null; flash('saved'); await loadData(); render(); return;
+  }
   if(kind==='segment'){
     let vt=document.getElementById('ed-vt').value;
     if(vt==='__new__'){ vt=(document.getElementById('ed-vtnew').value||'').trim(); if(!vt){flash('Name the new vertical.');return}
@@ -1207,19 +1238,20 @@ function render(){
   renderCrumbs();
   const st=document.getElementById('stage');
   mxBtnSync();
+  const mh=document.getElementById('modalhost'); if(mh)mh.innerHTML=edmModal();
   if(SETON){ st.style.overflow=''; st.innerHTML=settingsPage(); return }
   if(MXON){ st.style.overflow=''; st.innerHTML=matrixPage(); return }
   const atHome=(path.v===null&&path.cn===null&&path.co===null&&!path.rf&&!path.bv);
   const mxNarrow=window.matchMedia('(max-width:900px)').matches;
   st.style.overflow=(view==='tiles'&&!atHome&&!mxNarrow)?'hidden':'';
   if(path.co!==null){ st.innerHTML=companyPage(path.co); return }
-  if(axis==='v'&&path.bv&&path.v===null&&path.cn===null){ st.innerHTML=bvPage(path.bv)+edmModal(); return }
+  if(axis==='v'&&path.bv&&path.v===null&&path.cn===null){ st.innerHTML=bvPage(path.bv); return }
   if(atHome){
     st.innerHTML='<div id="sec-v">'+tilesVertical()+'</div><div id="sec-cn">'+tilesCountryAll()+'</div><div id="sec-rf">'+tilesRoles()+'</div>';
     return;
   }
   if(axis==='v'){
-    if(path.cn===null){ st.innerHTML=vertPage(path.v)+edmModal(); return }
+    if(path.cn===null){ st.innerHTML=vertPage(path.v); return }
     st.innerHTML=companyList(path.v,path.cn); return;
   }
   if(axis==='cn'){
@@ -1633,7 +1665,7 @@ function companyPage(coName){
   const bk=(path.cn && c.byc[path.cn])?path.cn:(keys.includes(HQK)?HQK:keys[0]);
   const rmix=m=>Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([r,n])=>(RKEY[r]||r[0])+' '+n).join(' \u00b7 ');
   let L='<div style="padding:14px 14px 0"><div class="cohead"><div class="nm">'+esc(c.co)+'<span class="playtag '+(c.play==='SENTINEL'?'S':'A')+'">'+c.play+' play</span>'+foChip(c)+'</div>'+
-    '<div class="meta">'+esc(c.v)+' \u00b7 '+c.n+' people'+(c.pg?' \u00b7 part of '+esc(c.pg):'')+'</div>'+(c.foe?'<div class="meta" style="color:#006600">'+esc(c.foe)+'</div>':'')+'</div></div>';
+    '<div class="meta">'+esc(c.v)+' \u00b7 '+c.n+' people'+(c.pg?' \u00b7 part of '+esc(c.pg):'')+' <button class="rsrch" style="margin-left:8px" onclick="editCo(\''+mxQ(c.co)+'\')">\u270e Edit company</button></div>'+(c.foe?'<div class="meta" style="color:#006600">'+esc(c.foe)+'</div>':'')+'</div></div>';
   const vIn=(bk&&bk!==HQK&&bk!=='Unknown')?fcos().filter(x=>x.v===c.v&&x.byc[bk]).length:0;
   const vAll=fcos().filter(x=>x.v===c.v).length;
   L+='<div class="fpchips" style="padding:0 14px;margin-top:8px">'+

@@ -348,6 +348,7 @@ body:has(.selbar) #gnav .mxnav{bottom:78px}
 .topbtn{position:fixed;right:18px;bottom:18px;z-index:15;font-family:var(--font-display);font-weight:600;font-size:.78rem;padding:9px 16px;border-radius:999px;border:1px solid var(--wc-border);background:var(--wc-surface);box-shadow:0 4px 16px rgba(0,0,0,.12);cursor:pointer;color:var(--wc-blue-d50)}
 </style>
 <main class="stage" id="stage"></main>
+<div id="modalhost"></div>
 <div id="gnav"></div>
 <button class="topbtn" onclick="toTop()" title="Scroll both columns to the top">&#8593; Top</button>
 
@@ -472,7 +473,7 @@ body:has(.selbar) #gnav .mxnav{bottom:78px}
     <div class="err" id="l-err"></div>
   </div>
 </div>
-<script src="app.js?v=31"></script>
+<script src="app.js?v=32"></script>
 <script>
 /* Navigation chrome: history integration, in-app Back, Top, Refresh. */
 function toTop(){
