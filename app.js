@@ -62,7 +62,7 @@ let mapCountry='';
 let TARGET=['Netherlands','Germany','France','Spain','Italy','United Kingdom','Switzerland','Belgium','Austria','Sweden','Denmark','Finland','Norway','Poland','Czech Republic','Ireland','Portugal','Romania','United States'];
 let REGION_OF={};
 /* region labels come from target_countries; sections rank by weight or A-Z */
-function regSep(r,meta){return '<div class="regsep"><span class="rname">'+esc(r)+'</span><span class="n" style="white-space:nowrap">'+meta+'</span><span style="flex:1;min-width:16px;height:1px;background:var(--wc-border-soft)"></span></div>'}
+function regSep(r,meta){return '<div class="regsep"><span class="rname">'+esc(regFull(r))+'</span><span class="n" style="white-space:nowrap">'+meta+'</span><span style="flex:1;min-width:16px;height:1px;background:var(--wc-border-soft)"></span></div>'}
 function groupRegions(ents){const g={};ents.forEach(e=>{(g[regionOf(e[0])]=g[regionOf(e[0])]||[]).push(e)});let rs=Object.keys(g);const az=(typeof sortMode!=='undefined'&&sortMode==='az');rs.sort((a,b)=>az?a.localeCompare(b):((g[b].length-g[a].length)||a.localeCompare(b)));return rs.map(r=>[r,g[r]])}
 /* China sits outside the target scope; its tiles stay off every country view */
 const SKIPC=new Set(['China']);
@@ -542,7 +542,7 @@ async function loadOps(){
   OPSTAT={intents:sum,assignments:(ar.data||[]).length,camps:Object.values(g).sort((a,b)=>b.last.localeCompare(a.last))};
   if(NAV.set)render();
 }
-const APPV='53';
+const APPV='54';
 let SSRT={fin:['name',1],drv:['name',1],deal:['signed_on',-1]};
 function setSrt(t,k){ const c=SSRT[t]; SSRT[t]=(c[0]===k)?[k,-c[1]]:[k,(k==='name'||k==='company_name')?1:-1]; render() }
 function thSort(t,k,lb,num){ const c=SSRT[t]; const on=c[0]===k; return '<th'+(num?' class="tnum"':'')+'><button class="thb'+(on?' on':'')+'" onclick="setSrt(\''+t+'\',\''+k+'\')">'+lb+(on?(c[1]>0?' \u25b4':' \u25be'):'')+'</button></th>' }
@@ -645,27 +645,27 @@ function nodeStats(scope){
     let expSegs=Object.keys(perSeg);
     if(scope.seg)expSegs=[scope.seg];
     else if(scope.vt)SEGLIST.forEach(x=>{if((x.vertical_name||'Unmapped')===scope.vt&&expSegs.indexOf(x.name)<0)expSegs.push(x.name)});
-    let seq=0; present.forEach(c=>c.ppl.forEach(p=>{if(bucketKey(p)===cn&&INSEQ.includes(p.st))seq++}));
+    let seq=0,em=0; present.forEach(c=>c.ppl.forEach(p=>{if(bucketKey(p)!==cn)return; if(INSEQ.includes(p.st))seq++; if(p.em)em++;}));
     r={cos:present.length,live:live.length,
        ppl:present.reduce((a,c)=>a+mxPpl(c,cn),0),
        segs:new Set(present.map(c=>c.v)).size,
        segsLive:Object.keys(perSeg).length,
        fo:present.filter(c=>c.fo).length,
-       covered:0,seq:seq,
+       covered:0,seq:seq,em:em,
        tam:live.reduce((a,c)=>a+tamOf(c.v),0),
        exp:expSegs.reduce((a,sg)=>a+expectedOf(sg,cn,perSeg[sg]||0),0),
        rev:revAt(inRev)};
   }else{
-    const ctr=new Set(); let ppl=0,pplX=0,offN=0,tam=0,seq=0;
+    const ctr=new Set(); let ppl=0,pplX=0,offN=0,tam=0,seq=0,em=0;
     cos.forEach(c=>{
       Object.entries(c.byc).forEach(([cn,m])=>{
         const n=Object.values(m).reduce((a,b)=>a+b,0);
         ppl+=n;
         if(cn!=='Unknown'){ pplX+=n; if(cn!==HQK){ ctr.add(cn); offN++; if(n>0)tam+=tamOf(c.v) } }
       });
-      c.ppl.forEach(p=>{if(INSEQ.includes(p.st))seq++});
+      c.ppl.forEach(p=>{if(INSEQ.includes(p.st))seq++; if(p.em)em++});
     });
-    r={cos:cos.length,live:cos.filter(c=>c.n>0).length,ppl:ppl,pplX:pplX,offN:offN,
+    r={cos:cos.length,live:cos.filter(c=>c.n>0).length,ppl:ppl,pplX:pplX,offN:offN,em:em,
        segs:new Set(cos.map(c=>c.v)).size,segsLive:0,
        fo:cos.filter(c=>c.fo).length,
        covered:TARGET.filter(t=>ctr.has(t)).length,seq:seq,
@@ -682,6 +682,16 @@ const MXMEA=new Set(['Turkey','T\u00fcrkiye','United Arab Emirates','Saudi Arabi
 function regionOf(cn){ const r=REGION_OF[cn]; if(r)return r==='MEA'?'MEA-T':(r==='Europe'?'EU':r); if(MXEU.has(cn))return 'EU'; if(MXNA.has(cn))return 'NA'; if(MXLATAM.has(cn))return 'LATAM'; if(MXMEA.has(cn))return 'MEA-T'; return 'APAC' }
 const MXCC={'United States':'USA','United Kingdom':'GBR','Netherlands':'NED','Germany':'GER','France':'FRA','Spain':'ESP','Italy':'ITA','Switzerland':'SUI','Belgium':'BEL','Austria':'AUT','Sweden':'SWE','Denmark':'DEN','Finland':'FIN','Norway':'NOR','Poland':'POL','Czech Republic':'CZE','Czechia':'CZE','Ireland':'IRL','Portugal':'POR','Romania':'ROU','Greece':'GRE','Hungary':'HUN','Slovakia':'SVK','Slovenia':'SLO','Croatia':'CRO','Bulgaria':'BUL','Lithuania':'LTU','Latvia':'LAT','Estonia':'EST','Luxembourg':'LUX','Turkey':'TUR','Ukraine':'UKR','Serbia':'SRB','Iceland':'ISL','Canada':'CAN','Mexico':'MEX','Brazil':'BRA','Argentina':'ARG','Chile':'CHI','Colombia':'COL','Peru':'PER','United Arab Emirates':'UAE','Saudi Arabia':'KSA','Qatar':'QAT','Kuwait':'KUW','Oman':'OMA','Bahrain':'BRN','Israel':'ISR','Egypt':'EGY','South Africa':'RSA','Morocco':'MAR','Nigeria':'NGR','Kenya':'KEN','Algeria':'ALG','Ivory Coast':'CIV','C\u00f4te d\u2019Ivoire':'CIV','Senegal':'SEN','Gabon':'GAB','Cameroon':'CMR','Ghana':'GHA','DR Congo':'COD','Congo':'CGO','Tunisia':'TUN','Japan':'JPN','South Korea':'KOR','Korea':'KOR','India':'IND','China':'CHN','Singapore':'SGP','Australia':'AUS','New Zealand':'NZL','Thailand':'THA','Malaysia':'MAS','Indonesia':'INA','Vietnam':'VIE','Philippines':'PHI','Taiwan':'TWN','Hong Kong':'HKG'};
 function mxCC(cn){ return cn===HQK?'HQ':(MXCC[cn]||cn.slice(0,3)) }
+const REGFULL={'EU':'Europe','NA':'North America','NORTH AMERICA':'North America','LATAM':'Latin America','MEA-T':'Middle East, Africa & T\u00fcrkiye','MEA':'Middle East, Africa & T\u00fcrkiye','APAC':'Asia Pacific'};
+function regFull(r){ return REGFULL[r]||r }
+const ISO2={'United States':'us','United Kingdom':'gb','Netherlands':'nl','Germany':'de','France':'fr','Spain':'es','Italy':'it','Switzerland':'ch','Belgium':'be','Austria':'at','Sweden':'se','Denmark':'dk','Finland':'fi','Norway':'no','Poland':'pl','Czech Republic':'cz','Czechia':'cz','Ireland':'ie','Portugal':'pt','Romania':'ro','Greece':'gr','Hungary':'hu','Slovakia':'sk','Slovenia':'si','Croatia':'hr','Bulgaria':'bg','Lithuania':'lt','Latvia':'lv','Estonia':'ee','Luxembourg':'lu','Turkey':'tr','T\u00fcrkiye':'tr','Ukraine':'ua','Serbia':'rs','Iceland':'is','Canada':'ca','Mexico':'mx','Brazil':'br','Argentina':'ar','Chile':'cl','Colombia':'co','Peru':'pe','United Arab Emirates':'ae','Saudi Arabia':'sa','Qatar':'qa','Kuwait':'kw','Oman':'om','Bahrain':'bh','Israel':'il','Egypt':'eg','South Africa':'za','Morocco':'ma','Nigeria':'ng','Kenya':'ke','Algeria':'dz','Ivory Coast':'ci','C\u00f4te d\u2019Ivoire':'ci','Senegal':'sn','Gabon':'ga','Cameroon':'cm','Ghana':'gh','DR Congo':'cd','Congo':'cg','Tunisia':'tn','Japan':'jp','South Korea':'kr','Korea':'kr','India':'in','China':'cn','Singapore':'sg','Australia':'au','New Zealand':'nz','Thailand':'th','Malaysia':'my','Indonesia':'id','Vietnam':'vn','Philippines':'ph','Taiwan':'tw','Hong Kong':'hk'};
+function cflag(cn){
+  if(cn===HQK)return '<span class="crcode">HQ</span>';
+  if(cn==='Unknown')return '<span class="crcode">?</span>';
+  const i=ISO2[cn];
+  return i?'<img class="cflag" src="https://flagcdn.com/w20/'+i+'.png" srcset="https://flagcdn.com/w40/'+i+'.png 2x" alt="" loading="lazy">':'<span class="crcode">'+esc(mxCC(cn))+'</span>';
+}
+function lkz(t){ return esc(t||'').replace(/https?:\/\/[^\s<>)\u00ab\u00bb"]+/g,function(u){return '<a class="srcl" href="'+u.replace(/"/g,'&quot;')+'" target="_blank" rel="noopener">source</a>'}) }
 function vtOfSeg(sg){ const x=SEGLIST.find(z=>z.name===sg); return (x&&x.vertical_name)||segVtMap(fcos())[sg]||'Unmapped' }
 /* the matrix button is a mode toggle on the current node (convergence stage 2) */
 function mxToggle(){
@@ -1511,12 +1521,12 @@ function bvPage(g){
   cos.forEach(c=>{Object.keys(c.byc).forEach(k=>{ if(k==='Unknown'||k===HQK||SKIPC.has(k))return; cset.add(k) })});
   L+='<div class="secttl" style="margin-top:20px">Countries</div><div class="crail">';
   groupRegions(sortEnt([...cset].map(cn=>[cn,nodeStats({vt:g,cn:cn})]),s=>s.ppl)).forEach(([r,ents])=>{
-    L+='<div class="crreg">'+esc(r)+'</div>';
+    L+='<div class="crreg">'+esc(regFull(r))+'</div>';
     ents.forEach(([cn,s])=>{
       const bits=[s.cos+(s.cos===1?' company':' companies')];
-      if(s.seq)bits.push(s.seq+' in a sequence'); if(s.fo)bits.push(s.fo+' fitted');
+      if(s.em)bits.push(s.em+' with an email'); if(s.seq)bits.push(s.seq+' in a sequence'); if(s.fo)bits.push(s.fo+' fitted');
       L+='<div class="crrow'+(BVCN===cn?' on':'')+'" role="button" tabindex="0" onclick="bvCn(\''+cn.replace(/'/g,"\\'")+'\')">'+
-        '<span class="crcode">'+esc(mxCC(cn))+'</span><span class="crname">'+esc(cn)+'</span><span class="crbadge">'+s.ppl+'</span>'+
+        cflag(cn)+'<span class="crname">'+esc(cn)+'</span><span class="crbadge">'+s.ppl+'</span>'+
         '<span class="crsub">'+bits.join(' <i>|</i> ')+'</span></div>';
     });
   });
@@ -1542,8 +1552,17 @@ async function mxResearch(v){
   const ok=await writeIntent('research_segment',{segment:v,vertical:co.vt||null,method:'double double: 2 passes Claude, 2 passes GPT, attack round each, referee merge',target:'segment_profiles + segment_buyers + account_context'});
   if(ok){RSQ.add(v);render()}
 }
+function tpanel(title,sub,body){ return '<div class="tpanel"><div class="tpt">'+title+'</div>'+(sub?'<div class="tps">'+sub+'</div>':'')+body+'</div>' }
 function icpPanel(v,force){
   const p=PROFILES[v];
+  if(force){
+    if(!p&&RSQ.has(v))return tpanel(esc(v)+' \u00b7 ICP','queued','<p>Queued for the double double. The card lands here after the referee merge.</p>');
+    if(!p)return tpanel(esc(v)+' \u00b7 ICP','empty card',
+      '<p>This segment has an empty card.</p>'+
+      '<button class="rsrch" style="margin-top:10px" onclick="mxResearch(\''+mxQ(v)+'\')">\u26a1 Start the double double</button>'+
+      '<div class="mxhint" style="margin-top:10px">Two passes on Claude and two on GPT, an attack round on each draft, one referee merge. The ICP card, the buyer profiles and the context land in this zone.</div>');
+    return tpanel(esc(v)+' \u00b7 ICP',esc((p.fit_verdict||'')+' \u00b7 '+(p.qa_status||'draft')),icpBody(p,v));
+  }
   if(!p){
     if(RSQ.has(v))return drawer('icpq-'+v,'SEGMENT \u00b7 ICP',esc(v),'queued','<p>Queued for the double double. The card lands here after the referee merge.</p>',force);
     return drawer('icpe-'+v,'SEGMENT \u00b7 ICP',esc(v),'empty card',
@@ -1551,6 +1570,9 @@ function icpPanel(v,force){
       '<button class="rsrch" style="margin-top:6px" onclick="mxResearch(\''+mxQ(v)+'\')">\u26a1 Start the double double</button>'+
       '<div class="mxhint" style="margin-top:8px">Two passes on Claude and two on GPT, an attack round on each draft, one referee merge. The ICP card, the buyer profiles and the context land in this zone.</div>',force);
   }
+  return drawer('icp_'+v,'SEGMENT \u00b7 ICP',esc(v),esc((p.fit_verdict||'')+' \u00b7 '+(p.qa_status||'draft')),icpBody(p,v),force);
+}
+function icpBody(p,v){
   let b='';
   if(p.description)b+='<p style="margin:2px 0 6px">'+esc(p.description)+'</p>';
   b+='<div class="fitrow"><span class="fitbox"><b>'+(p.atlas_fit==null?'\u2014':p.atlas_fit)+'</b>ATLAS</span><span class="fitbox"><b>'+(p.s1_fit==null?'\u2014':p.s1_fit)+'</b>S1</span><span class="fitbox"><b>'+(p.s2_fit==null?'\u2014':p.s2_fit)+'</b>S2</span>'+(p.fit_verdict?'<span class="fitbox verdict">'+esc(p.fit_verdict)+'</span>':'')+'</div>';
@@ -1559,27 +1581,27 @@ function icpPanel(v,force){
   const by=(BUYERS[v]||[]).slice().sort((a,b2)=>(a.position||0)-(b2.position||0));
   if(by.length)b+='<div class="dwsub">Buyer profiles</div>'+by.map(x=>'<div class="buyrow"><b>'+esc(x.role)+'</b>'+(x.lang&&x.lang!=='EN'?'<span class="pill">'+esc(x.lang)+'</span>':'')+(x.search_string?'<span class="mono2">'+esc(x.search_string)+'</span>':'')+'</div>').join('');
   if(p.proof_line)b+='<div class="proofline">'+esc(p.proof_line)+'</div>';
-  return drawer('icp_'+v,'SEGMENT \u00b7 ICP',esc(v),esc((p.fit_verdict||'')+' \u00b7 '+(p.qa_status||'draft')),b,force);
+  return b;
 }
 function diagBlock(name,full){
   const d=IDIAG[name], ss=ISIG[name]||[];
   const fresh=ss.filter(x=>x.status==='fresh').length, dm=ss.filter(x=>x.dm_ready).length;
   let b='<div class="diagblk"><div class="diaghead" role="button" tabindex="0" onclick="go({co:\''+name.replace(/'/g,"\\'")+'\'})"><b>'+esc(name)+'</b><span class="n">'+fresh+' fresh signals'+(dm?' \u00b7 '+dm+' DM-ready':'')+(d?' \u00b7 diagnosis v'+d.version+(d.owner_function?' \u00b7 owner: '+esc(d.owner_function):''):'')+'</span></div>';
   if(d){
-    b+=d.probs.map(p=>'<div class="probrow"><span class="rk">'+p.rank+'</span><span>'+esc(p.problem)+'</span><span class="pill '+(p.confidence==='sure'?'psure':'punsure')+'">'+p.confidence+'</span></div>').join('');
-    if(d.first_move)b+='<div class="fmove"><b>First move</b>'+esc(d.first_move)+'</div>';
-    if(d.declined_pitch)b+='<div class="dpitch"><b>Declined pitch</b>'+esc(d.declined_pitch)+'</div>';
+    b+=d.probs.map(p=>'<div class="probrow"><span class="rk">'+p.rank+'</span><span>'+lkz(p.problem)+'</span><span class="pill '+(p.confidence==='sure'?'psure':'punsure')+'">'+p.confidence+'</span></div>').join('');
+    if(d.first_move)b+='<div class="fmove"><b>First move</b>'+lkz(d.first_move)+'</div>';
+    if(d.declined_pitch)b+='<div class="dpitch"><b>Declined pitch</b>'+lkz(d.declined_pitch)+'</div>';
   }
   if(full&&ss.length){
-    b+='<div class="dwsub">Signals</div>'+ss.map(g=>'<div class="sigrow"><span class="sigtype">'+esc(g.signal_type)+'</span><span>'+esc(g.observation)+(g.dm_ready?' <span class="pill pdm">DM-ready</span>':'')+(g.status==='stale'?' <span class="pill pstale">stale</span>':'')+'</span><span class="sigmeta">sweep '+esc(g.sweeper||'')+' \u00b7 round '+(g.round||1)+' \u00b7 '+esc(g.recency||'')+' \u00b7 '+esc(g.confidence||'')+(g.source_url?' \u00b7 <a href="'+esc(g.source_url)+'" target="_blank" rel="noopener">source</a>':'')+'</span></div>').join('');
+    b+='<div class="dwsub">Signals</div>'+ss.map(g=>'<div class="sigrow"><span class="sigtype">'+esc(g.signal_type)+'</span><span>'+lkz(g.observation)+(g.dm_ready?' <span class="pill pdm">DM-ready</span>':'')+(g.status==='stale'?' <span class="pill pstale">stale</span>':'')+'</span><span class="sigmeta">sweep '+esc(g.sweeper||'')+' \u00b7 round '+(g.round||1)+' \u00b7 '+esc(g.recency||'')+' \u00b7 '+esc(g.confidence||'')+(g.source_url?' \u00b7 <a href="'+esc(g.source_url)+'" target="_blank" rel="noopener">source</a>':'')+'</span></div>').join('');
   }
   return b+'</div>';
 }
 function signalsPanel(v,force){
   const items=fcos().filter(c=>c.v===v&&(IDIAG[c.co]||(ISIG[c.co]||[]).length));
   if(!items.length)return force?'<div class="mxhint" style="margin:14px 22px">Zero accounts in this segment hold signals or a diagnosis yet. The signal sweep fills this zone.</div>':'';
-  const body=items.map(c=>diagBlock(c.co,false)).join('');
-  return drawer('sig_'+v,'SIGNALS \u00b7 DIAGNOSES',esc(v),items.length+(items.length===1?' account':' accounts')+' with evidence',body,force);
+  if(force)return tpanel('Signals & diagnoses',items.length+(items.length===1?' account':' accounts')+' with evidence',items.map(c=>diagBlock(c.co,true)).join(''));
+  return drawer('sig_'+v,'SIGNALS \u00b7 DIAGNOSES',esc(v),items.length+(items.length===1?' account':' accounts')+' with evidence',items.map(c=>diagBlock(c.co,false)).join(''),force);
 }
 function acctPanel(name){
   const x=ICTX[name], d=IDIAG[name], ss=ISIG[name]||[];
@@ -1597,11 +1619,11 @@ function vertPage(v){
   const byC={};
   cos.forEach(c=>{
     Object.keys(c.byc).forEach(k=>{ if(k==='Unknown'||k===HQK||SKIPC.has(k))return;
-      const s=byC[k]=byC[k]||{ppl:0,cos:new Set(),seq:0,fo:0,rf:{}};
+      const s=byC[k]=byC[k]||{ppl:0,cos:new Set(),seq:0,fo:0,rf:{},em:0};
       s.cos.add(c.co); if(c.fo)s.fo++; });
     c.ppl.forEach(p=>{ const k=bucketKey(p); if(k==='Unknown'||k===HQK||SKIPC.has(k))return;
-      const s=byC[k]=byC[k]||{ppl:0,cos:new Set(),seq:0,fo:0,rf:{}};
-      s.ppl++; if(INSEQ.includes(p.st))s.seq++; s.rf[p.rf]=(s.rf[p.rf]||0)+1; });
+      const s=byC[k]=byC[k]||{ppl:0,cos:new Set(),seq:0,fo:0,rf:{},em:0};
+      s.ppl++; if(INSEQ.includes(p.st))s.seq++; if(p.em)s.em++; s.rf[p.rf]=(s.rf[p.rf]||0)+1; });
   });
   if(SEGCTX!==v){ SEGCTX=v; SEGTAB='countries'; BRSEL=null; SEGCN=null; }
   const emptyCns=TARGET.filter(t=>!byC[t]&&!SKIPC.has(t));
@@ -1613,7 +1635,7 @@ function vertPage(v){
   else if(SEGTAB==='nocov'){
     groupRegions(emptyCns.map(cn=>[cn,null])).forEach(([r,ents])=>{
       L+=regSep(r,ents.length+(ents.length===1?' country':' countries'))+'<div class="grid">';
-      ents.forEach(([cn])=>{L+='<div class="tile ghost"><div class="tt">'+esc(cn)+'</div><button class="rsrch" onclick="openResearch(\''+v.replace(/'/g,"\\'")+'\',\''+cn.replace(/'/g,"\\'")+'\')">\u26a1 Research</button></div>'});
+      ents.forEach(([cn])=>{L+='<div class="tile ghost gh2"><div class="tt">'+esc(cn)+'</div><button class="rlink" onclick="openResearch(\''+v.replace(/'/g,"\\'")+'\',\''+cn.replace(/'/g,"\\'")+'\')">\u26a1 Research</button></div>'});
       L+='</div>';
     });
     if(!emptyCns.length)L+='<div class="grid"><div class="tile ghost"><div class="tt">Every target country holds people.</div></div></div>';
@@ -1621,13 +1643,12 @@ function vertPage(v){
   else{
     L+='<div class="crail">';
     groupRegions(sortEnt(Object.entries(byC),s=>s.ppl)).forEach(([r,ents])=>{
-      L+='<div class="crreg">'+esc(r)+'</div>';
+      L+='<div class="crreg">'+esc(regFull(r))+'</div>';
       ents.forEach(([cn,s])=>{
         const bits=[s.cos.size+(s.cos.size===1?' company':' companies')];
-        Object.entries(s.rf||{}).sort((a,b)=>b[1]-a[1]).slice(0,2).forEach(([rf,n])=>bits.push(esc(rf)+' '+n));
-        if(s.fo)bits.push(s.fo+' fitted');
+        if(s.em)bits.push(s.em+' with an email'); if(s.seq)bits.push(s.seq+' in a sequence'); if(s.fo)bits.push(s.fo+' fitted');
         L+='<div class="crrow'+(SEGCN===cn?' on':'')+'" role="button" tabindex="0" onclick="segCn(\''+cn.replace(/'/g,"\\'")+'\')">'+
-          '<span class="crcode">'+esc(mxCC(cn))+'</span><span class="crname">'+esc(cn)+'</span><span class="crbadge">'+s.ppl+'</span>'+
+          cflag(cn)+'<span class="crname">'+esc(cn)+'</span><span class="crbadge">'+s.ppl+'</span>'+
           '<span class="crsub">'+bits.join(' <i>|</i> ')+'</span></div>';
       });
     });
@@ -1635,7 +1656,7 @@ function vertPage(v){
   }
   const unk=cos.reduce((a,c)=>a+(c.byc['Unknown']?Object.values(c.byc['Unknown']).reduce((x,y)=>x+y,0):0),0);
   if(SEGTAB==='countries'&&unk){
-    L+='<div class="crail" style="margin-top:6px"><div class="crrow'+(SEGCN==='Unknown'?' on':'')+' ghostr2" role="button" tabindex="0" onclick="segCn(\'Unknown\')"><span class="crcode">?</span><span class="crname">No country yet</span><span class="crbadge">'+unk+'</span><span class="crsub">people to place</span></div></div>';
+    L+='<div class="crail" style="margin-top:6px"><div class="crrow'+(SEGCN==='Unknown'?' on':'')+' ghostr2" role="button" tabindex="0" onclick="segCn(\'Unknown\')">'+cflag('Unknown')+'<span class="crname">No country yet</span><span class="crbadge">'+unk+'</span><span class="crsub">people to place</span></div></div>';
   }
   const grp={};
   cos.forEach(c=>{const g=c.pg||c.co;(grp[g]=grp[g]||[]).push(c)});
@@ -1865,14 +1886,14 @@ function groupPage(c,members){
     Object.entries(mix).sort((a,b)=>b[1]-a[1]).slice(0,2).forEach(([rf,n])=>bits.push(esc(rf)+' '+n));
     if(sq)bits.push(sq+' in a sequence'); if(m.fo)bits.push('fitted');
     return '<div class="crrow'+(here?' on':'')+'" role="button" tabindex="0" onclick="go({co:\''+m.co.replace(/'/g,"\\'")+'\'})">'+
-      '<span class="crcode">'+esc(code)+'</span><span class="crname">'+esc(label)+(hq?'<span class="crhq">HQ</span>':'')+'</span><span class="crbadge">'+m.n+'</span>'+
+      (hq?'<span class="crcode">HQ</span>':cflag(label))+'<span class="crname">'+esc(label)+(hq?'<span class="crhq">HQ</span>':'')+'</span><span class="crbadge">'+m.n+'</span>'+
       (bits.length?'<span class="crsub">'+bits.join(' <i>|</i> ')+'</span>':'')+'</div>';
   };
   L+='<div class="secttl">Countries</div><div class="crail">';
   if(mother)L+=row(mother,'HQ / International','HQ',true);
   const ents=affs.map(m=>[entityCountry(m)||m.co,m]);
   groupRegions(ents).forEach(([r,list])=>{
-    L+='<div class="crreg">'+esc(r)+'</div>';
+    L+='<div class="crreg">'+esc(regFull(r))+'</div>';
     list.forEach(([cn,m])=>{L+=row(m,cn,mxCC(cn),false)});
   });
   const have=new Set(ents.map(e=>e[0]));
@@ -1881,7 +1902,7 @@ function groupPage(c,members){
     L+='<div class="crreg">No coverage \u00b7 '+miss.length+' target '+(miss.length===1?'country':'countries')+'</div>';
     miss.slice(0,8).forEach(cn=>{
       L+='<div class="crrow ghostr2" role="button" tabindex="0" onclick="openResearch(\''+sel.v.replace(/'/g,"\\'")+'\',\''+cn.replace(/'/g,"\\'")+'\',\''+c.pg.replace(/'/g,"\\'")+'\')">'+
-        '<span class="crcode">'+esc(mxCC(cn))+'</span><span class="crname">'+esc(cn)+'</span><span class="crbadge">\u26a1</span><span class="crsub">zero here \u00b7 research</span></div>';
+        cflag(cn)+'<span class="crname">'+esc(cn)+'</span><span class="rlink" style="justify-self:end">\u26a1 Research</span></div>';
     });
     if(miss.length>8)L+='<div class="crsub" style="padding:2px 10px">+'+(miss.length-8)+' more target countries with zero coverage</div>';
   }
@@ -1918,11 +1939,10 @@ function companyPage(coName){
   const rowOf=(k,m)=>{
     const tot=m?Object.values(m).reduce((a,b)=>a+b,0):0;
     const hq=k===HQK, unk=k==='Unknown';
-    const code=hq?'HQ':(unk?'?':mxCC(k));
     const label=hq?'HQ / International':(unk?'No country yet':k);
     const mix=m?Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([r,n])=>esc(r)+' '+n).join(' <i>|</i> '):'';
     return '<div class="crrow'+(k===bk?' on':'')+'" role="button" tabindex="0" onclick="NAV.node.cn=\''+k.replace(/'/g,"\\'")+'\';render()" ondragover="event.preventDefault()" ondrop="dropPerson(event,\''+k.replace(/'/g,"\\'")+'\')">'+
-      '<span class="crcode">'+esc(code)+'</span><span class="crname">'+esc(label)+(c.hqc===k?'<span class="crhq">HQ country</span>':'')+'</span><span class="crbadge">'+tot+'</span>'+
+      cflag(hq?HQK:(unk?'Unknown':k))+'<span class="crname">'+esc(label)+(c.hqc===k?'<span class="crhq">HQ country</span>':'')+'</span><span class="crbadge">'+tot+'</span>'+
       (mix?'<span class="crsub">'+mix+'</span>':'')+'</div>';
   };
   const ents=Object.entries(c.byc);
@@ -1933,7 +1953,7 @@ function companyPage(coName){
   ents.filter(([k])=>k!==HQK&&k!=='Unknown').forEach(([k,m])=>{(regG[regionOf(k)]=regG[regionOf(k)]||[]).push([k,m])});
   const regW2=r=>regG[r].reduce((a,[,m])=>a+Object.values(m).reduce((x,y)=>x+y,0),0);
   Object.keys(regG).sort((a,b)=>sortMode==='az'?a.localeCompare(b):regW2(b)-regW2(a)).forEach(r=>{
-    L+='<div class="crreg">'+esc(r)+'</div>';
+    L+='<div class="crreg">'+esc(regFull(r))+'</div>';
     regG[r].sort(([a,ma],[b,mb])=>sortMode==='az'?a.localeCompare(b):Object.values(mb).reduce((x,y)=>x+y,0)-Object.values(ma).reduce((x,y)=>x+y,0))
       .forEach(([k,m])=>{L+=rowOf(k,m)});
   });
@@ -1944,7 +1964,7 @@ function companyPage(coName){
   if(ghosts.length){
     L+='<div class="crreg">Peers covered \u00b7 zero here</div>';
     ghosts.forEach(k=>{
-      L+='<div class="crrow ghostr2" ondragover="event.preventDefault()" ondrop="dropPerson(event,\''+k.replace(/'/g,"\\'")+'\')"><span class="crcode">'+esc(mxCC(k))+'</span><span class="crname">'+esc(k)+'</span><button class="rsrch" style="justify-self:end" onclick="openResearch(\''+c.v.replace(/'/g,"\\'")+'\',\''+k.replace(/'/g,"\\'")+'\',\''+c.co.replace(/'/g,"\\'")+'\')">\u26a1</button></div>';
+      L+='<div class="crrow ghostr2" ondragover="event.preventDefault()" ondrop="dropPerson(event,\''+k.replace(/'/g,"\\'")+'\')">'+cflag(k)+'<span class="crname">'+esc(k)+'</span><button class="rlink" onclick="openResearch(\''+c.v.replace(/'/g,"\\'")+'\',\''+k.replace(/'/g,"\\'")+'\',\''+c.co.replace(/'/g,"\\'")+'\')">\u26a1 Research</button></div>';
     });
   }
   L+='</div>';

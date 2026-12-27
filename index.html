@@ -37,7 +37,15 @@ details.dw>summary .chev{font-family:var(--font-mono);color:var(--wc-blue-d50);f
 details.dw[open]>summary .chev{transform:rotate(90deg)}
 details.dw>summary .dwlayer{font-size:.62rem;text-transform:uppercase;letter-spacing:.08em;font-weight:700;color:var(--wc-blue-d25);font-family:var(--font-display)}
 details.dw>summary .dwpeek{font-family:var(--font-body);font-weight:400;font-size:.78rem;color:var(--wc-text-2)}
-details.dw .dwb{padding:4px 14px 12px;font-size:.87rem}
+details.dw .dwb{padding:4px 14px 12px;font-size:.87rem;overflow-wrap:break-word}
+.tabwrap{padding:4px 14px 24px}
+.tpanel{background:var(--wc-surface);border:1px solid var(--wc-border);border-radius:8px;padding:20px 24px;margin:12px 0;font-family:var(--font-body);font-size:.88rem;line-height:1.6;overflow-wrap:break-word}
+.tpanel .tpt{font-family:var(--font-display);font-weight:700;font-size:1.05rem;margin-bottom:2px}
+.tpanel .tps{font-family:var(--font-body);font-size:.78rem;color:var(--wc-text-2);margin-bottom:12px}
+.tpanel .diagblk{padding:14px 18px;margin:12px 0}
+.tpanel .probrow{padding:9px 0;line-height:1.55}
+.tpanel .sigrow{padding:10px 0;line-height:1.55}
+.srcl{color:var(--wc-blue-d50);font-weight:600;text-decoration:none;border-bottom:1px dotted var(--wc-blue-l60);white-space:nowrap}
 .fitrow{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
 .fitbox{border:1px solid var(--wc-border);border-radius:6px;padding:4px 10px;background:var(--wc-surface-blue);font-size:.74rem;color:var(--wc-text-2)}
 .fitbox b{font-family:var(--font-mono);font-size:1rem;color:var(--wc-blue-d50);margin-right:4px}
@@ -349,17 +357,19 @@ body:has(.selbar) #gnav .mxnav{bottom:64px}
 .segtab .n{font-family:var(--font-mono);font-weight:600;margin-left:4px}
 .segtab.on{background:var(--wc-blue-l80);border-color:var(--wc-blue);color:var(--wc-blue-d50)}
 .crail{display:flex;flex-direction:column;gap:2px;margin:8px 0;padding:0 14px}
-.crreg{margin:14px 0 4px;padding:0 10px 0 18px;font-family:var(--font-display);font-weight:700;font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--wc-text-2)}
+.crreg{margin:16px 0 5px;padding:0 10px 0 18px;font-family:var(--font-display);font-weight:700;font-size:.74rem;letter-spacing:.09em;text-transform:uppercase;color:var(--wc-dark)}
 .crrow{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:2px 8px;align-items:center;padding:5px 10px;border:1px solid transparent;border-left:3px solid transparent;border-radius:6px;cursor:pointer}
 .crrow:hover{background:var(--wc-surface-blue)}
 .crrow.on{background:var(--wc-blue-l80);border-left-color:var(--wc-blue)}
 .crrow.on .crname{color:var(--wc-blue-d50)}
 .crcode{font-family:var(--font-mono);font-size:.68rem;font-weight:600;color:var(--wc-text-2)}
-.crname{font-family:var(--font-display);font-weight:600;font-size:.84rem;display:flex;gap:8px;align-items:center;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cflag{width:20px;height:14px;border-radius:2px;object-fit:cover;box-shadow:0 0 0 1px var(--wc-border);margin-top:2px}
+.crrow.ghostr2 .cflag{opacity:.45}
+.crname{font-family:var(--font-display);font-weight:600;font-size:.8rem;display:flex;gap:8px;align-items:center;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .crhq{font-size:.58rem;letter-spacing:.07em;text-transform:uppercase;color:var(--wc-text-3);font-family:var(--font-display);font-weight:700}
 .crbadge{font-family:var(--font-mono);font-weight:600;font-size:.72rem;background:var(--wc-blue-l80);color:var(--wc-blue-d50);border-radius:999px;padding:2px 9px;justify-self:end}
 .crrow.on .crbadge{background:var(--wc-surface)}
-.crsub{grid-column:2/4;font-size:.68rem;color:var(--wc-text-2)}
+.crsub{grid-column:2/4;font-family:var(--font-body);font-size:.7rem;color:var(--wc-text-2)}
 .crsub i{font-style:normal;color:var(--wc-text-3);padding:0 2px}
 .crrow.ghostr2{border:1px dashed var(--wc-border)}
 .crrow.ghostr2 .crname{color:var(--wc-text-3)}
@@ -393,6 +403,10 @@ body:has(.selbar) #gnav .mxnav{bottom:64px}
 .rsrch{align-self:flex-start;font-family:var(--font-display);font-weight:600;font-size:.7rem;padding:4px 10px;border-radius:4px;border:1px solid var(--wc-yellow);background:var(--wc-yellow-l80);color:var(--wc-yellow-d50);cursor:pointer}
 .tile.ghost{opacity:.75;border-style:dashed;cursor:default}
 .tile.ghost .tt{color:var(--wc-text-3)}
+.rlink{background:none;border:none;padding:0;font-family:var(--font-display);font-weight:700;font-size:.74rem;color:var(--wc-yellow-d25);cursor:pointer;white-space:nowrap;justify-self:end;margin-left:auto}
+.rlink:hover{color:var(--wc-yellow-d50)}
+.tile.ghost.gh2{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.tile.ghost.gh2 .tt{margin:0}
 .secttl{max-width:1240px;margin:36px auto 0;padding:0 18px;font-family:var(--font-display);font-weight:700;font-size:1.3rem;letter-spacing:-.01em}
 .secttl .n{font-family:var(--font-mono);font-weight:500;color:var(--wc-text-2);font-size:.76rem}
 .secttl.warn{color:var(--wc-yellow-d50)}
@@ -531,7 +545,7 @@ body:has(.selbar) #gnav .mxnav{bottom:64px}
     <div class="err" id="l-err"></div>
   </div>
 </div>
-<script src="app.js?v=53"></script>
+<script src="app.js?v=54"></script>
 <script>
 /* Navigation chrome: history integration, in-app Back, Top, Refresh. */
 function toTop(){
