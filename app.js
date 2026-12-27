@@ -214,6 +214,12 @@ function renderCrumbs(){
   const c=document.getElementById('crumbs');
   let h='<button class="crumb" onclick="home()">Home</button>';
   const add=(label,fn,last)=>{h+='<span class="sep">\u203a</span><button class="crumb" '+(last?'disabled':'onclick="'+fn+'"')+'>'+esc(label)+'</button>'};
+  if(MXON&&!SETON&&MX.tab==='matrix'){
+    add('Market','mxLevelTop()',MX.level==='top');
+    if(MX.level!=='top'&&MX.vt) add(MX.vt,'mxLevelVert()',MX.level==='vert');
+    if(MX.level!=='top'&&MX.level!=='vert'&&MX.seg) add(MX.seg,'',true);
+    c.innerHTML=h; return;
+  }
   const parts=[];
   if(axis==='v'&&path.bv) parts.push(['bv',path.bv]);
   if(axis==='v'&&path.v!==null) parts.push(['v',path.v]);
@@ -488,7 +494,7 @@ async function loadOps(){
   OPSTAT={intents:sum,assignments:(ar.data||[]).length,camps:Object.values(g).sort((a,b)=>b.last.localeCompare(a.last))};
   if(SETON)render();
 }
-const APPV='36';
+const APPV='37';
 let SSRT={fin:['name',1],drv:['name',1],deal:['signed_on',-1]};
 function setSrt(t,k){ const c=SSRT[t]; SSRT[t]=(c[0]===k)?[k,-c[1]]:[k,(k==='name'||k==='company_name')?1:-1]; render() }
 function thSort(t,k,lb,num){ const c=SSRT[t]; const on=c[0]===k; return '<th'+(num?' class="tnum"':'')+'><button class="thb'+(on?' on':'')+'" onclick="setSrt(\''+t+'\',\''+k+'\')">'+lb+(on?(c[1]>0?' \u25b4':' \u25be'):'')+'</button></th>' }
@@ -628,9 +634,23 @@ const MXMEA=new Set(['Turkey','T\u00fcrkiye','United Arab Emirates','Saudi Arabi
 function regionOf(cn){ const r=REGION_OF[cn]; if(r)return r==='MEA'?'MEA-T':(r==='Europe'?'EU':r); if(MXEU.has(cn))return 'EU'; if(MXNA.has(cn))return 'NA'; if(MXLATAM.has(cn))return 'LATAM'; if(MXMEA.has(cn))return 'MEA-T'; return 'APAC' }
 const MXCC={'United States':'USA','United Kingdom':'GBR','Netherlands':'NED','Germany':'GER','France':'FRA','Spain':'ESP','Italy':'ITA','Switzerland':'SUI','Belgium':'BEL','Austria':'AUT','Sweden':'SWE','Denmark':'DEN','Finland':'FIN','Norway':'NOR','Poland':'POL','Czech Republic':'CZE','Czechia':'CZE','Ireland':'IRL','Portugal':'POR','Romania':'ROU','Greece':'GRE','Hungary':'HUN','Slovakia':'SVK','Slovenia':'SLO','Croatia':'CRO','Bulgaria':'BUL','Lithuania':'LTU','Latvia':'LAT','Estonia':'EST','Luxembourg':'LUX','Turkey':'TUR','Ukraine':'UKR','Serbia':'SRB','Iceland':'ISL','Canada':'CAN','Mexico':'MEX','Brazil':'BRA','Argentina':'ARG','Chile':'CHI','Colombia':'COL','Peru':'PER','United Arab Emirates':'UAE','Saudi Arabia':'KSA','Qatar':'QAT','Kuwait':'KUW','Oman':'OMA','Bahrain':'BRN','Israel':'ISR','Egypt':'EGY','South Africa':'RSA','Morocco':'MAR','Nigeria':'NGR','Kenya':'KEN','Algeria':'ALG','Ivory Coast':'CIV','C\u00f4te d\u2019Ivoire':'CIV','Senegal':'SEN','Gabon':'GAB','Cameroon':'CMR','Ghana':'GHA','DR Congo':'COD','Congo':'CGO','Tunisia':'TUN','Japan':'JPN','South Korea':'KOR','Korea':'KOR','India':'IND','China':'CHN','Singapore':'SGP','Australia':'AUS','New Zealand':'NZL','Thailand':'THA','Malaysia':'MAS','Indonesia':'INA','Vietnam':'VIE','Philippines':'PHI','Taiwan':'TWN','Hong Kong':'HKG'};
 function mxCC(cn){ return cn===HQK?'HQ':(MXCC[cn]||cn.slice(0,3)) }
-function mxToggle(){ MXON=!MXON; SETON=false; MX.sel=null; MX.tab='matrix'; MX.level='top'; render() }
+function vtOfSeg(sg){ const x=SEGLIST.find(z=>z.name===sg); return (x&&x.vertical_name)||segVtMap(fcos())[sg]||'Unmapped' }
+/* the matrix button is a mode toggle on the current node (convergence stage 2) */
+function mxToggle(){
+  SETON=false; MX.sel=null; MX.tab='matrix';
+  if(!MXON){
+    MXON=true;
+    if(path.v!==null){ MX.vt=vtOfSeg(path.v); MX.seg=path.v; MX.level='seg'; }
+    else if(path.bv){ MX.vt=path.bv; MX.level='vert'; }
+    else MX.level='top';
+  } else {
+    MXON=false; axis='v';
+    path={v:(MX.level==='seg'?MX.seg:null),cn:null,co:null,rf:null,bv:(MX.level==='top'?null:MX.vt)};
+  }
+  render();
+}
 function mxBtnSync(){ const b=document.getElementById('mxbtn'); if(b)b.classList.toggle('on',MXON);
-  const cr=document.getElementById('crumbs'); if(cr)cr.style.display=MXON?'none':'';
+  const cr=document.getElementById('crumbs'); if(cr)cr.style.display=(MXON&&!(MX.tab==='matrix'&&!SETON))?'none':'';
   const g=document.getElementById('gnav'); if(g)g.innerHTML=mxNav() }
 function mxQ(s){ return (s||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'") }
 function mxPpl(c,cn){ const m=c.byc[cn]; return m?Object.values(m).reduce((a,b)=>a+b,0):0 }
