@@ -489,11 +489,11 @@ async function refreshData(){
 }
 (function(){
   var base=render, pop=false, lastK=keyOf();
-  function keyOf(){return axis+'|'+(path.v||'')+'|'+(path.cn||'')+'|'+(path.co||'')+'|'+(path.rf||'')}
-  function label(){return path.co||((axis==='v'&&path.cn)?path.cn:null)||path.v||path.cn||path.rf||'Home'}
+  function keyOf(){return axis+'|'+(NAV.node.v||'')+'|'+(NAV.node.cn||'')+'|'+(NAV.node.co||'')+'|'+(NAV.node.rf||'')}
+  function label(){return NAV.node.co||((axis==='v'&&NAV.node.cn)?NAV.node.cn:null)||NAV.node.v||NAV.node.cn||NAV.node.rf||'Home'}
   window.render=function(){
     base();
-    var ah=(path.v===null&&path.cn===null&&path.co===null&&!path.rf);
+    var ah=(NAV.node.v===null&&NAV.node.cn===null&&NAV.node.co===null&&!NAV.node.rf);
     if(!ah){
       var cb=document.getElementById('crumbs');
       if(cb){
@@ -509,17 +509,17 @@ async function refreshData(){
     if(pop){lastK=k;pop=false;return}
     if(k!==lastK){
       var from=(history.state&&history.state.self)?history.state.self:'Home';
-      history.pushState({p:{v:path.v,cn:path.cn,co:path.co,rf:path.rf},a:axis,from:from,self:label()},'');
+      history.pushState({p:{v:NAV.node.v,cn:NAV.node.cn,co:NAV.node.co,rf:NAV.node.rf,bv:NAV.node.bv},a:axis,from:from,self:label()},'');
       lastK=k;
       var cb2=document.getElementById('crumbs');
       var bb=cb2&&cb2.querySelector('.backb');
       if(bb)bb.textContent='← Back to '+from;
     }
   };
-  history.replaceState({p:{v:path.v,cn:path.cn,co:path.co,rf:path.rf},a:axis,from:'Home',self:label()},'');
+  history.replaceState({p:{v:NAV.node.v,cn:NAV.node.cn,co:NAV.node.co,rf:NAV.node.rf,bv:NAV.node.bv},a:axis,from:'Home',self:label()},'');
   window.addEventListener('popstate',function(e){
     if(!e.state||!e.state.p)return;
-    path={v:e.state.p.v,cn:e.state.p.cn,co:e.state.p.co,rf:e.state.p.rf};
+    NAV.node={v:e.state.p.v,cn:e.state.p.cn,co:e.state.p.co,rf:e.state.p.rf,bv:e.state.p.bv||null};
     axis=e.state.a||'v';
     pop=true; window.render();
   });
