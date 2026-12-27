@@ -62,7 +62,7 @@ let mapCountry='';
 let TARGET=['Netherlands','Germany','France','Spain','Italy','United Kingdom','Switzerland','Belgium','Austria','Sweden','Denmark','Finland','Norway','Poland','Czech Republic','Ireland','Portugal','Romania','United States'];
 let REGION_OF={};
 /* region labels come from target_countries; sections rank by weight or A-Z */
-function regSep(r,meta){return '<div class="regsep"><span style="font-family:var(--font-display);font-weight:700;font-size:12.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--wc-dark);white-space:nowrap">'+esc(r)+'</span><span class="n" style="white-space:nowrap">'+meta+'</span><span style="flex:1;min-width:16px;height:1px;background:var(--wc-border-soft)"></span></div>'}
+function regSep(r,meta){return '<div class="regsep"><span class="rname">'+esc(r)+'</span><span class="n" style="white-space:nowrap">'+meta+'</span><span style="flex:1;min-width:16px;height:1px;background:var(--wc-border-soft)"></span></div>'}
 function groupRegions(ents){const g={};ents.forEach(e=>{(g[regionOf(e[0])]=g[regionOf(e[0])]||[]).push(e)});let rs=Object.keys(g);const az=(typeof sortMode!=='undefined'&&sortMode==='az');rs.sort((a,b)=>az?a.localeCompare(b):((g[b].length-g[a].length)||a.localeCompare(b)));return rs.map(r=>[r,g[r]])}
 /* China sits outside the target scope; its tiles stay off every country view */
 const SKIPC=new Set(['China']);
@@ -542,7 +542,7 @@ async function loadOps(){
   OPSTAT={intents:sum,assignments:(ar.data||[]).length,camps:Object.values(g).sort((a,b)=>b.last.localeCompare(a.last))};
   if(NAV.set)render();
 }
-const APPV='52';
+const APPV='53';
 let SSRT={fin:['name',1],drv:['name',1],deal:['signed_on',-1]};
 function setSrt(t,k){ const c=SSRT[t]; SSRT[t]=(c[0]===k)?[k,-c[1]]:[k,(k==='name'||k==='company_name')?1:-1]; render() }
 function thSort(t,k,lb,num){ const c=SSRT[t]; const on=c[0]===k; return '<th'+(num?' class="tnum"':'')+'><button class="thb'+(on?' on':'')+'" onclick="setSrt(\''+t+'\',\''+k+'\')">'+lb+(on?(c[1]>0?' \u25b4':' \u25be'):'')+'</button></th>' }
@@ -895,7 +895,7 @@ function mxTopView(){
   cos.forEach(c=>{ vtT[c.vt||'Unmapped']=1 });
   VLIST.forEach(v=>{ if(!(v in vtT))vtT[v]=1 });
   let vts=mxRowSort(Object.keys(vtT),k=>nodeStats({vt:k}).ppl);
-  vts=vts.filter(g=>g!=='Unmapped').concat(vts.indexOf('Unmapped')>=0?['Unmapped']:[]);
+  vts=vts.filter(g=>g!=='Unmapped'&&g!=='Miscellaneous').concat(vts.indexOf('Miscellaneous')>=0?['Miscellaneous']:[]).concat(vts.indexOf('Unmapped')>=0?['Unmapped']:[]);
   const tot=nodeStats({});
   const ppl=tot.ppl;
   const segsAll=tot.segs;
@@ -928,7 +928,7 @@ function mxVertView(){
   let vts=[...new Set(cos.map(c=>c.vt||'Unmapped'))];
   const vtPpl=g=>nodeStats({vt:g}).ppl;
   vts.sort((a,b)=>vtPpl(b)-vtPpl(a));
-  vts=vts.filter(g=>g!=='Unmapped').concat(vts.indexOf('Unmapped')>=0?['Unmapped']:[]);
+  vts=vts.filter(g=>g!=='Unmapped'&&g!=='Miscellaneous').concat(vts.indexOf('Miscellaneous')>=0?['Miscellaneous']:[]).concat(vts.indexOf('Unmapped')>=0?['Unmapped']:[]);
   if(vts.indexOf(NAV.node.bv)<0&&VLIST.indexOf(NAV.node.bv)>=0)vts.push(NAV.node.bv);
   if(!vts.length&&!VLIST.length) return mxTopView();
   if(!NAV.node.bv||vts.indexOf(NAV.node.bv)<0) NAV.node.bv=vts[0];
@@ -1145,7 +1145,7 @@ function mxMatrixView(){
   let vts=[...new Set(cos.map(c=>c.vt||'Unmapped'))];
   const vtPpl=g=>cos.filter(c=>(c.vt||'Unmapped')===g).reduce((a,c)=>a+c.n,0);
   vts.sort((a,b)=>vtPpl(b)-vtPpl(a));
-  vts=vts.filter(g=>g!=='Unmapped').concat(vts.indexOf('Unmapped')>=0?['Unmapped']:[]);
+  vts=vts.filter(g=>g!=='Unmapped'&&g!=='Miscellaneous').concat(vts.indexOf('Miscellaneous')>=0?['Miscellaneous']:[]).concat(vts.indexOf('Unmapped')>=0?['Unmapped']:[]);
   if(!vts.length) return '<div class="mx2"><div class="mxh1">Matrix</div><div class="mxsub">The filtered set holds no companies.</div></div>';
   if(!NAV.node.bv||vts.indexOf(NAV.node.bv)<0) NAV.node.bv=vts[0];
   const inVt=cos.filter(c=>(c.vt||'Unmapped')===NAV.node.bv);
@@ -1477,7 +1477,7 @@ function tilesVertical(){
   gs=sortNames(gs,g=>nodeStats({vt:g}).ppl);
   if(focusMode&&FAVS.vertical.size) gs=gs.filter(g=>FAVS.vertical.has(g)||fcos().some(c=>(c.vt||'Unmapped')===g&&FAVS.vertical.has(c.v)));
   else gs=favFirst(gs,'vertical');
-  gs=gs.filter(g=>g!=='Unmapped').concat(gs.indexOf('Unmapped')>=0?['Unmapped']:[]);
+  gs=gs.filter(g=>g!=='Unmapped'&&g!=='Miscellaneous').concat(gs.indexOf('Miscellaneous')>=0?['Miscellaneous']:[]).concat(gs.indexOf('Unmapped')>=0?['Unmapped']:[]);
   let h='<div class="secttl">Verticals</div><div class="grid">';
   gs.forEach(g=>{
     const s=nodeStats({vt:g});

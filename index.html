@@ -349,7 +349,7 @@ body:has(.selbar) #gnav .mxnav{bottom:64px}
 .segtab .n{font-family:var(--font-mono);font-weight:600;margin-left:4px}
 .segtab.on{background:var(--wc-blue-l80);border-color:var(--wc-blue);color:var(--wc-blue-d50)}
 .crail{display:flex;flex-direction:column;gap:2px;margin:8px 0;padding:0 14px}
-.crreg{margin:12px 0 4px;padding:0 10px;font-family:var(--font-display);font-weight:700;font-size:.66rem;letter-spacing:.09em;text-transform:uppercase;color:var(--wc-text-2)}
+.crreg{margin:14px 0 4px;padding:0 10px 0 18px;font-family:var(--font-display);font-weight:700;font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--wc-text-2)}
 .crrow{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:2px 8px;align-items:center;padding:5px 10px;border:1px solid transparent;border-left:3px solid transparent;border-radius:6px;cursor:pointer}
 .crrow:hover{background:var(--wc-surface-blue)}
 .crrow.on{background:var(--wc-blue-l80);border-left-color:var(--wc-blue)}
@@ -393,7 +393,7 @@ body:has(.selbar) #gnav .mxnav{bottom:64px}
 .rsrch{align-self:flex-start;font-family:var(--font-display);font-weight:600;font-size:.7rem;padding:4px 10px;border-radius:4px;border:1px solid var(--wc-yellow);background:var(--wc-yellow-l80);color:var(--wc-yellow-d50);cursor:pointer}
 .tile.ghost{opacity:.75;border-style:dashed;cursor:default}
 .tile.ghost .tt{color:var(--wc-text-3)}
-.secttl{max-width:1240px;margin:34px auto 0;padding:0 18px;font-family:var(--font-display);font-weight:700;font-size:1.05rem}
+.secttl{max-width:1240px;margin:36px auto 0;padding:0 18px;font-family:var(--font-display);font-weight:700;font-size:1.3rem;letter-spacing:-.01em}
 .secttl .n{font-family:var(--font-mono);font-weight:500;color:var(--wc-text-2);font-size:.76rem}
 .secttl.warn{color:var(--wc-yellow-d50)}
 .topbtn{position:fixed;right:14px;bottom:12px;z-index:46;font-family:var(--font-display);font-weight:600;font-size:.78rem;padding:9px 16px;border-radius:999px;border:1px solid var(--wc-border);background:var(--wc-surface);box-shadow:0 4px 16px rgba(0,0,0,.12);cursor:pointer;color:var(--wc-blue-d50)}
@@ -406,7 +406,7 @@ body:has(.selbar) #gnav .mxnav{bottom:64px}
 /* company page */
 .copage{max-width:980px;margin:18px auto;padding:0 18px}
 .cohead{background:var(--wc-surface);border:1px solid var(--wc-border);border-radius:6px;box-shadow:0 2px 12px rgba(0,0,0,.04);padding:14px 16px}
-.cohead .nm{font-family:var(--font-display);font-weight:700;font-size:1.15rem;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.cohead .nm{font-family:var(--font-display);font-weight:700;font-size:1.45rem;letter-spacing:-.01em;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .playtag{font-family:var(--font-mono);font-size:.64rem;font-weight:600;padding:2px 8px;border-radius:3px}
 .playtag.A{background:var(--wc-blue-l80);color:var(--wc-blue-d50)} .playtag.S{background:var(--wc-turq-l80);color:var(--wc-turq-d25)}
 .cohead .meta{font-size:.78rem;color:var(--wc-text-2);margin-top:2px}
@@ -437,8 +437,9 @@ body:has(.selbar) #gnav .mxnav{bottom:64px}
 .cocard:hover{box-shadow:0 4px 16px rgba(0,0,0,.08)}
 .cocard .nm{font-family:var(--font-display);font-weight:600;font-size:.9rem;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .cocard .meta{font-size:.72rem;color:var(--wc-text-2)}
-.regsep{display:flex;align-items:center;gap:10px;max-width:1240px;margin:28px auto 12px;padding:0 18px;min-width:0}
-.vcol .regsep{max-width:none;margin:22px 0 10px;padding:0 22px}
+.regsep{display:flex;align-items:center;gap:10px;max-width:1240px;margin:26px auto 12px;padding:0 18px 0 28px;min-width:0}
+.regsep .rname{font-family:var(--font-display);font-weight:700;font-size:.8rem;letter-spacing:.09em;text-transform:uppercase;color:var(--wc-dark);white-space:nowrap}
+.vcol .regsep{max-width:none;margin:20px 0 10px;padding:0 22px 0 32px}
 .cocard.ghostadd{border:1.5px dashed var(--wc-border);background:none;cursor:pointer;display:flex;flex-direction:column;justify-content:center}
 .cocard.ghostadd .nm{color:var(--wc-text-2)}
 .cocard.ghostadd .meta{color:var(--wc-text-3)}
@@ -530,7 +531,7 @@ body:has(.selbar) #gnav .mxnav{bottom:64px}
     <div class="err" id="l-err"></div>
   </div>
 </div>
-<script src="app.js?v=52"></script>
+<script src="app.js?v=53"></script>
 <script>
 /* Navigation chrome: history integration, in-app Back, Top, Refresh. */
 function toTop(){
