@@ -496,7 +496,7 @@ async function loadOps(){
   OPSTAT={intents:sum,assignments:(ar.data||[]).length,camps:Object.values(g).sort((a,b)=>b.last.localeCompare(a.last))};
   if(SETON)render();
 }
-const APPV='29';
+const APPV='30';
 let SSRT={fin:['name',1],drv:['name',1],deal:['signed_on',-1]};
 function setSrt(t,k){ const c=SSRT[t]; SSRT[t]=(c[0]===k)?[k,-c[1]]:[k,(k==='name'||k==='company_name')?1:-1]; render() }
 function thSort(t,k,lb,num){ const c=SSRT[t]; const on=c[0]===k; return '<th'+(num?' class="tnum"':'')+'><button class="thb'+(on?' on':'')+'" onclick="setSrt(\''+t+'\',\''+k+'\')">'+lb+(on?(c[1]>0?' \u25b4':' \u25be'):'')+'</button></th>' }
@@ -1170,6 +1170,50 @@ function mxCampsView(){
   h+='</div>';
   return h;
 }
+let EDM=null;
+function editSeg(sg){ const row=SEGLIST.find(x=>x.name===sg)||{}; EDM={kind:'segment',orig:sg,vt:row.vertical_name||'Unmapped',desc:''}; render(); }
+function editVert(vt){ EDM={kind:'vertical',orig:vt,desc:''}; render();
+  sb.from('verticals').select('description').eq('name',vt).maybeSingle().then(r=>{
+    if(EDM&&EDM.kind==='vertical'&&EDM.orig===vt){ EDM.desc=(r.data&&r.data.description)||''; const e=document.getElementById('ed-desc'); if(e&&!e.value)e.value=EDM.desc; } });
+}
+function edmModal(){
+  if(!EDM)return '';
+  let h='<div class="vmask" onclick="if(event.target===this){EDM=null;render()}"><div class="vmodal" role="dialog" aria-label="Edit record">';
+  h+='<div class="vmh"><span>'+(EDM.kind==='segment'?'Edit segment':'Edit vertical')+'</span><span class="vmreq">* = Required</span></div>';
+  h+='<div class="vmsect">Information</div><div class="vmgrid">';
+  h+='<div class="vmf wide"><label><b class="req">*</b> Name</label><input id="ed-name" value="'+esc(EDM.orig)+'" onkeydown="event.stopPropagation()"></div>';
+  if(EDM.kind==='segment'){
+    h+='<div class="vmf wide"><label><b class="req">*</b> Vertical</label><select id="ed-vt" onchange="if(this.value===\'__new__\'){this.style.display=\'none\';var n=document.getElementById(\'ed-vtnew\');n.style.display=\'block\';n.focus()}">'+VLIST.map(v=>'<option'+(v===EDM.vt?' selected':'')+'>'+esc(v)+'</option>').join('')+'<option value="__new__">+ New vertical\u2026</option></select><input id="ed-vtnew" style="display:none;margin-top:6px" onkeydown="event.stopPropagation()"></div>';
+  } else {
+    h+='<div class="vmf wide"><label>Description</label><textarea id="ed-desc" rows="3" onkeydown="event.stopPropagation()">'+esc(EDM.desc||'')+'</textarea></div>';
+  }
+  h+='</div><div class="vmfoot"><button class="vbtn ghost" onclick="EDM=null;render()">Cancel</button><button class="vbtn main" onclick="edmSave()">Save</button></div>';
+  return h+'</div></div>';
+}
+async function edmSave(){
+  if(!EDM)return;
+  const kind=EDM.kind, orig=EDM.orig;
+  const nn=(document.getElementById('ed-name').value||'').trim();
+  if(!nn){flash('Complete the name field.');return}
+  if(kind==='segment'){
+    let vt=document.getElementById('ed-vt').value;
+    if(vt==='__new__'){ vt=(document.getElementById('ed-vtnew').value||'').trim(); if(!vt){flash('Name the new vertical.');return}
+      const r0=await sb.from('verticals').insert({name:vt,qa_status:'draft',updated_by:'cockpit edit'});
+      if(r0.error&&r0.error.code!=='23505'){flash('save failed: '+r0.error.message);return} }
+    let cur=orig;
+    if(nn!==orig){ const r=await sb.rpc('rename_segment',{p_old:orig,p_new:nn}); if(r.error){flash('rename failed: '+r.error.message);return} cur=nn; }
+    if(vt!==EDM.vt){
+      const r1=await sb.from('segments').update({vertical_name:vt}).eq('name',cur); if(r1.error){flash('save failed: '+r1.error.message);return}
+      const r2=await sb.from('companies').update({vertical:vt}).eq('segment_name',cur); if(r2.error){flash('companies update failed: '+r2.error.message);return} }
+    if(path.v===orig)path.v=nn;
+  } else {
+    if(nn!==orig){ const r=await sb.rpc('rename_vertical',{p_old:orig,p_new:nn}); if(r.error){flash('rename failed: '+r.error.message);return} }
+    const d=(document.getElementById('ed-desc').value||'').trim();
+    const r3=await sb.from('verticals').update({description:d,updated_by:'cockpit edit'}).eq('name',nn); if(r3.error){flash('save failed: '+r3.error.message);return}
+    if(path.bv===orig)path.bv=nn;
+  }
+  EDM=null; flash('saved'); await loadData(); render();
+}
 function render(){
   renderCrumbs();
   const st=document.getElementById('stage');
@@ -1180,13 +1224,13 @@ function render(){
   const mxNarrow=window.matchMedia('(max-width:900px)').matches;
   st.style.overflow=(view==='tiles'&&!atHome&&!mxNarrow)?'hidden':'';
   if(path.co!==null){ st.innerHTML=companyPage(path.co); return }
-  if(axis==='v'&&path.bv&&path.v===null&&path.cn===null){ st.innerHTML=bvPage(path.bv); return }
+  if(axis==='v'&&path.bv&&path.v===null&&path.cn===null){ st.innerHTML=bvPage(path.bv)+edmModal(); return }
   if(atHome){
     st.innerHTML='<div id="sec-v">'+tilesVertical()+'</div><div id="sec-cn">'+tilesCountryAll()+'</div><div id="sec-rf">'+tilesRoles()+'</div>';
     return;
   }
   if(axis==='v'){
-    if(path.cn===null){ st.innerHTML=vertPage(path.v); return }
+    if(path.cn===null){ st.innerHTML=vertPage(path.v)+edmModal(); return }
     st.innerHTML=companyList(path.v,path.cn); return;
   }
   if(axis==='cn'){
@@ -1235,7 +1279,7 @@ function tilesVertical(){
 function bvPage(g){
   const cos=fcos().filter(c=>(c.vt||'Unmapped')===g);
   const ss=sortNames(bvSegs(g).slice(),v=>vertStats(v).ppl);
-  let L='<div class="secttl">'+esc(g)+' \u00b7 segments</div><div class="grid">';
+  let L='<div class="secttl">'+esc(g)+' \u00b7 segments <button class="rsrch" style="margin-left:10px;vertical-align:2px" onclick="editVert(\''+mxQ(g)+'\')">\u270e Edit vertical</button></div><div class="grid">';
   ss.forEach(v=>{
     const s=vertStats(v);
     L+='<div class="tile" role="button" tabindex="0" onclick="go({v:\''+v.replace(/'/g,"\\'")+'\'})"><div class="tt">'+icon(v)+esc(v)+'</div>'+
@@ -1345,7 +1389,7 @@ function vertPage(v){
       const s=byC[k]=byC[k]||{ppl:0,cos:new Set(),seq:0,fo:0};
       s.ppl++; if(INSEQ.includes(p.st))s.seq++; });
   });
-  let L=icpPanel(v)+signalsPanel(v)+'<div class="secttl">'+esc(v)+' \u00b7 countries</div>';
+  let L=icpPanel(v)+signalsPanel(v)+'<div class="secttl">'+esc(v)+' \u00b7 countries <button class="rsrch" style="margin-left:10px;vertical-align:2px" onclick="editSeg(\''+mxQ(v)+'\')">\u270e Edit segment</button></div>';
   groupRegions(sortEnt(Object.entries(byC),s=>s.ppl)).forEach(([r,ents])=>{
     L+=regSep(r,ents.length+(ents.length===1?' country':' countries'))+'<div class="grid">';
     ents.forEach(([cn,s])=>{
@@ -1403,7 +1447,9 @@ function tilesCountryAll(){
   TARGET.filter(t=>!byC[t]&&!SKIPC.has(t)).forEach(t=>{(groups[regionOf(t)]=groups[regionOf(t)]||[]).push([t,null])});
   const cf=FAVS.country;
   let h='<div class="secttl">Countries</div>';
-  const order=REGION_ORDER.concat(Object.keys(groups).filter(r=>REGION_ORDER.indexOf(r)<0));
+  const regW=r=>groups[r].reduce((x,e)=>x+((e[1]&&e[1].ppl)||0),0);
+  let order=Object.keys(groups);
+  order.sort((a,b)=>(sortMode==='az')?a.localeCompare(b):((regW(b)-regW(a))||(groups[b].length-groups[a].length)||a.localeCompare(b)));
   order.forEach(r=>{
     let ent=groups[r]; if(!ent)return;
     if(focusMode&&cf.size){ent=ent.filter(([cn])=>cf.has(cn)); if(!ent.length)return}
