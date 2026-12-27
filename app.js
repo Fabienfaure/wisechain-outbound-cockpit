@@ -499,7 +499,7 @@ async function loadOps(){
   OPSTAT={intents:sum,assignments:(ar.data||[]).length,camps:Object.values(g).sort((a,b)=>b.last.localeCompare(a.last))};
   if(NAV.set)render();
 }
-const APPV='40';
+const APPV='41';
 let SSRT={fin:['name',1],drv:['name',1],deal:['signed_on',-1]};
 function setSrt(t,k){ const c=SSRT[t]; SSRT[t]=(c[0]===k)?[k,-c[1]]:[k,(k==='name'||k==='company_name')?1:-1]; render() }
 function thSort(t,k,lb,num){ const c=SSRT[t]; const on=c[0]===k; return '<th'+(num?' class="tnum"':'')+'><button class="thb'+(on?' on':'')+'" onclick="setSrt(\''+t+'\',\''+k+'\')">'+lb+(on?(c[1]>0?' \u25b4':' \u25be'):'')+'</button></th>' }
@@ -715,18 +715,55 @@ async function mxLoadCamps(){
 }
 function mxLensTab(l){ const here=NAV.mx&&!NAV.set&&NAV.tab==='matrix'; if(here&&NAV.lens===l){ NAV.level='top'; NAV.sel=null; } NAV.lens=l; if(!here){ NAV.set=false; NAV.mx=true; NAV.tab='matrix'; NAV.sel=null; } render() }
 let AIM=null;
-function aiOpen(){ AIM={busy:false,q:'',reply:'',acts:[],err:''}; render(); setTimeout(()=>{const e=document.getElementById('ai-q'); if(e)e.focus()},60) }
+function aiOpen(){ AIM={busy:false,q:'',hist:[],acts:[]}; render(); aiFocus(); }
+function aiFocus(){ setTimeout(()=>{const e=document.getElementById('ai-q'); if(e)e.focus(); const p=document.getElementById('aipanel'); if(p)p.scrollTop=p.scrollHeight;},60) }
+function aiLocal(q){
+  const m=q.match(/^(open|show|go to|goto|find|search)\s+(.+)$/i);
+  const openIntent=!!(m&&/^(open|go to|goto)$/i.test(m[1]));
+  const needle=(m?m[2]:q).toLowerCase().trim();
+  if(needle.length<2)return null;
+  const hits=[];
+  const push=(k,n,sub,extra)=>{ if(hits.length<12)hits.push(Object.assign({k:k,n:n,sub:sub},extra||{})) };
+  VLIST.filter(v=>v.toLowerCase().includes(needle)).slice(0,3).forEach(v=>push('vt',v,'vertical'));
+  SEGLIST.filter(x=>x.name.toLowerCase().includes(needle)).slice(0,4).forEach(x=>push('seg',x.name,'segment \u00b7 '+(x.vertical_name||'Unmapped')));
+  COS.filter(c=>c.co.toLowerCase().includes(needle)).slice(0,6).forEach(c=>push('co',c.co,c.v+' \u00b7 '+c.n+' people'));
+  let pn=0;
+  for(const c of COS){ for(const p of c.ppl){ if(p.n&&p.n.toLowerCase().includes(needle)){ push('p',p.n,(p.t?p.t+' \u00b7 ':'')+c.co,{co:c.co}); pn++; if(pn>=4)break } } if(pn>=4)break }
+  if(!hits.length)return null;
+  if(openIntent){
+    const ex=hits.find(h=>h.n.toLowerCase()===needle)||(hits.length===1?hits[0]:null);
+    if(ex){ aiGoHit(ex.k,ex.n,ex.co||''); return 'nav' }
+    return hits;
+  }
+  if(m)return hits;
+  if(hits.some(h=>h.n.toLowerCase()===needle))return hits;
+  return (q.split(/\s+/).length<=3)?hits:null;
+}
+function aiGoHit(k,n,co){
+  AIM=null; NAV.mx=false; NAV.set=false; axis='v';
+  if(k==='vt'){ NAV.node={v:null,cn:null,co:null,rf:null,bv:n} }
+  else if(k==='seg'){ NAV.node={v:n,cn:null,co:null,rf:null,bv:vtOfSeg(n)} }
+  else { const c=COS.find(x=>x.co===(k==='p'?co:n)); NAV.node={v:(c&&c.v)||null,cn:null,co:(c&&c.co)||n,rf:null,bv:(c&&c.vt)||null} }
+  render();
+}
 async function aiRun(){
   const el=document.getElementById('ai-q'); const q=(el?el.value:'').trim(); if(!q||AIM.busy)return;
-  AIM.q=q; AIM.busy=true; AIM.err=''; AIM.reply=''; AIM.acts=[]; render();
+  AIM.q=''; AIM.hist.push({role:'user',text:q});
+  const local=aiLocal(q);
+  if(local==='nav')return;
+  if(local){ AIM.hist.push({role:'hits',hits:local}); render(); aiFocus(); return }
+  AIM.busy=true; render();
   try{
-    const {data,error}=await sb.functions.invoke('steward',{body:{command:q}});
-    if(error)AIM.err=error.message||'The steward is unreachable.';
-    else if(data&&data.error)AIM.err=data.error;
-    else{ AIM.reply=(data&&data.reply)||'Done.'; AIM.acts=((data&&data.actions)||[]).map(a=>Object.assign({undone:false},a));
-      if(AIM.acts.length)await loadData(); }
-  }catch(e){AIM.err=String(e)}
-  AIM.busy=false; render();
+    const hist=AIM.hist.filter(x=>x.role==='user'||x.role==='ai').slice(0,-1).slice(-8).map(x=>({role:x.role==='ai'?'assistant':'user',content:x.text}));
+    const {data,error}=await sb.functions.invoke('steward',{body:{command:q,history:hist}});
+    if(error)AIM.hist.push({role:'err',text:error.message||'The steward is unreachable.'});
+    else if(data&&data.error)AIM.hist.push({role:'err',text:data.error});
+    else{ AIM.hist.push({role:'ai',text:(data&&data.reply)||'Done.'});
+      const acts=((data&&data.actions)||[]).map(a=>Object.assign({undone:false},a));
+      AIM.acts=AIM.acts.concat(acts);
+      if(acts.length)await loadData(); }
+  }catch(e){AIM.hist.push({role:'err',text:String(e)})}
+  AIM.busy=false; render(); aiFocus();
 }
 async function aiUndo(i){
   const a=AIM.acts[i]; if(!a||a.undone||!a.prev)return;
@@ -747,13 +784,18 @@ function aiActLine(a){
 }
 function aiPanel(){
   if(!AIM)return '';
-  if(!(AIM.busy||AIM.err||AIM.reply||AIM.acts.length))return '';
-  let h='<div class="aipanel">';
-  if(AIM.busy)h+='<div class="aireply">Working\u2026</div>';
-  if(AIM.err)h+='<div class="aireply" style="color:#a91f22">'+esc(AIM.err)+'</div>';
-  if(AIM.reply)h+='<div class="aireply">'+esc(AIM.reply)+'</div>';
+  if(!(AIM.busy||AIM.hist.length||AIM.acts.length))return '';
+  let h='<div class="aipanel" id="aipanel">';
+  AIM.hist.forEach(x=>{
+    if(x.role==='user')h+='<div class="aiu">'+esc(x.text)+'</div>';
+    else if(x.role==='ai')h+='<div class="aireply">'+esc(x.text)+'</div>';
+    else if(x.role==='err')h+='<div class="aireply" style="color:#a91f22">'+esc(x.text)+'</div>';
+    else if(x.role==='hits')x.hits.forEach(t=>{
+      h+='<button class="aihit" onclick="aiGoHit(\''+t.k+'\',\''+mxQ(t.n)+'\',\''+mxQ(t.co||'')+'\')"><b>'+esc(t.n)+'</b><span>'+esc(t.sub)+'</span></button>'; });
+  });
   AIM.acts.forEach((a,i)=>{
     h+='<div class="airow"><span style="flex:1">'+esc(aiActLine(a))+'</span>'+(a.undone?'<span class="vmreq">undone</span>':'<button class="rsrch" onclick="aiUndo('+i+')">\u21a9 Undo</button>')+'</div>'; });
+  if(AIM.busy)h+='<div class="aireply">Working\u2026</div>';
   h+='</div>'; return h;
 }
 function mxNav(){
@@ -1247,7 +1289,8 @@ function edmModal(){
   h+='<div class="vmsect">Information</div><div class="vmgrid">';
   h+='<div class="vmf wide"><label><b class="req">*</b> Name</label><input id="ed-name" value="'+esc(EDM.orig)+'" onkeydown="event.stopPropagation()"></div>';
   if(EDM.kind==='company'){
-    h+='<div class="vmf"><label><b class="req">*</b> Segment</label><input id="ed-seg" list="dl-segs" value="'+esc(EDM.seg)+'" onkeydown="event.stopPropagation()"><datalist id="dl-segs">'+SEGLIST.map(x=>'<option value="'+esc(x.name)+'">').join('')+'</datalist></div>';
+    const segsByVt={}; SEGLIST.forEach(x=>{(segsByVt[x.vertical_name||'Unmapped']=segsByVt[x.vertical_name||'Unmapped']||[]).push(x.name)});
+    h+='<div class="vmf"><label><b class="req">*</b> Segment</label><select id="ed-seg">'+Object.keys(segsByVt).sort().map(vt=>'<optgroup label="'+esc(vt)+'">'+segsByVt[vt].sort().map(n=>'<option'+(n===EDM.seg?' selected':'')+' value="'+esc(n)+'">'+esc(n)+'</option>').join('')+'</optgroup>').join('')+'</select></div>';
     h+='<div class="vmf"><label>HQ country</label><input id="ed-cn" list="dl-ctys" value="'+esc(EDM.cn)+'" onkeydown="event.stopPropagation()"><datalist id="dl-ctys">'+TARGET.map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist></div>';
     h+='<div class="vmf"><label>Parent group</label><input id="ed-pg" value="'+esc(EDM.pg)+'" onkeydown="event.stopPropagation()"></div>';
     h+='<div class="vmf"><label><b class="req">*</b> Play</label><select id="ed-play"><option'+(EDM.play==='ATLAS'?' selected':'')+'>ATLAS</option><option'+(EDM.play==='SENTINEL'?' selected':'')+'>SENTINEL</option></select></div>';
