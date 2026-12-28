@@ -63,8 +63,8 @@ let TARGET=['Netherlands','Germany','France','Spain','Italy','United Kingdom','S
 let REGION_OF={};
 /* region labels come from target_countries; sections rank by weight or A-Z */
 function regSep(r,meta){return '<div class="regsep"><span class="rname">'+esc(regFull(r))+'</span><span class="n" style="white-space:nowrap">'+meta+'</span><span style="flex:1;min-width:16px;height:1px;background:var(--wc-border-soft)"></span></div>'}
-const REGORD={'EU':0,'NA':1,'NORTH AMERICA':1,'LATAM':2,'MEA-T':3,'MEA':3,'APAC':4};
-function regRank(r){ return REGORD[r]!==undefined?REGORD[r]:9 }
+const REGORD={'EU':0,'EUROPE':0,'NA':1,'NORTH AMERICA':1,'LATAM':2,'LATIN AMERICA':2,'MEA-T':3,'MEA':3,'AFRICA':3.5,'MIDDLE EAST, AFRICA & T\u00dcRKIYE':3,'APAC':4,'ASIA PACIFIC':4};
+function regRank(r){ const k=(r||'').toUpperCase(); return REGORD[k]!==undefined?REGORD[k]:9 }
 function groupRegions(ents){const g={};ents.forEach(e=>{(g[regionOf(e[0])]=g[regionOf(e[0])]||[]).push(e)});let rs=Object.keys(g);rs.sort((a,b)=>regRank(a)-regRank(b)||a.localeCompare(b));return rs.map(r=>[r,g[r]])}
 /* China sits outside the target scope; its tiles stay off every country view */
 const SKIPC=new Set(['China']);
@@ -609,7 +609,7 @@ async function loadOps(){
   OPSTAT={intents:sum,assignments:(ar.data||[]).length,camps:Object.values(g).sort((a,b)=>b.last.localeCompare(a.last))};
   if(NAV.set)render();
 }
-const APPV='56';
+const APPV='57';
 let SSRT={fin:['name',1],drv:['name',1],deal:['signed_on',-1]};
 function setSrt(t,k){ const c=SSRT[t]; SSRT[t]=(c[0]===k)?[k,-c[1]]:[k,(k==='name'||k==='company_name')?1:-1]; render() }
 function thSort(t,k,lb,num){ const c=SSRT[t]; const on=c[0]===k; return '<th'+(num?' class="tnum"':'')+'><button class="thb'+(on?' on':'')+'" onclick="setSrt(\''+t+'\',\''+k+'\')">'+lb+(on?(c[1]>0?' \u25b4':' \u25be'):'')+'</button></th>' }
