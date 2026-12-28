@@ -609,7 +609,7 @@ async function loadOps(){
   OPSTAT={intents:sum,assignments:(ar.data||[]).length,camps:Object.values(g).sort((a,b)=>b.last.localeCompare(a.last))};
   if(NAV.set)render();
 }
-const APPV='57';
+const APPV='58';
 let SSRT={fin:['name',1],drv:['name',1],deal:['signed_on',-1]};
 function setSrt(t,k){ const c=SSRT[t]; SSRT[t]=(c[0]===k)?[k,-c[1]]:[k,(k==='name'||k==='company_name')?1:-1]; render() }
 function thSort(t,k,lb,num){ const c=SSRT[t]; const on=c[0]===k; return '<th'+(num?' class="tnum"':'')+'><button class="thb'+(on?' on':'')+'" onclick="setSrt(\''+t+'\',\''+k+'\')">'+lb+(on?(c[1]>0?' \u25b4':' \u25be'):'')+'</button></th>' }
@@ -746,7 +746,7 @@ const MXEU=new Set(['Netherlands','Germany','France','Spain','Italy','United Kin
 const MXNA=new Set(['United States','Canada','Mexico']);
 const MXLATAM=new Set(['Brazil','Argentina','Chile','Colombia','Peru']);
 const MXMEA=new Set(['Turkey','T\u00fcrkiye','United Arab Emirates','Saudi Arabia','Qatar','Kuwait','Oman','Bahrain','Israel','Egypt','South Africa','Morocco','Nigeria','Kenya','Algeria','Tunisia','Ivory Coast','C\u00f4te d\u2019Ivoire','Senegal','Gabon','Cameroon','Ghana','DR Congo','Congo']);
-function regionOf(cn){ const r=REGION_OF[cn]; if(r)return r==='MEA'?'MEA-T':(r==='Europe'?'EU':r); if(MXEU.has(cn))return 'EU'; if(MXNA.has(cn))return 'NA'; if(MXLATAM.has(cn))return 'LATAM'; if(MXMEA.has(cn))return 'MEA-T'; return 'APAC' }
+function regionOf(cn){ const r=REGION_OF[cn]; if(r)return (r==='MEA'||r==='Africa')?'MEA-T':(r==='Europe'?'EU':r); if(MXEU.has(cn))return 'EU'; if(MXNA.has(cn))return 'NA'; if(MXLATAM.has(cn))return 'LATAM'; if(MXMEA.has(cn))return 'MEA-T'; return 'APAC' }
 const MXCC={'United States':'USA','United Kingdom':'GBR','Netherlands':'NED','Germany':'GER','France':'FRA','Spain':'ESP','Italy':'ITA','Switzerland':'SUI','Belgium':'BEL','Austria':'AUT','Sweden':'SWE','Denmark':'DEN','Finland':'FIN','Norway':'NOR','Poland':'POL','Czech Republic':'CZE','Czechia':'CZE','Ireland':'IRL','Portugal':'POR','Romania':'ROU','Greece':'GRE','Hungary':'HUN','Slovakia':'SVK','Slovenia':'SLO','Croatia':'CRO','Bulgaria':'BUL','Lithuania':'LTU','Latvia':'LAT','Estonia':'EST','Luxembourg':'LUX','Turkey':'TUR','Ukraine':'UKR','Serbia':'SRB','Iceland':'ISL','Canada':'CAN','Mexico':'MEX','Brazil':'BRA','Argentina':'ARG','Chile':'CHI','Colombia':'COL','Peru':'PER','United Arab Emirates':'UAE','Saudi Arabia':'KSA','Qatar':'QAT','Kuwait':'KUW','Oman':'OMA','Bahrain':'BRN','Israel':'ISR','Egypt':'EGY','South Africa':'RSA','Morocco':'MAR','Nigeria':'NGR','Kenya':'KEN','Algeria':'ALG','Ivory Coast':'CIV','C\u00f4te d\u2019Ivoire':'CIV','Senegal':'SEN','Gabon':'GAB','Cameroon':'CMR','Ghana':'GHA','DR Congo':'COD','Congo':'CGO','Tunisia':'TUN','Japan':'JPN','South Korea':'KOR','Korea':'KOR','India':'IND','China':'CHN','Singapore':'SGP','Australia':'AUS','New Zealand':'NZL','Thailand':'THA','Malaysia':'MAS','Indonesia':'INA','Vietnam':'VIE','Philippines':'PHI','Taiwan':'TWN','Hong Kong':'HKG'};
 function mxCC(cn){ return cn===HQK?'HQ':(MXCC[cn]||cn.slice(0,3)) }
 const REGFULL={'EU':'Europe','NA':'North America','NORTH AMERICA':'North America','LATAM':'Latin America','MEA-T':'Middle East, Africa & T\u00fcrkiye','MEA':'Middle East, Africa & T\u00fcrkiye','APAC':'Asia Pacific'};
