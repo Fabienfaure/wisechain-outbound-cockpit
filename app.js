@@ -63,7 +63,9 @@ let TARGET=['Netherlands','Germany','France','Spain','Italy','United Kingdom','S
 let REGION_OF={};
 /* region labels come from target_countries; sections rank by weight or A-Z */
 function regSep(r,meta){return '<div class="regsep"><span class="rname">'+esc(regFull(r))+'</span><span class="n" style="white-space:nowrap">'+meta+'</span><span style="flex:1;min-width:16px;height:1px;background:var(--wc-border-soft)"></span></div>'}
-function groupRegions(ents){const g={};ents.forEach(e=>{(g[regionOf(e[0])]=g[regionOf(e[0])]||[]).push(e)});let rs=Object.keys(g);const az=(typeof sortMode!=='undefined'&&sortMode==='az');rs.sort((a,b)=>az?a.localeCompare(b):((g[b].length-g[a].length)||a.localeCompare(b)));return rs.map(r=>[r,g[r]])}
+const REGORD={'EU':0,'NA':1,'NORTH AMERICA':1,'LATAM':2,'MEA-T':3,'MEA':3,'APAC':4};
+function regRank(r){ return REGORD[r]!==undefined?REGORD[r]:9 }
+function groupRegions(ents){const g={};ents.forEach(e=>{(g[regionOf(e[0])]=g[regionOf(e[0])]||[]).push(e)});let rs=Object.keys(g);rs.sort((a,b)=>regRank(a)-regRank(b)||a.localeCompare(b));return rs.map(r=>[r,g[r]])}
 /* China sits outside the target scope; its tiles stay off every country view */
 const SKIPC=new Set(['China']);
 let FAVS={vertical:new Set(),country:new Set()}, focusMode=localStorage.getItem('wc_focus')==='1', UID=null;
@@ -99,6 +101,71 @@ function newSeqFromList(i){
 const DEF_SEQ={'EHS':'ordering','CI / Lean':'van5s','Service / Ops':'van5s','Aftermarket':'aftersales','Operations':'siteinspection','Sales':'aftersales','General Mgmt':'siteinspection'};
 /* Icon set designed by the Lead Factory pass of 9 Dec 2026: 24x24 monoline, stroke 1.5. */
 const ICONS={
+'A&D - Munitions':'M12 3c2 2 2 5 2 8h-4c0-3 0-6 2-8zM10 11v4h4v-4M8 18h8M9 21h6',
+'Aviation Engines & Tooling':'M12 12m-7 0a7 7 0 1014 0 7 7 0 10-14 0M12 12l4-3M12 12l-4-3M12 12v5M12 12h.01',
+'Aviation Storage & Mothballing':'M3 10l9-6 9 6M5 20V11M19 20v-9M8 16h8M12 12v4M3 20h18',
+'Bakery Ovens & Equipment':'M4 5h16v14H4zM4 9h16M8 13h8v4H8zM7 7h2M11 7h2',
+'Breakers, Switchgear & Protection':'M6 3h12v18H6zM12 7v4M10 15h4M10 18h4M9 7h.01',
+'Building Services & FM':'M4 21V5h8v16M7 9h2M7 13h2M14 21v-8h6v8M17 16h.01M3 21h18',
+'Car Wash Systems':'M4 16l2-5h8l2 5M4 16h12M6 19a1 1 0 100-2M14 19a1 1 0 100-2M8 5v2M11 4v2M14 5v2',
+'Channel & Resellers':'M7 6a2 2 0 104 0 2 2 0 10-4 0M15 6a2 2 0 104 0 2 2 0 10-4 0M11 18a2 2 0 104 0 2 2 0 10-4 0M9 8l3 8M17 8l-3 8',
+'Chillers & Large HVAC':'M3 6h18v12H3zM12 12m-3 0a3 3 0 106 0 3 3 0 10-6 0M12 9V6M12 18v-3',
+'Commercial Laundry Systems':'M5 3h14v18H5zM12 13m-4 0a4 4 0 108 0 4 4 0 10-8 0M8 6h3M15 6h.01',
+'Commercial Refrigeration & Cold Rooms':'M6 3h12v18H6zM12 7v10M9 9l6 6M15 9l-6 6',
+'Commercial Solar & Inverters O&M':'M4 14l3-7h10l3 7H4M7 18h10M12 4V2M6 5l1.5 1.5M18 5l-1.5 1.5',
+'Commercial Warewashing & Dishwashing':'M12 15m-5 0a5 5 0 1010 0 5 5 0 10-10 0M12 15m-2 0a2 2 0 104 0 2 2 0 10-4 0M8 5l1 2M12 4v3M16 5l-1 2',
+'Construction & Infrastructure':'M5 17a7 7 0 0114 0M3 17h18M12 6v4M9 7v3M15 7v3',
+'Cooling Towers':'M9 3c-2 6 0 12-3 18M15 3c2 6 0 12 3 18M9 3h6M6 21h12',
+'Critical Power & UPS':'M3 8h16v8H3zM19 10h2v4h-2M10 9l-2 3h4l-2 3',
+'Cryogenic & Gas Compressors/Pumps':'M9 6h6v13a3 3 0 01-6 0zM10 6V3h4v3M9 11h6',
+'Defense UAVs & Loitering Munitions':'M5 5l5 5M19 5l-5 5M5 19l5-5M19 19l-5-5M10 10h4v4h-4z',
+'Dust & Fume Extraction':'M4 9h16l-5-5H9zM12 9v5M7 18h2M11 18h2M15 18h2',
+'eggs':'M12 4c3 0 5 4 5 9a5 5 0 01-10 0c0-5 2-9 5-9z',
+'Escalators & Moving Walks':'M3 18h5l8-10h5M7 18v-2M15 8l2-2',
+'Fuel Dispensers & Forecourts':'M5 21V5a2 2 0 012-2h5a2 2 0 012 2v16M5 21h9M7 7h6M16 9l3 3v6a1.5 1.5 0 01-3 0',
+'full-line protein':'M3 16h18M6 16v-5h4v5M13 16V8h5v8M6 19h.01M12 19h.01M18 19h.01',
+'further processing':'M9 12m-5 0a5 5 0 1010 0 5 5 0 10-10 0M9 12l11 7M9 9v3',
+'Harbor & Port Cranes':'M4 21h16M8 21V7l9 5M8 7L5 10M17 12v4M15 16h4',
+'Heat Exchangers & Cooling Systems':'M4 8h12a3 3 0 010 6H4M8 5L5 8l3 3M16 19l3-3-3-3',
+'Home, Health & Specialist Mobile':'M4 11l8-7 8 7M6 10v10h12V10M12 13v4M10 15h4',
+'Housing & Property Maintenance':'M4 11l8-7 8 7M6 10v10h12V10M10 20v-5h4v5',
+'Industrial & Overhead Cranes':'M3 6h18M6 6v14M18 6v14M12 6v5M10 11h4v3h-4z',
+'Industrial Batteries & Chargers':'M4 9h12v10H4zM8 9V7h4v2M18 12h3M18 16h3M10 12v4M8 14h4',
+'Industrial CT Scanners (NDT & Metrology)':'M12 10m-6 0a6 6 0 1012 0 6 6 0 10-12 0M12 10m-2 0a2 2 0 104 0 2 2 0 10-4 0M4 20h16',
+'Industrial Doors & Loading Dock':'M3 20V6h18v14M3 10h18M3 14h18M7 20v-3h10v3',
+'Industrial Maintenance & Tools':'M4 20l7-7M9 6l4-3 5 5-3 4-6-6zM13 10l-2 2',
+'Integrators & Resellers':'M9 12h6M9 9a3 3 0 100 6H7M15 15a3 3 0 100-6h2',
+'Leasing & FS':'M6 3h9l4 4v14H6zM15 3v4h4M9 16l6-6M9.5 10h.01M14.5 16h.01',
+'Life Safety Solution':'M12 3l7 3v6c0 5-3 7-7 9-4-2-7-4-7-9V6zM12 8v6M9 11h6',
+'Loading Arms':'M4 20h6M7 20v-9l5-5M12 6l5 2M17 8v5M15 13h4',
+'Machine Tools':'M4 17h16M7 17v-4h10v4M12 13V7M9 7h6M12 3v4',
+'Measurement Instruments (DGAs, Analyzers)':'M4 14a8 8 0 0116 0M12 14l4-5M12 14h.01M3 18h18',
+'Medium-Voltage Drives & Soft Starters':'M5 3h14v18H5zM8 7h8M8 16c1-2 2-2 3 0s2 2 3 0',
+'Micro & Modular Data Centers':'M5 4h14v16H5zM5 9h14M5 14h14M8 6.5h.01M8 11.5h.01M8 16.5h.01',
+'Motor Control Centers (MCCs)':'M4 4h16v16H4zM12 4v16M4 10h16M4 15h8',
+'OEM & Dealer Mobile Service':'M3 16V8h10l4 3h4v5M3 16h2M9 16h6M19 16h2M7 18a1.5 1.5 0 100-3M17 18a1.5 1.5 0 100-3',
+'Oil & Gas':'M5 21l4-14h6l4 14M8 14h8M10 7L8 4M14 7l2-3M5 21h14',
+'Others':'M5 12h.01M12 12h.01M19 12h.01',
+'Parking & Vehicle Access':'M4 21v-9l16-5M4 15h3M9 13h2M14 11h2M2 21h6',
+'Platform Lifts & Stairlifts':'M3 20h5v-4h4v-4h4V8h5M17 4v4M17 4h4',
+'Port Automation Equipment':'M4 14h16v6H4zM4 17h16M8 14v6M16 14v6M12 10V4M10 6l2-2 2 2',
+'Professional Cleaning Equipment':'M5 19a2 2 0 104 0 2 2 0 10-4 0M9 19h10v-3H8M10 16L15 5h3',
+'Public Sector & Municipal':'M4 21h16M5 9h14M7 9v9M12 9v9M17 9v9M3 9l9-5 9 5',
+'Reefers (Transport Cooling)':'M3 16V6h13v10M3 16h13M16 9h4l1 3v4h-5M6 19a1.5 1.5 0 100-3M18 19a1.5 1.5 0 100-3M8 8v5M6 9.5l4 2M10 9.5l-4 2',
+'SemiCon manufacturing':'M8 8h8v8H8zM12 3v3M12 18v3M3 12h3M18 12h3M5.5 5.5L8 8M16 16l2.5 2.5M16 8l2.5-2.5M5.5 18.5L8 16',
+'slaughter and primary':'M12 3v7a4 4 0 11-4 4M12 3h.01M15 21H9',
+'sorting and vision':'M3 18h18M8 18l2-6M14 18l-2-6M12 6m-2.5 0a2.5 2.5 0 105 0 2.5 2.5 0 10-5 0',
+'Stationary Air Compressors':'M5 12h14v6H5zM8 12V9a4 4 0 018 0v3M12 5V3M7 21h10',
+'Trades & Installation':'M4 10h10v5H8l-2 5H4zM14 11h4v3h-4M6 10V8',
+'Transport & Roadside Fleets':'M12 4v3M12 11v3M12 18v3M4 21L9 3h6l5 18',
+'Truck & Loader Cranes':'M3 17h18M5 17v-4h8v4M13 13l6-7M19 6v4M6 19.5a1.5 1.5 0 100-3M16 19.5a1.5 1.5 0 100-3',
+'Utilities & Networks':'M9 21L12 3l3 18M7 8h10M6 13h12M9 21h6',
+'Van Fit-out & Racking':'M3 17V7h12l6 4v6M5 7v10M5 10h8M5 13h8M9 7v10M6 19a1.5 1.5 0 100-3M16 19a1.5 1.5 0 100-3',
+'Vending & Coffee Machines':'M5 3h10v18H5zM8 6h4M8 10h4v4H8zM17 11v8M17 13h3a2 2 0 010 4h-3',
+'Waste Compactors & Balers':'M5 8h14v12H5zM5 12h14M9 8v12M15 8v12M7 5h10M12 3v2',
+'Water Dispensers & Point-of-Use':'M12 3c3 4 5 7 5 10a5 5 0 01-10 0c0-3 2-6 5-10zM8 21h8',
+'Weighing & Weighbridges':'M3 16h18M5 16v3M19 16v3M7 16l2-8h6l2 8M12 8V5',
+'x-ray and inspection':'M4 4h4M4 4v4M20 4h-4M20 4v4M4 20h4M4 20v-4M20 20h-4M20 20v-4M9 12h6M12 9v6',
  'Elevators':'M3 22V2H15V22H3Z M9 2V22 M18 7L20 4L22 7 M18 17L20 20L22 17',
  'Automatic Doors & Entrances':'M2 21V3H22V21 M3 21H8V7H3 M21 21H16V7H21 M10 12L8 14L10 16L8 14H16L14 12L16 14L14 16',
  'HVAC Units & Heat Pumps':'M2 4H22V20H2Z M11 7A5 5 0 1 1 11 17A5 5 0 1 1 11 7Z M11 12C7 8 15 7 11 12C15 16 7 17 11 12 M19 8V16',
@@ -201,7 +268,7 @@ function notionSel(c){
 /* favorites: each user stars the verticals and countries they work; Focus keeps the home view to those */
 function favStar(kind,name){
   const on=FAVS[kind].has(name);
-  return '<button class="favb" title="'+(on?'Favorite \u00b7 click to release':'Make this a favorite')+'" style="background:none;border:0;cursor:pointer;font-size:1.05rem;line-height:1;padding:0;position:absolute;top:6px;right:8px;color:'+(on?'var(--wc-yellow-d25)':'var(--wc-text-3)')+'" onclick="event.stopPropagation();toggleFav(\''+kind+'\',\''+name.replace(/'/g,"\\'")+'\')">'+(on?'\u2605':'\u2606')+'</button>';
+  return '<button class="favb" title="'+(on?'Favorite \u00b7 click to release':'Make this a favorite')+'" style="background:none;border:0;cursor:pointer;font-size:1.05rem;line-height:1;padding:0;position:absolute;bottom:6px;right:8px;color:'+(on?'var(--wc-yellow-d25)':'var(--wc-text-3)')+'" onclick="event.stopPropagation();toggleFav(\''+kind+'\',\''+name.replace(/'/g,"\\'")+'\')">'+(on?'\u2605':'\u2606')+'</button>';
 }
 async function toggleFav(kind,name){
   if(!UID){flash('sign in first');return}
@@ -542,7 +609,7 @@ async function loadOps(){
   OPSTAT={intents:sum,assignments:(ar.data||[]).length,camps:Object.values(g).sort((a,b)=>b.last.localeCompare(a.last))};
   if(NAV.set)render();
 }
-const APPV='55';
+const APPV='56';
 let SSRT={fin:['name',1],drv:['name',1],deal:['signed_on',-1]};
 function setSrt(t,k){ const c=SSRT[t]; SSRT[t]=(c[0]===k)?[k,-c[1]]:[k,(k==='name'||k==='company_name')?1:-1]; render() }
 function thSort(t,k,lb,num){ const c=SSRT[t]; const on=c[0]===k; return '<th'+(num?' class="tnum"':'')+'><button class="thb'+(on?' on':'')+'" onclick="setSrt(\''+t+'\',\''+k+'\')">'+lb+(on?(c[1]>0?' \u25b4':' \u25be'):'')+'</button></th>' }
@@ -1713,28 +1780,29 @@ function tilesCountryAll(){
   TARGET.filter(t=>!names.has(t)&&!SKIPC.has(t)).forEach(t=>{(groups[regionOf(t)]=groups[regionOf(t)]||[]).push([t,null])});
   const cf=FAVS.country;
   let h='<div class="secttl">Countries</div>';
-  const regW=r=>groups[r].reduce((x,e)=>x+((e[1]&&e[1].ppl)||0),0);
   let order=Object.keys(groups);
-  order.sort((a,b)=>(sortMode==='az')?a.localeCompare(b):((regW(b)-regW(a))||(groups[b].length-groups[a].length)||a.localeCompare(b)));
+  order.sort((a,b)=>regRank(a)-regRank(b)||a.localeCompare(b));
   order.forEach(r=>{
     let ent=groups[r]; if(!ent)return;
     if(focusMode&&cf.size){ent=ent.filter(([cn])=>cf.has(cn)); if(!ent.length)return}
     ent.sort(([a,sa],[b,sb])=>{
       const fa=cf.has(a),fb=cf.has(b); if(fa!==fb)return fa?-1:1;
-      if(sortMode==='az'||!sa||!sb)return a.localeCompare(b);
-      return sb.ppl-sa.ppl;
+      if(!sa!==!sb)return sa?-1:1;
+      if(sortMode==='az'||(!sa&&!sb))return a.localeCompare(b);
+      if(fof)return (sb.fo-sa.fo)||(sb.segs-sa.segs)||(sb.cos-sa.cos)||a.localeCompare(b);
+      return (sb.segs-sa.segs)||(sb.cos-sa.cos)||(sb.ppl-sa.ppl)||a.localeCompare(b);
     });
     h+=regSep(r,ent.length+(ent.length===1?' country':' countries'))+'<div class="grid">';
     ent.forEach(([cn,s])=>{
       if(s){
-        h+='<div class="tile" style="position:relative" role="button" tabindex="0" onclick="axis=\'cn\';go({cn:\''+cn.replace(/'/g,"\\'")+'\'})">'+favStar('country',cn)+'<div class="tt">'+esc(cn)+'</div>'+
+        h+='<div class="tile" style="position:relative" role="button" tabindex="0" onclick="axis=\'cn\';go({cn:\''+cn.replace(/'/g,"\\'")+'\'})">'+favStar('country',cn)+'<span class="tflag">'+cflag(cn)+'</span><div class="tt">'+esc(cn)+'</div>'+
            '<div class="nums"><b>'+s.cos+'</b> companies</div>'+
            '<div class="nums"><b>'+s.ppl+'</b> people</div>'+
            (s.fo?'<div class="nums" style="color:var(--wc-green-d50)"><b>'+s.fo+'</b> fitted fleets</div>':'')+
            '<div class="cov">'+s.segs+' segments present</div>'+
            (s.seq?'<div class="mot">'+s.seq+' in a sequence</div>':'')+'</div>';
       }else{
-        h+='<div class="tile ghost" style="position:relative" role="button" tabindex="0" onclick="axis=\'cn\';go({cn:\''+cn.replace(/'/g,"\\'")+'\'})">'+favStar('country',cn)+'<div class="tt">'+esc(cn)+'</div>'+
+        h+='<div class="tile ghost" style="position:relative" role="button" tabindex="0" onclick="axis=\'cn\';go({cn:\''+cn.replace(/'/g,"\\'")+'\'})">'+favStar('country',cn)+'<span class="tflag">'+cflag(cn)+'</span><div class="tt">'+esc(cn)+'</div>'+
            '<div class="nums"><b>0</b> people</div>'+
            '<div class="nums" style="color:var(--wc-text-3)">target country</div></div>';
       }

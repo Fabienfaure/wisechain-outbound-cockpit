@@ -364,6 +364,8 @@ body:has(.selbar) #gnav .mxnav{bottom:64px}
 .crrow.on .crname{color:var(--wc-blue-d50)}
 .crcode{font-family:var(--font-mono);font-size:.68rem;font-weight:600;color:var(--wc-text-2)}
 .cflag{width:20px;height:14px;border-radius:2px;object-fit:cover;box-shadow:0 0 0 1px var(--wc-border);margin-top:2px}
+.tflag{position:absolute;top:10px;right:10px;line-height:0}
+.tflag .cflag{width:24px;height:16px;margin:0}
 .crrow.ghostr2 .cflag{opacity:.45}
 .crname{font-family:var(--font-display);font-weight:600;font-size:.8rem;display:flex;gap:8px;align-items:center;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .crhq{font-size:.58rem;letter-spacing:.07em;text-transform:uppercase;color:var(--wc-text-3);font-family:var(--font-display);font-weight:700}
@@ -545,7 +547,7 @@ body:has(.selbar) #gnav .mxnav{bottom:64px}
     <div class="err" id="l-err"></div>
   </div>
 </div>
-<script src="app.js?v=55"></script>
+<script src="app.js?v=56"></script>
 <script>
 /* Navigation chrome: history integration, in-app Back, Top, Refresh. */
 function toTop(){
